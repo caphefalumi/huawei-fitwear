@@ -27,6 +27,7 @@ jobs:
       backend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true' }}
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
       lint: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lint == 'true' }}
+      proto: ${{ github.event_name != 'pull_request' || steps.filter.outputs.proto == 'true' }}
     steps:
       # On PRs this uses the API, so no checkout is needed.
       - name: Filter changed paths
@@ -55,6 +56,15 @@ jobs:
               - '.github/arkts-lint.json'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
+            proto:
+              - 'proto/**'
+              - 'scripts/sync-proto.ts'
+              - 'apps/mobile/src/features/watch/sync-proto.*'
+              - 'apps/watch/entry/src/main/ets/features/link/SyncProto.*'
+              - 'package.json'
+              - 'bun.lock'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
 
   # One lint job for every app: oxlint for mobile and backend, oxk for the
   # watch's ArkTS. Formatting is not checked here; format.yml formats main after merge.
@@ -74,6 +84,32 @@ jobs:
           node: "true"
       - name: Lint mobile, backend and watch
         run: bun run lint
+
+  # The generated protobuf code is committed, so it must match what proto/sync.proto produces.
+  proto:
+    name: Protobuf code
+    needs: changes
+    if: needs.changes.outputs.proto == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # pbjs and oxk's npm CLI run on Node.js.
+      - uses: ./.github/actions/setup
+        with:
+          node: "true"
+      - name: Generate protobuf code
+        run: bun run proto:sync
+      # Staged first so that a newly generated file counts as a difference too.
+      - name: Check for uncommitted changes
+        run: |
+          git add -A
+          if ! git diff --cached --exit-code; then
+            echo "::error::Generated protobuf code is out of date. Run 'bun run proto:sync' and commit the result."
+            exit 1
+          fi
 
   backend:
     name: Backend
@@ -119,7 +155,7 @@ jobs:
   ci-pass:
     name: CI passed
     if: always()
-    needs: [changes, lint, backend, mobile]
+    needs: [changes, lint, proto, backend, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}

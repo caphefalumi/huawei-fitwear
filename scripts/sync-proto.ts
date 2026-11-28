@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs"
+import { resolve } from "node:path"
 
 import { $ } from "bun"
 
@@ -53,3 +54,5 @@ writeFileSync(`${WATCH}.d.ets`, dts)
 const ohos = "import $protobuf from '@ohos/protobufjs';\n"
 rewrite(`${WATCH}.js`, minimal, ohos + NUMBERS)
 rewrite(`${WATCH}.d.ets`, full, ohos)
+// format.yml runs oxk over the watch's .ets files, so write this one as oxk leaves it.
+await $`oxk format ${resolve(`${WATCH}.d.ets`)}`.cwd("apps/watch")
