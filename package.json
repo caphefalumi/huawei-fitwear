@@ -50,7 +50,9 @@
     "tsrs": "^7.1.0-beta.tsrs3"
   },
   "overrides": {
-    "@esbuild-kit/core-utils>esbuild": "^0.25.0",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.0"
+    },
     "flow-parser": "0.338.0",
     "glob@^10": "^14.0.2",
     "glob@^13": "^14.0.2",
