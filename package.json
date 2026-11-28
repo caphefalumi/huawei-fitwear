@@ -50,7 +50,14 @@
     "tsrs": "^7.1.0-beta.tsrs3"
   },
   "overrides": {
-    "flow-parser": "0.338.0"
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.0"
+    },
+    "flow-parser": "0.338.0",
+    "glob@^10": "^14.0.2",
+    "glob@^13": "^14.0.2",
+    "minimatch@^10": "^11.0.1",
+    "minimatch@^9": "^11.0.1"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,jsonc,md,mdx,yaml,yml,css,html}": "oxfmt --write --no-error-on-unmatched-pattern"
