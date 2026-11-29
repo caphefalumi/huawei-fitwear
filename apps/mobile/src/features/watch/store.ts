@@ -32,6 +32,8 @@ type WatchState = {
   sessionOpen: boolean
   /** The count of the set on the watch's screen; null when it is not connected. */
   live: LiveReps | null
+  /** The latest hand edit here of the count of the set on screen, which the watch takes too. */
+  edit: LiveReps | null
   publish: (session: LocalSession, routine: Routine) => void
   close: (id: string) => void
   receive: (remote: SharedSession) => void
@@ -50,6 +52,7 @@ export const useWatchStore = create<WatchState>((set, get) => ({
   routine: null,
   sessionOpen: false,
   live: null,
+  edit: null,
 
   publish: (local, routine) => {
     const { session, restEndsAt, outbox } = get()
@@ -126,6 +129,7 @@ export function resetWatchSession() {
     sessionOpen: false,
     watchSessionId: "",
     live: null,
+    edit: null,
   })
 }
 

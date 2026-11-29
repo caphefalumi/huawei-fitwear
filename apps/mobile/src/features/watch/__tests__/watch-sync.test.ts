@@ -48,7 +48,9 @@ const PROTO_FOOD_FRAME = [
   "#11.0.1#",
   "2a180a160a056c6f672d3112026d311a0275312080f0aacdac33",
 ] as const
-const PROTO_REPS_FRAME = ["#12.0.1#", "1a0b0a036f6e65100118042001"] as const
+const PROTO_REPS_FRAME = ["#12.0.1#", "1a110a036f6e65100118042001280530013801"] as const
+/** A hand edit of the count, which the phone writes and the watch reads. */
+const PROTO_EDIT_FRAME = ["#14.0.1#", "1a0d0a036f6e651001180630023801"] as const
 const PROTO_ACK_FRAME = ["#13.0.1#", "3202082a"] as const
 
 /** A frame as sent: the header, then one character per byte. */
@@ -203,7 +205,7 @@ test("sends the watch only what it needs from a routine", () => {
 })
 
 test("reads the count of the set on the watch and drops a malformed one", () => {
-  const live = { id: "one", pos: 2, reps: 7, auto: true }
+  const live = { id: "one", pos: 2, reps: 7, auto: true, counted: 6, edits: 1, manual: true }
   const [frame] = encodeFrames({ t: "reps", live }, 180, 4)
   expect(new FrameAssembler().push(frame!)).toEqual({ t: "reps", live })
   for (const bad of [
@@ -211,6 +213,9 @@ test("reads the count of the set on the watch and drops a malformed one", () => 
     { ...live, reps: -1 },
     { ...live, pos: 1.5 },
     { ...live, auto: "yes" },
+    { ...live, counted: -1 },
+    { ...live, edits: 0.5 },
+    { ...live, manual: 1 },
   ]) {
     const [junk] = encodeFrames({ t: "reps", live: bad as never }, 180, 5)
     expect(new FrameAssembler().push(junk!)).toBeUndefined()
@@ -258,9 +263,10 @@ test("reads the rows the watch writes, and rejects broken ones", () => {
     t: "food",
     logs: [{ id: "log-1", ref: "m1", owner: "u1", at: 1000 }],
   })
+  // Only watches from before hand edits write rows: their count is what the wrist counted.
   expect(read(ROW_REPS_FRAME)).toEqual({
     t: "reps",
-    live: { id: "one", pos: 1, reps: 4, auto: true },
+    live: { id: "one", pos: 1, reps: 4, auto: true, counted: 4, edits: 0, manual: false },
   })
   expect(read(ROW_ACK_FRAME)).toEqual({ t: "ack", id: 42 })
   // A log that does not split into sets, an unknown status, an unknown type.
@@ -320,6 +326,8 @@ describe("protobuf", () => {
     const { favorites: _, ...totals } = day
     expect(proto({ t: "day", day: totals }, 10)).toEqual([binary(PROTO_TOTALS_FRAME)])
     expect(proto({ t: "ack", id: 42 }, 13)).toEqual([binary(PROTO_ACK_FRAME)])
+    const edit = { id: "one", pos: 1, reps: 6, auto: false, counted: 0, edits: 2, manual: true }
+    expect(proto({ t: "reps", live: edit }, 14)).toEqual([binary(PROTO_EDIT_FRAME)])
     // The handshake stays named JSON, so every app version can read it.
     expect(proto({ t: "welcome", v: 1, ok: true }, 7)).toEqual([FIXTURE_FRAME])
   })
@@ -332,7 +340,7 @@ describe("protobuf", () => {
     })
     expect(read(binary(PROTO_REPS_FRAME))).toEqual({
       t: "reps",
-      live: { id: "one", pos: 1, reps: 4, auto: true },
+      live: { id: "one", pos: 1, reps: 4, auto: true, counted: 5, edits: 1, manual: true },
     })
     expect(read(binary(PROTO_ACK_FRAME))).toEqual({ t: "ack", id: 42 })
   })

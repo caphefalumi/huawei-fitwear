@@ -1,7 +1,7 @@
 /**
  * Counts reps from the wrist while a set of reps is on screen: accelerometer and
- * gyroscope at 100 Hz, put on one grid, into IMU-RepNet every 0.5 s. Counted reps are
- * added to the set, so −/+ and the crown still correct the count.
+ * gyroscope at 100 Hz, put on one grid, into IMU-RepNet every 0.5 s. Counted reps move the
+ * set's count until −/+, the crown or the phone sets it by hand.
  */
 import { BusinessError } from '@kit.BasicServicesKit';
 import { resourceManager } from '@kit.LocalizationKit';
@@ -102,7 +102,7 @@ export class AutoReps {
     }
     const count = counter.finalCount();
     if (count > this.applied) {
-      session.changeReps(count - this.applied, Date.now());
+      session.addCounted(count - this.applied, Date.now());
       this.applied = count;
     }
   }
@@ -190,7 +190,7 @@ export class AutoReps {
     }
     const delta = count - this.applied;
     this.applied = count;
-    if (session.changeReps(delta, Date.now())) {
+    if (session.addCounted(delta, Date.now())) {
       vibrate(HAPTIC_SIGNAL_MS);
     }
   }

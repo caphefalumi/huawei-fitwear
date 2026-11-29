@@ -335,6 +335,15 @@ export interface IReps {
 
     /** Reps auto */
     auto?: (boolean|null);
+
+    /** Reps counted */
+    counted?: (number|null);
+
+    /** Reps edits */
+    edits?: (number|null);
+
+    /** Reps manual */
+    manual?: (boolean|null);
 }
 
 /** Represents a Reps. */
@@ -357,6 +366,15 @@ export class Reps implements IReps {
 
     /** Reps auto. */
     public auto: boolean;
+
+    /** Reps counted. */
+    public counted: number;
+
+    /** Reps edits. */
+    public edits: number;
+
+    /** Reps manual. */
+    public manual: boolean;
 
     /**
      * Encodes the specified Reps message. Does not implicitly {@link Reps.verify|verify} messages.

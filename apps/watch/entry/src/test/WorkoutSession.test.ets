@@ -65,7 +65,9 @@ const PROTO_DAY_HEX: string =
 const PROTO_TOTALS_HEX: string =
   '22290a0a323032362d30332d30321202753118d00f2207086410c801183c286432060801100218033a0161';
 const PROTO_FOOD_HEX: string = '2a180a160a056c6f672d3112026d311a0275312080f0aacdac33';
-const PROTO_REPS_HEX: string = '1a0b0a036f6e65100118042001';
+const PROTO_REPS_HEX: string = '1a110a036f6e65100118042001280530013801';
+/** A hand edit of the count, written by the phone. */
+const PROTO_EDIT_HEX: string = '1a0d0a036f6e651001180630023801';
 const PROTO_ACK_HEX: string = '3202082a';
 
 /** A frame as sent: the header, then one character per byte. */
@@ -128,6 +130,84 @@ export default function workoutSessionTest() {
       expect(session.changeReps(2, 1000)).assertFalse();
       expect(session.changeReps(1, 1000)).assertTrue();
       expect(session.changeReps(1, 1000)).assertFalse();
+    });
+
+    it('keeps a count set by hand while the wrist counts on', 0, () => {
+      const session = started();
+      session.addCounted(2, 1000);
+      expect(session.reps).assertEqual(2);
+      expect(session.manual).assertFalse();
+      session.changeReps(1, 1000);
+      expect(session.reps).assertEqual(3);
+      expect(session.edits).assertEqual(1);
+      expect(session.addCounted(2, 1000)).assertFalse();
+      expect(session.reps).assertEqual(3);
+      expect(session.counted).assertEqual(4);
+      session.doneSet(2000);
+      expect(session.records[0].reps).assertEqual(3);
+      // The next set counts from the wrist again.
+      session.skipRest(2000);
+      expect(session.manual).assertFalse();
+      expect(session.counted).assertEqual(0);
+      session.addCounted(1, 3000);
+      expect(session.reps).assertEqual(1);
+    });
+
+    it('takes a hand edit from the phone only if it has seen every edit here', 0, () => {
+      const session = started();
+      session.addCounted(5, 1000);
+      const edit: LiveReps = {
+        id: 'one',
+        pos: 0,
+        reps: 7,
+        auto: false,
+        counted: 0,
+        edits: 1,
+        manual: true,
+      };
+      expect(session.applyLive(edit, 1000)).assertTrue();
+      expect(session.reps).assertEqual(7);
+      session.addCounted(1, 1000);
+      expect(session.reps).assertEqual(7);
+      // Sent again after a drop, or for another set: nothing changes.
+      expect(session.applyLive(edit, 1000)).assertFalse();
+      const otherSet: LiveReps = {
+        id: 'one',
+        pos: 1,
+        reps: 1,
+        auto: false,
+        counted: 0,
+        edits: 9,
+        manual: true,
+      };
+      expect(session.applyLive(otherSet, 1000)).assertFalse();
+      // Edited here at the same time: the watch wins the tie.
+      session.changeReps(1, 1000);
+      const tied: LiveReps = {
+        id: 'one',
+        pos: 0,
+        reps: 2,
+        auto: false,
+        counted: 0,
+        edits: 2,
+        manual: true,
+      };
+      expect(session.applyLive(tied, 1000)).assertFalse();
+      expect(session.reps).assertEqual(8);
+      // Back to the wrist's count, as counted here.
+      const wrist: LiveReps = {
+        id: 'one',
+        pos: 0,
+        reps: 5,
+        auto: false,
+        counted: 0,
+        edits: 3,
+        manual: false,
+      };
+      expect(session.applyLive(wrist, 1000)).assertTrue();
+      expect(session.reps).assertEqual(6);
+      session.addCounted(1, 1000);
+      expect(session.reps).assertEqual(7);
     });
 
     it('walks every set then finishes', 0, () => {
@@ -216,7 +296,15 @@ export default function workoutSessionTest() {
         skip: [],
       };
       const log: FoodLog = { id: 'log-1', ref: 'm1', owner: 'u1', at: 1000 };
-      const live: LiveReps = { id: 'one', pos: 1, reps: 4, auto: true };
+      const live: LiveReps = {
+        id: 'one',
+        pos: 1,
+        reps: 4,
+        auto: true,
+        counted: 5,
+        edits: 1,
+        manual: true,
+      };
       const session9 = encodeFrames({ t: 'session', session: session }, 180, 9, 'rows');
       expect(session9[0]).assertEqual(ROW_SESSION_FRAME);
       const food = encodeFrames({ t: 'food', logs: [log] }, 180, 11, 'rows');
@@ -268,7 +356,15 @@ export default function workoutSessionTest() {
         skip: [],
       };
       const log: FoodLog = { id: 'log-1', ref: 'm1', owner: 'u1', at: AT };
-      const live: LiveReps = { id: 'one', pos: 1, reps: 4, auto: true };
+      const live: LiveReps = {
+        id: 'one',
+        pos: 1,
+        reps: 4,
+        auto: true,
+        counted: 5,
+        edits: 1,
+        manual: true,
+      };
       const proto = (message: SyncMessage, id: number): string =>
         encodeFrames(message, 180, id, 'protobuf')[0];
       expect(proto({ t: 'session', session: session }, 9)).assertEqual(
@@ -298,6 +394,10 @@ export default function workoutSessionTest() {
       const totals = new FrameAssembler().push(binary('#10.0.1#', PROTO_TOTALS_HEX));
       expect(totals?.day?.favorites).assertUndefined();
       expect(new FrameAssembler().push(binary('#13.0.1#', PROTO_ACK_HEX))?.id).assertEqual(42);
+      const edit = new FrameAssembler().push(binary('#14.0.1#', PROTO_EDIT_HEX))?.live as LiveReps;
+      expect(JSON.stringify(edit)).assertEqual(
+        '{"id":"one","pos":1,"reps":6,"auto":false,"counted":0,"edits":2,"manual":true}',
+      );
       // Cut short, not protobuf, no message at all.
       expect(new FrameAssembler().push(frame.slice(0, frame.length - 1))).assertUndefined();
       expect(new FrameAssembler().push(binary('#1.0.1#', 'ffffff'))).assertUndefined();
@@ -549,6 +649,8 @@ export default function workoutSessionTest() {
       expect(restored.status).assertEqual(WorkoutStatus.ACTIVE);
       expect(restored.paused).assertTrue();
       expect(restored.hasProgress).assertTrue();
+      expect(restored.manual).assertTrue();
+      expect(restored.edits).assertEqual(1);
       expect(restored.activeMs).assertEqual(5000);
       expect(restored.tick(nextDay + 1000)).assertEqual(TickEvent.NONE);
       expect(restoredDay.kcalEaten).assertEqual(0);

@@ -535,15 +535,34 @@ function ActiveSession({
    * until the watch counts from the wrist or its count changes.
    */
   const [countedSet, setCountedSet] = useState("")
-  /** The set whose count was changed here; the watch's count is offered, not imposed, from then on. */
-  const [editedSet, setEditedSet] = useState("")
+  /**
+   * Hand edits of the set's count, here or on the watch. The latest one is the count Done set
+   * records on both devices; the wrist's count is offered beside it, not imposed. `watch` is set
+   * when the latest edit was made there.
+   */
+  const [edit, setEdit] = useState({ key: "", edits: 0, manual: false, watch: false })
+  const own = edit.key === setKey ? edit : { key: setKey, edits: 0, manual: false, watch: false }
   const bump = useSharedValue(1)
   const bumpStyle = useAnimatedStyle(() => ({ transform: [{ scale: bump.get() }] }))
   const followWatch = useEffectEvent(() => {
-    if (!liveHere || (liveHere.reps === 0 && !liveHere.auto && countedSet !== setKey)) return
+    if (
+      !liveHere ||
+      (liveHere.reps === 0 && !liveHere.auto && !liveHere.edits && countedSet !== setKey)
+    )
+      return
     setCountedSet(setKey)
-    if (editedSet === setKey || liveHere.reps === draft) return
-    setDraft(liveHere.reps)
+    let next = liveHere.reps
+    if (liveHere.edits < own.edits) {
+      // An edit made here stands until the watch has seen it, and older watches never do.
+      if (own.manual) return
+      next = liveHere.counted
+    } else if (liveHere.edits > own.edits || liveHere.manual !== own.manual) {
+      // The watch has every edit made here, and wins a tie.
+      const watchEdit = liveHere.edits > own.edits || own.watch
+      setEdit({ key: setKey, edits: liveHere.edits, manual: liveHere.manual, watch: watchEdit })
+    }
+    if (next === draft) return
+    setDraft(next)
     if (!reduceMotion) {
       bump.set(
         withSequence(
@@ -555,12 +574,26 @@ function ActiveSession({
   })
   useEffect(() => followWatch(), [live, setKey, phase])
   const watchCount = liveHere && countedSet === setKey ? liveHere : null
-  const followingWatch = watchCount !== null && editedSet !== setKey
+  /** The count here comes from the watch: no hand edit made here is waiting for it. */
+  const followingWatch = watchCount !== null && (watchCount.edits >= own.edits || !own.manual)
+  /** Edited by hand here, so the watch's count no longer moves the one shown. */
+  const editedHere = own.manual && !own.watch
+  /** What the wrist counted, offered while a count set by hand differs from it. */
+  const offeredCount =
+    watchCount && own.manual && watchCount.counted !== draft ? watchCount.counted : null
 
+  /** A hand edit here. The watch takes it as its count too, unless it has a newer one. */
+  const editCount = (reps: number, manual: boolean) => {
+    const edits = Math.max(own.edits, liveHere?.edits ?? 0) + 1
+    setEdit({ key: setKey, edits, manual, watch: false })
+    setDraft(reps)
+    useWatchStore.setState({
+      edit: { id: saveId, pos: position, reps, auto: false, counted: 0, edits, manual },
+    })
+  }
   const countStep = exercise?.unit === "seconds" ? 5 : 1
   const changeDraft = (delta: number) => {
-    setEditedSet(setKey)
-    setDraft((value) => Math.min(999, Math.max(0, value + delta)))
+    editCount(Math.min(999, Math.max(0, draft + delta)), true)
     void Haptics.selectionAsync().catch(() => {})
   }
   const changeWeight = (delta: number) => {
@@ -930,10 +963,16 @@ function ActiveSession({
       ? null
       : (logged[index]?.filter(Boolean).length ?? 0) / Math.max(1, allSets(item)),
   )
+  /** Goes back to the wrist's count, on both devices, which then follows each counted rep. */
   const takeWatchCount = () => {
-    if (!watchCount) return
-    setEditedSet("")
-    setDraft(watchCount.reps)
+    if (offeredCount !== null) editCount(offeredCount, false)
+  }
+  let watchCaption: string | null = null
+  if (watchCount && followingWatch) {
+    if (own.manual) watchCaption = own.watch ? "Changed on your watch" : null
+    else if (!watchCount.auto) watchCaption = "Changed on your watch"
+    else if (watchCount.reps) watchCaption = "Counted from your wrist"
+    else watchCaption = "Start moving. Your watch counts each rep."
   }
   const ringSize = Math.min(196, Math.max(132, width - 204))
   const lastItem = lastDone ? routine.exercises[lastDone.index] : undefined
@@ -973,7 +1012,7 @@ function ActiveSession({
           <Text style={styles.cardLabel}>{seconds ? "Seconds" : "Reps"}</Text>
           {watch.enabled ? (
             <WatchChip
-              live={liveHere !== null && editedSet !== setKey && (liveHere.auto || followingWatch)}
+              live={liveHere !== null && !editedHere && (liveHere.auto || followingWatch)}
               label={watch.connected ? watch.name || "Watch connected" : watch.label}
             />
           ) : null}
@@ -1006,23 +1045,17 @@ function ActiveSession({
         {/* Held open while the watch is connected, so the cards below stay put when counting starts. */}
         {watch.connected ? (
           <View style={styles.captionRow}>
-            {followingWatch ? (
-              <Text style={styles.countCaption}>
-                {!watchCount.auto
-                  ? "Changed on your watch"
-                  : watchCount.reps
-                    ? "Counted from your wrist"
-                    : "Start moving. Your watch counts each rep."}
-              </Text>
-            ) : watchCount ? (
+            {offeredCount !== null ? (
               <Pressable
                 style={styles.useWatch}
                 hitSlop={12}
-                accessibilityLabel={`Use the watch's count, ${unitLabel(exercise, watchCount.reps)}`}
+                accessibilityLabel={`Use the count from your wrist, ${unitLabel(exercise, offeredCount)}`}
                 onPress={takeWatchCount}
               >
-                <Text style={styles.useWatchLabel}>Use watch count - {watchCount.reps}</Text>
+                <Text style={styles.useWatchLabel}>Use wrist count - {offeredCount}</Text>
               </Pressable>
+            ) : watchCaption ? (
+              <Text style={styles.countCaption}>{watchCaption}</Text>
             ) : null}
           </View>
         ) : null}
