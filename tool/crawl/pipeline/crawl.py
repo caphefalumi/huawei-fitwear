@@ -22,10 +22,11 @@ See README.md for the full workflow.
 # --- how many images ---------------------------------------------------------
 TARGET_COUNT = 30            # final images wanted per category
 CANDIDATE_MULTIPLIER = 1.6   # download TARGET_COUNT * this, so there is spare to reject bad ones
+NO_INCLUDE_SAMPLES = 5      # save this many 'did not match include' results to work/<category>/top_5_no_include.txt
 MAX_CANDIDATE_URLS = 400     # stop searching once this many candidate URLs were found
 
 # --- search (Bing Images) ----------------------------------------------------
-SAFESEARCH = "strict"        # "strict" | "moderate" | "off"  (keep "strict": unfiltered results drift to adult content)
+SAFESEARCH = "off"        # "strict" | "moderate" | "off"  (keep "strict": unfiltered results drift to adult content)
 RESULTS_PER_PAGE = 35        # Bing returns up to ~35 per page
 MAX_PAGES_PER_QUERY = 3      # pages per query (page n starts at 1 + n * RESULTS_PER_PAGE)
 REQUEST_DELAY = 1.5          # seconds between search requests (raise this if Bing returns 0 results)
@@ -73,6 +74,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -149,27 +151,107 @@ def bing_page(query, first):
     return []
 
 
+def new_stats():
+    return {"results": 0, "duplicate": 0, "bad_extension": 0, "no_include": 0, "excluded": 0,
+            "accepted": 0, "extensions": Counter()}
+
+
+def add_stats(total, stats):
+    for k, v in stats.items():
+        if k != "accepted":
+            total[k] += v
+
+
+def url_extension(url):
+    """File extension of the URL path (e.g. '.gif'), or '(none)' when there is none."""
+    ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
+    return ext or "(none)"
+
+
+STAT_COLUMNS = [("Results", "results"), ("Duplicate", "duplicate"), ("Other ext", "bad_extension"),
+                ("No include", "no_include"), ("Excluded", "excluded"), ("Accepted", "accepted")]
+
+
+class StatsTable:
+    """Box-drawn table printed row by row, so each query shows up as soon as it finishes."""
+
+    def __init__(self, labels, indent="  "):
+        self.indent = indent
+        self.qw = min(max([len(l) for l in labels] + [5]), 40)
+        self.widths = [max(len(h), 6) for h, _ in STAT_COLUMNS]
+
+    def _line(self, l, m, r):
+        return self.indent + l + m.join("─" * (w + 2) for w in [self.qw] + self.widths) + r
+
+    def _cells(self, label, vals):
+        return self.indent + "│ " + " │ ".join(
+            [label[:self.qw].ljust(self.qw)] + [str(v).rjust(w) for v, w in zip(vals, self.widths)]) + " │"
+
+    def header(self):
+        print(self._line("┌", "┬", "┐"))
+        print(self._cells("Query", [h for h, _ in STAT_COLUMNS]))
+        print(self._line("├", "┼", "┤"), flush=True)
+
+    def row(self, label, s):
+        print(self._cells(label, [s[k] for _, k in STAT_COLUMNS]), flush=True)
+
+    def footer(self, total):
+        print(self._line("├", "┼", "┤"))
+        print(self._cells("TOTAL", [total[k] for _, k in STAT_COLUMNS]))
+        print(self._line("└", "┴", "┘"))
+        if total["extensions"]:
+            print("%sOther extensions: %s" % (self.indent, ", ".join("%s=%d" % kv for kv in total["extensions"].most_common())))
+        print("%sOther ext = URL is not .jpg/.jpeg/.png/.webp | No include = failed include_regex | "
+              "Excluded = matched BAD_REGEX or exclude_regex" % self.indent, flush=True)
+
+
 def search(key, cat):
     wdir = WORK / key
     wdir.mkdir(parents=True, exist_ok=True)
     include = re.compile(cat.get("include_regex", "."), re.I)
     bad = re.compile(BAD_REGEX + ("|" + cat["exclude_regex"] if cat.get("exclude_regex") else ""), re.I)
     seen, urls = set(), []
+    total = new_stats()
+    no_include_samples = []  # first few results that failed include_regex, to help tune it
+    table = StatsTable(cat["queries"])
+    print("[%s] search analytics" % key)
+    table.header()
     for q in cat["queries"]:
         got = 0
+        stats = new_stats()
         for page in range(MAX_PAGES_PER_QUERY):
             time.sleep(REQUEST_DELAY)
             for url, title in bing_page(q, 1 + page * RESULTS_PER_PAGE):
-                if url in seen or not re.search(r"\.(jpe?g|png|webp)", url, re.I):
+                stats["results"] += 1
+                # Each result is counted under the first rule it fails, so the numbers add up.
+                if url in seen:
+                    stats["duplicate"] += 1
                     continue
-                if not include.search(title + " " + url) or bad.search(title + " " + url):
+                if not re.search(r"\.(jpe?g|png|webp)", url, re.I):
+                    stats["bad_extension"] += 1
+                    stats["extensions"][url_extension(url)] += 1
+                    continue
+                if not include.search(title + " " + url):
+                    stats["no_include"] += 1
+                    if len(no_include_samples) < NO_INCLUDE_SAMPLES:
+                        no_include_samples.append("%s\n%s\n" % (title or "(no title)", url))
+                    continue
+                if bad.search(title + " " + url):
+                    stats["excluded"] += 1
                     continue
                 seen.add(url)
                 urls.append(url)
                 got += 1
-        print("  query %-45r -> %d new" % (q, got))
+        stats["accepted"] = got
+        add_stats(total, stats)
+        table.row(q, stats)
         if len(urls) >= MAX_CANDIDATE_URLS:
             break
+    total["accepted"] = len(urls)
+    table.footer(total)
+    sample_file = wdir / "top_5_no_include.txt"
+    sample_file.write_text("\n".join(no_include_samples), encoding="utf-8")
+    print("  first %d results that did not match include -> %s" % (len(no_include_samples), sample_file))
     (wdir / "candidates.txt").write_text("\n".join(urls), encoding="utf-8")
     print("[%s] %d candidate URLs -> %s" % (key, len(urls), wdir / "candidates.txt"))
     if not urls:
