@@ -31,16 +31,15 @@ export struct FormGuideView {
   }
 
   build() {
-    Column({ space: 8 }) {
+    Column({ space: 6 }) {
       Text(this.exerciseName)
-        .width('60%')
+        .width('62%')
         .fontSize(Type.HEADLINE)
         .fontWeight(FontWeight.Bold)
         .fontColor(Palette.TEXT)
         .textAlign(TextAlign.Center)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.MARQUEE })
-        .marqueeOptions({ start: true, delay: 1500, fadeout: true })
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
       if (mediaId(this.exerciseKey) === '') {
         Text('No animation for this exercise')
           .width('70%')
@@ -53,8 +52,8 @@ export struct FormGuideView {
             ? this.gifUri
             : $rawfile(`exercise-loops/${mediaId(this.exerciseKey)}.webp`),
         )
-          .width(128)
-          .height(128)
+          .width(104)
+          .height(104)
           .borderRadius(20)
           .backgroundColor(Palette.SURFACE)
           .objectFit(ImageFit.Contain)
