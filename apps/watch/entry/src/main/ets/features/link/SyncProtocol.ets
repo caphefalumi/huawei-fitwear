@@ -319,7 +319,7 @@ function unitOf(unit: number): string {
 }
 
 /**
- * The app's message in protobuf bytes, before the usual checks; throws if they are broken.
+ * The app's message in protobuf bytes, before the usual checks; undefined if they do not decode.
  * 64-bit fields may decode as BigInt on this runtime, hence Number().
  */
 function fromProto(bytes: string): SyncMessage | undefined {
@@ -327,7 +327,12 @@ function fromProto(bytes: string): SyncMessage | undefined {
   for (let index = 0; index < bytes.length; index++) {
     buffer[index] = bytes.charCodeAt(index);
   }
-  const envelope = voochealth.watch.v1.Envelope.decode(buffer);
+  let envelope: voochealth.watch.v1.Envelope;
+  try {
+    envelope = voochealth.watch.v1.Envelope.decode(buffer);
+  } catch (err) {
+    return undefined;
+  }
   // The watch only ever receives these. Decoded fields left out read as zero or empty.
   const hello = envelope.hello;
   if (hello) {

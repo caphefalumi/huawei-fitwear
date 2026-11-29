@@ -1,4 +1,3 @@
-import { router } from '@kit.ArkUI';
 import { ImuSensorListener, ImuSensorService } from './ImuSensorService';
 
 /** UI refresh stride: 100 ms samples → ~2 Hz text updates (wearable-friendly). */
@@ -56,7 +55,7 @@ struct ImuPage {
             .fontSize(14)
             .backgroundColor('#334155')
             .onClick(() => {
-              router.back();
+              this.getUIContext().getRouter().back();
             })
           Text('IMU')
             .fontSize(18)
