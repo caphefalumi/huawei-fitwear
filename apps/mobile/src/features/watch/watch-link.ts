@@ -3,17 +3,10 @@ import { BLE_MAX_MESSAGE_BYTES, WatchBleClient, type WatchBleStatus } from "@/fe
 
 import { usePairing } from "./pairing.store"
 import {
-  ACK_VERSION,
-  COMPACT_PLAN_VERSION,
-  compactPlan,
   encodeFrames,
   FrameAssembler,
-  PHONE_VERSION,
   planKey,
-  PROTOCOL_VERSION,
-  PROTOBUF_VERSION,
-  REPS_EDIT_VERSION,
-  ROW_VERSION,
+  SYNC_VERSION,
   type SyncMessage,
   type WireDay,
   type WireFoodLog,
@@ -33,7 +26,7 @@ const RESYNC_MS = 2000
 const ACK_MS = 2000
 const ACK_MAX_MS = 30_000
 
-/** The messages the watch acks, from ACK_VERSION on. */
+/** The messages the watch acks. */
 type Confirmed = "plan" | "session" | "day"
 const isConfirmed = (t: SyncMessage["t"]): t is Confirmed =>
   t === "plan" || t === "session" || t === "day"
@@ -58,8 +51,6 @@ export class WatchLink {
   private messageId = 0
   /** `planKey` of the plan the watch holds. */
   private sentPlan = ""
-  /** What the watch reads, from its welcome. */
-  private watchVersion = 1
   private sentDay = ""
   /** The favorites the watch holds, as JSON; days leave them out while they are the same. */
   private sentFavorites = ""
@@ -171,7 +162,6 @@ export class WatchLink {
     if (status === "connected") {
       this.assembler = new FrameAssembler()
       this.sentPlan = ""
-      this.watchVersion = 1
       this.sentDay = ""
       this.sentFavorites = ""
       // The welcome sends everything anyway.
@@ -200,10 +190,9 @@ export class WatchLink {
   private greet() {
     this.send({
       t: "hello",
-      v: PROTOCOL_VERSION,
+      v: SYNC_VERSION,
       phone: this.phone,
       name: this.phoneName?.slice(0, 40),
-      app: PHONE_VERSION,
     })
   }
 
@@ -226,9 +215,13 @@ export class WatchLink {
     if (message.t === "welcome") {
       if (this.hello) clearInterval(this.hello)
       this.hello = null
+      if (message.v !== SYNC_VERSION) {
+        const error = "Update VoocHealth on the watch and the phone."
+        useWatchStore.setState({ status: "searching", error })
+        return
+      }
       useWatchStore.setState({ status: message.ok ? "connected" : "approval", error: null })
       if (message.ok) {
-        this.watchVersion = message.v
         this.stats = new LinkStats()
         reportSync("watch_sync_connected", {
           watch_version: message.v,
@@ -249,23 +242,16 @@ export class WatchLink {
       this.ack()
       useWatchStore.getState().receive(message.session)
     } else if (message.t === "reps") {
-      const live = message.live
-      // An older watch's count is what its wrist and buttons counted together.
-      useWatchStore.setState({
-        live:
-          this.watchVersion >= REPS_EDIT_VERSION
-            ? live
-            : { ...live, counted: live.reps, edits: 0, manual: false },
-      })
+      useWatchStore.setState({ live: message.live })
     } else if (message.t === "food") {
       this.ack()
       this.saveFood(message.logs)
     }
   }
 
-  /** Tells a watch that acks that the message just put together arrived. */
+  /** Tells the watch that the message just put together arrived. */
   private ack() {
-    if (this.watchVersion >= ACK_VERSION) this.send({ t: "ack", id: this.assembler.lastId })
+    this.send({ t: "ack", id: this.assembler.lastId })
   }
 
   private onAck(id: number) {
@@ -279,7 +265,7 @@ export class WatchLink {
 
   /** Waits for the watch to ack the message just written, if it is one the watch acks. */
   private awaitAck(t: SyncMessage["t"], id: number) {
-    if (!isConfirmed(t) || this.watchVersion < ACK_VERSION) return
+    if (!isConfirmed(t)) return
     const tries = this.retryTries.get(t) ?? 0
     this.retryTries.delete(t)
     const now = Date.now()
@@ -323,7 +309,7 @@ export class WatchLink {
   /** Reports what a welcomed link did, once, when it ends. */
   private endLink(reason: "dropped" | "stopped") {
     if (!this.stats) return
-    reportSync("watch_sync_link_ended", this.stats.summary(reason, this.watchVersion))
+    reportSync("watch_sync_link_ended", this.stats.summary(reason, SYNC_VERSION))
     this.stats = null
   }
 
@@ -358,7 +344,6 @@ export class WatchLink {
     const key = JSON.stringify(day)
     if (key === this.sentDay) return
     this.sentDay = key
-    if (this.watchVersion < ACK_VERSION) return this.send({ t: "day", day })
     // The favorites rarely change, and leaving them out keeps a new total to a frame or two.
     const favorites = JSON.stringify(day.favorites)
     const { favorites: _, ...totals } = day
@@ -383,11 +368,7 @@ export class WatchLink {
     const key = planKey(plan)
     if (key === this.sentPlan) return
     this.sentPlan = key
-    this.send(
-      this.watchVersion >= COMPACT_PLAN_VERSION
-        ? { t: "plan", plan: compactPlan(plan), key }
-        : { t: "plan", plan },
-    )
+    this.send({ t: "plan", plan, key })
   }
 
   /** The plan always goes first, so the watch can show the session it is given. */
@@ -403,9 +384,7 @@ export class WatchLink {
    */
   private sendEdit() {
     const { edit, status } = useWatchStore.getState()
-    if (edit && status === "connected" && this.watchVersion >= REPS_EDIT_VERSION) {
-      this.send({ t: "reps", live: edit })
-    }
+    if (edit && status === "connected") this.send({ t: "reps", live: edit })
   }
 
   private send(message: SyncMessage) {
@@ -455,13 +434,7 @@ export class WatchLink {
   /** Writes one message as frames; false if even small frames fail. */
   private async write(message: SyncMessage, id: number): Promise<boolean> {
     const payload = Math.min(BLE_MAX_MESSAGE_BYTES, this.client.maxPayload())
-    const format =
-      this.watchVersion >= PROTOBUF_VERSION
-        ? "protobuf"
-        : this.watchVersion >= ROW_VERSION
-          ? "rows"
-          : "named"
-    const frames = encodeFrames(message, payload, id, format)
+    const frames = encodeFrames(message, payload, id)
     for (const [index, frame] of frames.entries()) {
       // Only the first frame, always the full size, waits for an answer: it shows the watch takes
       // frames this big. The rest share connection events; a link that drops meanwhile sends
@@ -470,7 +443,7 @@ export class WatchLink {
       // A watch that missed the larger MTU rejects the first frame; retry the message in small
       // frames, each answered.
       this.stats?.fellBackToSmallFrames()
-      for (const small of encodeFrames(message, MIN_PAYLOAD, id, format)) {
+      for (const small of encodeFrames(message, MIN_PAYLOAD, id)) {
         if (!(await this.client.sendFrame(small, true))) return false
       }
       return true

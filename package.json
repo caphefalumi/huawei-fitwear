@@ -32,6 +32,7 @@
     "db:generate": "bun run --cwd apps/backend db:generate",
     "db:migrate:local": "bun run --cwd apps/backend db:migrate:local",
     "db:migrate:remote": "bun run --cwd apps/backend db:migrate:remote",
+    "proto:lint": "buf lint",
     "proto:sync": "bun scripts/sync-proto.ts",
     "mobile:typecheck": "bun run --cwd apps/mobile typecheck",
     "mobile:test": "bun run --cwd apps/mobile test",
@@ -40,6 +41,7 @@
     "test:e2e": "bun run mobile:test:e2e"
   },
   "devDependencies": {
+    "@bufbuild/buf": "1.75.0",
     "@ohos-rs/oxk": "0.10.0",
     "@xmldom/xmldom": "^0.9.12",
     "husky": "^9.1.7",

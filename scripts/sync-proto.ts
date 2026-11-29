@@ -4,7 +4,7 @@ import { resolve } from "node:path"
 import { $ } from "bun"
 
 /**
- * Writes the protobuf code for the phone ↔ watch sync from proto/sync.proto, for both apps.
+ * Writes the protobuf code for the phone ↔ watch sync from the schema in proto/, for both apps.
  * Run with `bun run proto:sync` after changing the schema, and commit what it writes.
  */
 
@@ -38,8 +38,9 @@ writeFileSync(`${PHONE}.d.ts`, declarations.replace(unusedLong, ""))
 const js = readFileSync(`${PHONE}.js`, "utf8")
 const dts = readFileSync(`${PHONE}.d.ts`, "utf8")
 // pbts drops some interfaces without a word, as it did for messages declared after an enum.
-for (const [, name] of js.matchAll(/@interface (\w+)/g)) {
-  if (!dts.includes(`export interface ${name} `)) throw new Error(`pbts left out ${name}`)
+// Inside the package's namespaces, neither side writes the full name.
+for (const [, name] of js.matchAll(/@interface (?:\w+\.)*(\w+)/g)) {
+  if (!dts.includes(`interface ${name} {`)) throw new Error(`pbts left out ${name}`)
 }
 const minimal = 'import * as $protobuf from "protobufjs/minimal";\n'
 const full = 'import * as $protobuf from "protobufjs";\n'

@@ -4,8 +4,16 @@ import type { WatchBleListener } from "@/features/ble"
 import { fetchMeal, fetchMealSummary, writeMeal, type MealLog } from "@/features/meals"
 
 import { createWatchNutrition, favoritesFrom, mealTypeAt } from "../nutrition"
-import { encodeFrames, parseMessage, type SyncMessage, type WireDay } from "../protocol"
+import {
+  encodeFrames,
+  FrameAssembler,
+  SYNC_VERSION,
+  type SyncMessage,
+  type WireDay,
+  type WireFoodLog,
+} from "../protocol"
 import { resetWatchSession } from "../store"
+import { voochealth } from "../sync-proto"
 import { WatchLink, type WatchNutrition } from "../watch-link"
 
 const mockClient = {
@@ -77,6 +85,21 @@ beforeEach(() => {
 const nutrition = (onSaved = jest.fn()) =>
   createWatchNutrition({ owner: "user-1", history: () => [], onSaved })
 const log = { id: "log-1", ref: "m1", owner: "user-1", at: Date.parse("2026-03-02T12:30:00") }
+
+const NONE = { protein: 0, carbs: 0, fat: 0 }
+
+/** A whole day, as nutrition.ts builds it, with what a test cares about. */
+const wireDay = (over: Partial<WireDay>): WireDay => ({
+  date: "2026-03-02",
+  owner: "u1",
+  kcalTarget: 2000,
+  target: NONE,
+  kcalEaten: 0,
+  eaten: NONE,
+  favorites: [],
+  applied: [],
+  ...over,
+})
 
 test("offers the meals logged most often, each pointing at its latest copy", () => {
   const favorites = favoritesFrom([
@@ -194,17 +217,18 @@ test("picks the meal type from the time of day", () => {
 })
 
 test("accepts well-formed food logs only", () => {
-  const message = (logs: unknown) => parseMessage(JSON.stringify({ t: "food", logs }))
+  const message = (logs: WireFoodLog[]) =>
+    new FrameAssembler().push(encodeFrames({ t: "food", logs }, 2000, 1)[0]!)
   expect(message([log])).toBeDefined()
   expect(message([{ ...log, ref: "" }])).toBeUndefined()
-  expect(message([{ ...log, at: "noon" }])).toBeUndefined()
+  expect(message([{ ...log, at: 0 }])).toBeUndefined()
   expect(message(Array(21).fill(log))).toBeUndefined()
 })
 
 test("sends the day on connecting, saves the watch's logs, then sends the new totals", async () => {
   let eaten = 100
   const sync: WatchNutrition = {
-    day: jest.fn(async () => ({ kcalEaten: eaten }) as WireDay),
+    day: jest.fn(async () => wireDay({ kcalEaten: eaten })),
     save: jest.fn(async () => {
       eaten = 425
     }),
@@ -219,12 +243,16 @@ test("sends the day on connecting, saves the watch's logs, then sends the new to
   const days = () =>
     mockClient.sendFrame.mock.calls
       .map(([frame]) => frame)
-      .filter((frame) => frame.includes('"t":"day"'))
-      .map((frame) => JSON.parse(frame.slice(frame.indexOf("{"))).day.kcalEaten)
+      .filter((frame) => frame.startsWith("#"))
+      .map((frame) => frame.slice(frame.indexOf("#", 1) + 1))
+      .map((body) =>
+        voochealth.watch.v1.Envelope.decode(Uint8Array.from(body, (char) => char.charCodeAt(0))),
+      )
+      .flatMap((envelope) => (envelope.day ? [envelope.day.kcalEaten] : []))
   link.start()
   mockClient.listener.onStatus("connected")
 
-  await receive({ t: "welcome", v: 1, ok: true })
+  await receive({ t: "welcome", v: SYNC_VERSION, ok: true })
   await receive({ t: "food", logs: [log] })
 
   expect(sync.save).toHaveBeenCalledWith([log])

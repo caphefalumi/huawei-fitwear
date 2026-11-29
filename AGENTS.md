@@ -92,9 +92,9 @@ bun lint                     # Lint mobile and backend workspaces
 Read `docs/watch/phone-sync.md` before changing the Bluetooth sync.
 
 - **One protocol, two files**: `apps/mobile/src/features/watch/protocol.ts` and `apps/watch/entry/src/main/ets/features/link/SyncProtocol.ets` mirror each other. Change both in the same commit, along with the shared fixture frames in `watch-sync.test.ts` and `WorkoutSession.test.ets`.
-- **Protobuf comes from `proto/sync.proto`**: after changing it, run `bun run proto:sync` and commit the generated `sync-proto.js` / `.d.ts` (phone) and `SyncProto.js` / `.d.ets` (watch). Never edit them by hand, and never renumber or reuse a field.
-- **Never break an older build**: `hello.v` stays 1 and `hello` / `welcome` stay named JSON. Put a new wire format behind a new version, announced by the watch in `welcome.v` and by the phone in `hello.app`. Send it only to a peer that announces it, and keep reading the older formats.
-- **Protobuf on the wire, named in code**: from version 5, every other message is protobuf; version 4 apps get JSON rows (`toRow` / `fromRow`). A new message needs a protobuf message and a row layout on both sides. Validation runs on the named form.
+- **Protobuf comes from `proto/sync.proto`**: it follows the `buf` STANDARD lint rules. After changing it, run `bun run proto:lint` and `bun run proto:sync`, and commit the generated `sync-proto.js` / `.d.ts` (phone) and `SyncProto.js` / `.d.ets` (watch). Never edit them by hand, and never renumber or reuse a field.
+- **No older builds**: this is a demo with one user, so both apps move together. Raise `SYNC_VERSION` when one can no longer read the other, and do not add fallbacks. Keep `Hello` and `Welcome`'s `sync_version` field, so a mismatch can still be reported.
+- **Protobuf on the wire, the app's own types in code**: every message is an `Envelope`. Only `protocol.ts` and `SyncProtocol.ets` see the generated types; they convert when frames are built and read (`toEnvelope` / `fromProto`). Validation runs on the app's types. Both apps must run the same `SYNC_VERSION`; there is no support for older builds.
 - **Radio input is untrusted**: validate every message read, and ignore malformed ones rather than throwing.
 - **Verify both apps**: run the mobile tests and typecheck, then build the watch and run its unit tests. Tests are not evidence that the radio link works; ask for the device tests in `docs/watch/phone-sync.md` when behavior on the link changes.
 

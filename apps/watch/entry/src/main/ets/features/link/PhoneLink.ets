@@ -11,10 +11,8 @@ import {
   LiveReps,
   SharedSession,
   SyncMessage,
-  ACK_VERSION,
-  PROTOBUF_VERSION,
-  ROW_VERSION,
-  WATCH_VERSION,
+  MAX_HELLO_CHARS,
+  SYNC_VERSION,
   WorkoutPlan,
 } from './SyncProtocol';
 
@@ -45,7 +43,6 @@ export interface PhoneLinkHandlers {
   onReady: () => void;
   /** The key of the phone's plan the watch holds, or empty. */
   planKey: () => string;
-  /** `key` is empty from phone apps that send none. */
   onPlan: (plan: WorkoutPlan, key: string) => void;
   onSession: (session: SharedSession) => void;
   /** A hand edit of the count on the phone; not acked, the phone sends it again after a drop. */
@@ -69,10 +66,6 @@ export class PhoneLink {
   private messageId: number = 0;
   /** Frames go out one at a time, in order. */
   private sending: Promise<void> = Promise.resolve();
-  /** The phone said in its hello that it acks. */
-  private phoneAcks: boolean = false;
-  /** What the phone said in its hello it reads: 'named', 'rows' or 'protobuf'. */
-  private phoneFormat: string = 'named';
   /** The latest session and food message the phone has not acked yet. */
   private awaiting: Map<string, Awaiting> = new Map<string, Awaiting>();
   /** Tries so far for a kind being sent again, so the wait keeps doubling. */
@@ -154,7 +147,7 @@ export class PhoneLink {
   private accept(): void {
     this.pendingPhone = '';
     this.state = LinkState.CONNECTED;
-    this.send({ t: 'welcome', v: WATCH_VERSION, ok: true, key: this.handlers?.planKey() ?? '' });
+    this.send({ t: 'welcome', v: SYNC_VERSION, ok: true, key: this.handlers?.planKey() ?? '' });
     this.handlers?.onReady();
   }
 
@@ -173,14 +166,12 @@ export class PhoneLink {
   }
 
   private onFrame(text: string): void {
-    // Bytes are decoded only from an allowed phone that said it writes protobuf.
-    if (
-      text.startsWith('#') &&
-      (this.state !== LinkState.CONNECTED || this.phoneFormat !== 'protobuf')
-    ) {
-      return;
-    }
-    const message = this.assembler.push(text);
+    // A phone not yet allowed gets only as many bytes decoded as a hello takes: the watch's
+    // protobuf.js has no limit on how deeply nested the input may be.
+    const message =
+      this.state === LinkState.CONNECTED
+        ? this.assembler.push(text)
+        : this.assembler.push(text, MAX_HELLO_CHARS);
     if (!message || !this.handlers) {
       return;
     }
@@ -188,17 +179,19 @@ export class PhoneLink {
     hilog.info(0x0000, TAG, 'got %{public}s', message.t);
     if (message.t === 'hello') {
       const phone = message.phone as string;
-      const app = typeof message.app === 'number' ? message.app : 0;
-      this.phoneAcks = app >= ACK_VERSION;
-      this.phoneFormat =
-        app >= PROTOBUF_VERSION ? 'protobuf' : app >= ROW_VERSION ? 'rows' : 'named';
+      if (message.v !== SYNC_VERSION) {
+        // The welcome tells the phone which version this watch runs.
+        this.state = LinkState.SEARCHING;
+        this.send({ t: 'welcome', v: SYNC_VERSION, ok: false });
+        return;
+      }
       this.phoneName = typeof message.name === 'string' ? message.name.slice(0, 40) : '';
       if (phone === this.handlers.allowedPhone()) {
         this.accept();
       } else {
         this.pendingPhone = phone;
         this.state = LinkState.APPROVAL;
-        this.send({ t: 'welcome', v: WATCH_VERSION, ok: false });
+        this.send({ t: 'welcome', v: SYNC_VERSION, ok: false });
       }
     } else if (this.state !== LinkState.CONNECTED) {
       // Nothing else is accepted from a phone that has not been allowed.
@@ -219,11 +212,9 @@ export class PhoneLink {
     }
   }
 
-  /** Tells a phone that acks that the message just put together arrived. */
+  /** Tells the phone that the message just put together arrived. */
   private ack(): void {
-    if (this.phoneAcks) {
-      this.send({ t: 'ack', id: this.assembler.lastId });
-    }
+    this.send({ t: 'ack', id: this.assembler.lastId });
   }
 
   private onAck(id: number): void {
@@ -237,7 +228,7 @@ export class PhoneLink {
 
   /** Waits for the phone to ack the message just sent, if it is one the phone acks. */
   private awaitAck(kind: string, id: number): void {
-    if (!this.phoneAcks || (kind !== 'session' && kind !== 'food')) {
+    if (kind !== 'session' && kind !== 'food') {
       return;
     }
     const tries = this.retryTries.get(kind) ?? 0;
@@ -289,8 +280,6 @@ export class PhoneLink {
     this.ackTimer = -1;
     this.awaiting.clear();
     this.retryTries.clear();
-    this.phoneAcks = false;
-    this.phoneFormat = 'named';
   }
 
   private send(message: SyncMessage): Promise<boolean> {
@@ -300,7 +289,7 @@ export class PhoneLink {
     }
     this.messageId++;
     const id = this.messageId;
-    const frames = encodeFrames(message, service.getEffectiveMaxPayload(), id, this.phoneFormat);
+    const frames = encodeFrames(message, service.getEffectiveMaxPayload(), id);
     const sent = this.sending.then(async (): Promise<boolean> => {
       for (const frame of frames) {
         if (!(await service.sendFrame(frame))) {
