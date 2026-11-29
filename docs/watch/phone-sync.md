@@ -33,7 +33,7 @@ unchanged.
 | Message   | From  | When                                                      |
 | --------- | ----- | --------------------------------------------------------- |
 | `hello`   | phone | Every second after connecting, until the watch welcomes it. |
-| `welcome` | watch | In reply to `hello`: accepted or waiting for the wearer.  |
+| `welcome` | watch | In reply to `hello`: accepted, waiting for the wearer or refused. Also on unpairing. |
 | `plan`    | phone | When the routine changes. Skipped if the watch holds it.  |
 | `session` | both  | On every change to the workout.                           |
 | `reps`    | both  | Watch: on every counted or edited rep during a set. Phone: on each hand edit of the count. |
@@ -54,7 +54,7 @@ validation, never sees them, so the schema can change names without touching the
 
 ## Versions
 
-Both apps must run the same version, `SYNC_VERSION` (7) in `protocol.ts` and
+Both apps must run the same version, `SYNC_VERSION` (8) in `protocol.ts` and
 `SyncProtocol.ets`, sent as `sync_version` in `Hello` and `Welcome`. There is no support for
 older builds: install both apps from the same commit.
 
@@ -75,6 +75,32 @@ The schema follows the `buf` STANDARD lint rules: a versioned package
 3. Map the field in `toEnvelope` and `fromProto`, and validate it, in both protocol files.
 4. Update the objects and `*_HEX` envelopes in both tests.
 5. If one app can no longer work with the other's last build, raise `SYNC_VERSION` in both.
+
+## Pairing and security
+
+The watch requires an encrypted link for its characteristic and that characteristic's
+subscription (`BleGattServerService.ets`), so the system pairs the two devices on the first
+connection. Neither app encrypts anything itself. On top of that, each side remembers the other:
+
+- The watch pairs with one phone. It asks the wearer about the first one, saves its ID and name,
+  and accepts that ID from then on. Any other phone is refused as `paired-elsewhere`.
+- The phone saves the `watch_id` of the first watch that accepts it, and acts on nothing from a
+  watch with another ID.
+- A refused phone, or one that finds another watch, disconnects and waits 30 s to look again.
+
+To pair another phone, tap the phone chip on the watch's clock page and choose **Unpair**. A
+connected phone is told and stops connecting. One that was out of reach is asked about like a
+new phone when it comes back. To pair another watch, tap **Forget watch** on the phone.
+Reinstalling the phone app, or clearing the watch app's data, gives it a new ID, so unpair or
+forget on the other device.
+
+Limits:
+
+- Pairing does not require a matching code (`readEncrypted`, not `readEncryptedMitm`), so it
+  protects against someone listening, not against someone in the middle while the devices pair.
+- Any device may pair with the watch at the Bluetooth level. The phone ID is what keeps its app
+  data from others, and the wearer's answer is what admits a first phone.
+- Unpairing in the watch app does not remove the system's Bluetooth pairing.
 
 ## Rep counts
 
@@ -200,6 +226,11 @@ got the MTU event.
 | 11 | Kill the phone app mid-workout and reopen it.                      | The session resumes with the watch's sets.                          |
 | 12 | Leave the watch app after a set, then return.                      | It is paused and asks whether to continue; the phone stays in step. |
 | 13 | Build the watch with another `SYNC_VERSION` than the phone's. | The phone asks for an update, and nothing syncs. |
+| 14 | Connect for the first time. | Pairing completes, then the watch asks about the phone. |
+| 15 | Close both apps and open them again. | They connect with no prompt. |
+| 16 | With a phone paired, connect a second phone. | The second says the watch is paired elsewhere; no prompt on the watch. |
+| 17 | Unpair on the watch while connected, then connect another phone. | The first stops connecting; the watch asks about the second. |
+| 18 | Clear the watch app's data, then open the phone app. | The phone says a different watch answered until it forgets the watch. |
 
 After the tests, check that the `watch_sync_link_ended` events show `failed: 0` and
 `small_frames: 0`.

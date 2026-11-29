@@ -85,6 +85,8 @@ struct HomePage {
   @Local workoutPage: number = SET_PAGE;
   @Local showingForm: boolean = false;
   @Local confirmingEnd: boolean = false;
+  /** The paired phone's name while asking whether to unpair it; empty otherwise. */
+  @Local unpairing: string = '';
   @Local summaryDismissed: boolean = false;
   /** Asking whether to continue a workout the wearer walked away from. */
   @Local interrupted: boolean = false;
@@ -228,7 +230,8 @@ struct HomePage {
   private linkHandlers(): PhoneLinkHandlers {
     return {
       allowedPhone: () => this.store.allowedPhone(),
-      allowPhone: (phone: string) => this.store.allowPhone(phone),
+      allowPhone: (phone: string, name: string) => this.store.allowPhone(phone, name),
+      watchId: () => this.store.watchId(),
       onReady: () => {
         this.sentKey = '';
         this.sentReps = '';
@@ -253,6 +256,23 @@ struct HomePage {
         }
       },
     };
+  }
+
+  /** Tapping the phone chip: connects, or once looking or connected, offers to unpair. */
+  private onPhoneTap(): void {
+    if (this.link.state !== LinkState.OFF && this.store.allowedPhone() !== '') {
+      this.unpairing = this.store.allowedPhoneName() || 'Phone';
+    } else {
+      this.startLink();
+    }
+  }
+
+  private unpair(): void {
+    this.unpairing = '';
+    this.store.forgetPhone();
+    // The next phone has not given the watch a plan yet.
+    this.phonePlanKey = '';
+    this.link.unpair();
   }
 
   private receivePlan(plan: WorkoutPlan, key: string): void {
@@ -404,6 +424,7 @@ struct HomePage {
     this.homePage = CLOCK_PAGE;
     this.consented = false;
     this.interrupted = false;
+    this.unpairing = '';
   }
 
   /** At midnight yesterday's food totals and finished workout go away. */
@@ -441,6 +462,10 @@ struct HomePage {
     }
     if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
       this.dismissSummary();
+      return true;
+    }
+    if (this.unpairing !== '') {
+      this.unpairing = '';
       return true;
     }
     // On Quick log a left-to-right swipe means "previous food", never "exit".
@@ -521,7 +546,7 @@ struct HomePage {
 
   private onCrown(event: CrownEvent): void {
     event.stopPropagation();
-    if (!this.consented || this.interrupted) {
+    if (!this.consented || this.interrupted || this.unpairing !== '') {
       return;
     }
     if (event.action === CrownAction.END) {
@@ -664,7 +689,7 @@ struct HomePage {
         connected: this.link.state === LinkState.CONNECTED,
         phoneLabel: this.phoneLabel(),
         searching: this.link.state === LinkState.SEARCHING,
-        onConnect: () => this.startLink(),
+        onConnect: () => this.onPhoneTap(),
         onOpenDemos: () => {
           // A developer tool: unreachable in release builds.
           if (BuildProfile.DEBUG) {
@@ -741,6 +766,19 @@ struct HomePage {
         this.workout();
       } else if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
         this.summary();
+      } else if (this.unpairing !== '') {
+        ConfirmView({
+          title: 'Unpair phone?',
+          icon: $r('sys.symbol.bluetooth'),
+          message: `${this.unpairing}\nwill need pairing again`,
+          keepLabel: 'Keep',
+          endLabel: 'Unpair',
+          endDestructive: true,
+          onKeep: () => {
+            this.unpairing = '';
+          },
+          onEnd: () => this.unpair(),
+        });
       } else {
         this.home();
       }

@@ -50,7 +50,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockClient.sendFrame.mockImplementation(async () => true)
   resetWatchSession()
-  usePairing.setState({ enabled: false })
+  usePairing.setState({ enabled: false, watchId: "" })
 })
 afterEach(() => jest.useRealTimers())
 
@@ -426,5 +426,66 @@ test("asks for an update when the watch runs another version", async () => {
   expect(useWatchStore.getState().status).toBe("searching")
   expect(useWatchStore.getState().error).toMatch(/Update VoocHealth/)
   expect(sent().map((message) => message.t)).toEqual(["hello"])
+  link.destroy()
+})
+
+const welcomeFrom = (over: Partial<Extract<SyncMessage, { t: "welcome" }>>) => {
+  mockClient.listener.onStatus("connected")
+  const message: SyncMessage = { t: "welcome", v: SYNC_VERSION, ok: true, watch: "w1", ...over }
+  for (const frame of encodeFrames(message, 180, 1)) {
+    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
+  }
+}
+
+test("pairs with the first watch that welcomes it, until that watch is forgotten", () => {
+  usePairing.getState().setEnabled(true)
+  const link = new WatchLink("phone-1")
+  link.start()
+
+  welcomeFrom({ ok: false })
+  expect(usePairing.getState().watchId).toBe("")
+  welcomeFrom({})
+  expect(SecureStore.setItemAsync).toHaveBeenCalledWith("watch.id", "w1")
+
+  usePairing.getState().setEnabled(false)
+  expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("watch.id")
+  expect(usePairing.getState().watchId).toBe("")
+  link.destroy()
+})
+
+test.each([
+  ["another watch", { watch: "w2" }, "A different watch answered"],
+  ["a watch paired elsewhere", { ok: false, refused: "paired-elsewhere" as const }, "Unpair it"],
+])("leaves %s and waits before looking again", async (_name, welcome, error) => {
+  usePairing.setState({ enabled: true, watchId: "w1" })
+  mockClient.disconnect.mockImplementationOnce(async () => {
+    mockClient.listener.onStatus("disconnected")
+  })
+  const link = new WatchLink("phone-1")
+  link.start()
+
+  welcomeFrom(welcome)
+  expect(useWatchStore.getState().status).toBe("searching")
+  expect(useWatchStore.getState().error).toContain(error)
+  expect(mockClient.disconnect).toHaveBeenCalled()
+  expect(usePairing.getState().watchId).toBe("w1")
+
+  link.tick()
+  await jest.advanceTimersByTimeAsync(29_000)
+  expect(mockClient.connect).toHaveBeenCalledTimes(1)
+  await jest.advanceTimersByTimeAsync(1000)
+  expect(mockClient.connect).toHaveBeenCalledTimes(2)
+  link.destroy()
+})
+
+test("forgets a watch whose wearer unpaired this phone, but not on another watch's say", () => {
+  usePairing.setState({ enabled: true, watchId: "w1" })
+  const link = new WatchLink("phone-1")
+  link.start()
+
+  welcomeFrom({ watch: "w2", ok: false, refused: "unpaired" })
+  expect(usePairing.getState().enabled).toBe(true)
+  welcomeFrom({ ok: false, refused: "unpaired" })
+  expect(usePairing.getState().enabled).toBe(false)
   link.destroy()
 })

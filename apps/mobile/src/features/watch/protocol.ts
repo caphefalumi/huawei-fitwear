@@ -11,7 +11,7 @@ const { Envelope, ExerciseUnit, SessionStatus } = voochealth.watch.v1
 /**
  * What both apps must run: the phone says it in its hello, the watch in its welcome. Raise it in both apps when one can no longer read the other.
  */
-export const SYNC_VERSION = 7
+export const SYNC_VERSION = 8
 const MAX_MESSAGE_CHARS = 16000
 const MAX_EXERCISES = 30
 const MAX_SETS = 20
@@ -105,11 +105,16 @@ export type WireDay = {
 /** A favorite logged on the watch. The phone copies the meal `ref` points to. */
 export type WireFoodLog = { id: string; ref: string; owner: string; at: number }
 
+export type Refused = "paired-elsewhere" | "unpaired"
+
 export type SyncMessage =
   /** `name` is what the watch calls this phone. */
   | { t: "hello"; v: number; phone: string; name?: string }
-  /** `v` is the watch's SYNC_VERSION. `key` names the plan it holds, if any. */
-  | { t: "welcome"; v: number; ok: boolean; key?: string }
+  /**
+   * `v` is the watch's SYNC_VERSION. `key` names the plan it holds, if any, and `watch` is its ID.
+   * `refused` says why the wearer will not be asked about this phone.
+   */
+  | { t: "welcome"; v: number; ok: boolean; key?: string; watch?: string; refused?: Refused }
   /** `key` is the plan's ID from `planKey`, which the watch names in its next welcome. */
   | { t: "plan"; plan: WirePlan; key: string }
   | { t: "session"; session: SharedSession }
@@ -132,6 +137,8 @@ export function planKey(plan: WirePlan): string {
 }
 
 const STATUSES = ["active", "done", "closed"] as const
+/** In the order of the schema's Refusal, whose 0 is "unspecified". */
+const REFUSALS = [undefined, "paired-elsewhere", "unpaired"] as const
 
 /** Every 3 entries of a flat log as one [exercise, set, reps]; undefined if it does not split. */
 function triples(flat: number[]) {
@@ -159,7 +166,15 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
     case "hello":
       return { hello: { syncVersion: message.v, phoneId: message.phone, phoneName: message.name } }
     case "welcome":
-      return { welcome: { syncVersion: message.v, accepted: message.ok, planKey: message.key } }
+      return {
+        welcome: {
+          syncVersion: message.v,
+          accepted: message.ok,
+          planKey: message.key,
+          watchId: message.watch,
+          refusal: REFUSALS.indexOf(message.refused),
+        },
+      }
     case "plan": {
       const { name, minutes, exercises } = message.plan
       const rows = exercises.map(({ reps, unit, rest, ...item }) => ({
@@ -251,8 +266,16 @@ function fromProto(bytes: string): SyncMessage | undefined {
   // The phone only ever receives these. Decoded fields left out read as zero or empty.
   const welcome = envelope.welcome as voochealth.watch.v1.Welcome | null
   if (welcome) {
-    const { syncVersion, accepted, planKey: key } = welcome
-    return { t: "welcome", v: syncVersion, ok: accepted, ...(key ? { key } : {}) }
+    const { syncVersion, accepted, planKey: key, watchId: watch } = welcome
+    const refused = REFUSALS[welcome.refusal]
+    return {
+      t: "welcome",
+      v: syncVersion,
+      ok: accepted,
+      ...(key ? { key } : {}),
+      ...(watch ? { watch } : {}),
+      ...(refused ? { refused } : {}),
+    }
   }
   const session = envelope.session as voochealth.watch.v1.Session | null
   if (session) {
@@ -404,9 +427,13 @@ function readMessage(bytes: string): SyncMessage | undefined {
     return undefined
   }
   if (message?.t === "welcome") {
-    // An odd key counts as no plan held.
-    const { key, ...welcome } = message
-    return isText(key, 16) ? message : welcome
+    // An odd key counts as no plan held, an odd ID as none given.
+    const { key, watch, ...welcome } = message
+    return {
+      ...welcome,
+      ...(key && isText(key, 16) ? { key } : {}),
+      ...(watch && isText(watch, 64) ? { watch } : {}),
+    }
   }
   if (message?.t === "session") return isSession(message.session) ? message : undefined
   if (message?.t === "reps") return isLive(message.live) ? message : undefined
