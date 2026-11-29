@@ -1,3 +1,11 @@
+import {
+  ArcButton,
+  ArcButtonOptions,
+  ArcButtonPosition,
+  ArcButtonStyleMode,
+  ColorMetrics,
+  LengthMetrics,
+} from '@kit.ArkUI';
 import { HAPTIC_SIGNAL_MS, HAPTIC_TICK_MS, vibrate } from '../common/Haptics';
 import {
   ButtonKind,
@@ -81,70 +89,93 @@ export struct SetView {
     }.accessibilityLevel('no');
   }
 
+  private spokenHeader(): string {
+    const set = `set ${this.session.setIndex + 1} of ${this.session.exercise.sets}`;
+    return `${this.session.exercise.name}, ${set}. View form`;
+  }
+
+  /**
+   * The name wraps in the wide part of the round screen, and tapping it opens the form guide, so
+   * the one button left hugs the bottom edge.
+   */
   build() {
-    Column({ space: 6 }) {
-      Column({ space: 3 }) {
-        Text(this.session.exercise.name)
-          .width('60%')
-          .fontSize(Type.HEADLINE)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Palette.TEXT)
-          .textAlign(TextAlign.Center)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.MARQUEE })
-          .marqueeOptions({ start: true, delay: 1500, fadeout: true })
-        Row({ space: 6 }) {
-          Text(`Set ${this.session.setIndex + 1} of ${this.session.exercise.sets}`)
-            .fontSize(Type.CAPTION)
-            .fontWeight(FontWeight.Medium)
-            .fontFeature(TABULAR)
-            .fontColor(Palette.ACCENT)
-          if (this.session.exercise.sets <= MAX_SET_DOTS) {
-            this.setDots();
+    Column() {
+      Column({ space: 4 }) {
+        Column({ space: 3 }) {
+          Text(this.session.exercise.name)
+            .width('64%')
+            .fontSize(Type.HEADLINE)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Palette.TEXT)
+            .textAlign(TextAlign.Center)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Row({ space: 6 }) {
+            Text(`Set ${this.session.setIndex + 1} of ${this.session.exercise.sets}`)
+              .fontSize(Type.CAPTION)
+              .fontWeight(FontWeight.Medium)
+              .fontFeature(TABULAR)
+              .fontColor(Palette.ACCENT)
+            if (this.session.exercise.sets <= MAX_SET_DOTS) {
+              this.setDots();
+            }
+            SymbolGlyph($r('sys.symbol.eye'))
+              .fontSize(Type.BODY)
+              .fontColor([Palette.MUTED])
           }
         }
-      }.accessibilityGroup(true)
-      Row({ space: 8 }) {
-        IconButton({
-          icon: $r('sys.symbol.minus'),
-          label: this.isTimed() ? 'Minus 5 seconds' : 'One less rep',
-          onTap: () => adjustReps(this.session, this.isTimed() ? -5 : -1),
-        })
-        Column() {
-          Text(`${this.session.reps}`)
-            .fontSize(Type.HERO)
-            .fontWeight(FontWeight.Bold)
-            .fontFeature(TABULAR)
-            .fontColor(Palette.TEXT)
-            .lineHeight(Type.HERO + 2)
-          Text(this.caption())
-            .fontSize(Type.CAPTION)
-            .fontFeature(TABULAR)
-            .fontColor(Palette.MUTED)
-        }
-        .constraintSize({ minWidth: 76 })
         .accessibilityGroup(true)
-        .accessibilityText(this.spokenCount())
-        IconButton({
-          icon: $r('sys.symbol.plus'),
-          label: this.isTimed() ? 'Plus 5 seconds' : 'One more rep',
-          onTap: () => adjustReps(this.session, this.isTimed() ? 5 : 1),
-        })
+        .accessibilityText(this.spokenHeader())
+        .onClick(() => this.onViewForm())
+        Row({ space: 8 }) {
+          IconButton({
+            icon: $r('sys.symbol.minus'),
+            label: this.isTimed() ? 'Minus 5 seconds' : 'One less rep',
+            onTap: () => adjustReps(this.session, this.isTimed() ? -5 : -1),
+          })
+          Column() {
+            Text(`${this.session.reps}`)
+              .fontSize(Type.HERO)
+              .fontWeight(FontWeight.Bold)
+              .fontFeature(TABULAR)
+              .fontColor(Palette.TEXT)
+              .lineHeight(Type.HERO + 2)
+            Text(this.caption())
+              .fontSize(Type.CAPTION)
+              .fontFeature(TABULAR)
+              .fontColor(Palette.MUTED)
+          }
+          .constraintSize({ minWidth: 76 })
+          .accessibilityGroup(true)
+          .accessibilityText(this.spokenCount())
+          IconButton({
+            icon: $r('sys.symbol.plus'),
+            label: this.isTimed() ? 'Plus 5 seconds' : 'One more rep',
+            onTap: () => adjustReps(this.session, this.isTimed() ? 5 : 1),
+          })
+        }
       }
-      WatchButton({
-        label: 'Done set',
-        kind: ButtonKind.PRIMARY,
-        icon: $r('sys.symbol.checkmark'),
-        onTap: () => {
-          vibrate(HAPTIC_SIGNAL_MS);
-          this.onDoneSet();
-        },
+      .width('100%')
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.Center)
+      ArcButton({
+        options: new ArcButtonOptions({
+          label: 'Done set',
+          position: ArcButtonPosition.BOTTOM_EDGE,
+          styleMode: ArcButtonStyleMode.CUSTOM,
+          backgroundColor: ColorMetrics.numeric(Palette.ACCENT_FILL_RGB),
+          fontColor: ColorMetrics.numeric(Palette.ON_ACCENT_RGB),
+          fontSize: LengthMetrics.fp(Type.BODY),
+          onClick: () => {
+            vibrate(HAPTIC_SIGNAL_MS);
+            this.onDoneSet();
+          },
+        }),
       })
-      LinkButton({ label: 'Form', icon: $r('sys.symbol.eye'), onTap: () => this.onViewForm() })
     }
     .width('100%')
     .height('100%')
-    .justifyContent(FlexAlign.Center);
+    .padding({ top: '10%' });
   }
 }
 
