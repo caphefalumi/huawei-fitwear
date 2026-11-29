@@ -12,6 +12,15 @@ module.exports = {
     "^@/assets/(.*)$": "<rootDir>/assets/$1",
     "^@/(.*)$": "<rootDir>/src/$1",
   },
+  // Count every source file, including ones no test imports. Generated protobuf code is left out.
+  collectCoverageFrom: [
+    "src/**/*.{js,jsx,ts,tsx}",
+    "!src/**/*.d.ts",
+    "!src/**/*.test.{ts,tsx}",
+    "!src/**/__tests__/**",
+    "!src/test-utils/**",
+    "!src/features/watch/sync-proto.js",
+  ],
   clearMocks: true,
   restoreMocks: true,
 }
