@@ -85,13 +85,14 @@ export struct SetView {
     Column({ space: 6 }) {
       Column({ space: 3 }) {
         Text(this.session.exercise.name)
-          .width('72%')
+          .width('60%')
           .fontSize(Type.HEADLINE)
           .fontWeight(FontWeight.Bold)
           .fontColor(Palette.TEXT)
           .textAlign(TextAlign.Center)
           .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .textOverflow({ overflow: TextOverflow.MARQUEE })
+          .marqueeOptions({ start: true, delay: 1500, fadeout: true })
         Row({ space: 6 }) {
           Text(`Set ${this.session.setIndex + 1} of ${this.session.exercise.sets}`)
             .fontSize(Type.CAPTION)
@@ -216,7 +217,7 @@ export struct RestView {
             .fontSize(Type.CAPTION)
             .fontColor(Palette.MUTED)
             .textAlign(TextAlign.Center)
-            .maxLines(1)
+            .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }.accessibilityGroup(true)
         Row({ space: 8 }) {

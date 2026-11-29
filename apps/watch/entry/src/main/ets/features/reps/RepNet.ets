@@ -28,7 +28,13 @@ export class RepNet {
 
   /** Loads the model from the module's rawfile resources. */
   static async load(resources: resourceManager.ResourceManager): Promise<RepNet> {
-    const bytes = await resources.getRawFileContent(REPNET_MODEL_FILE);
+    let bytes: Uint8Array;
+    try {
+      bytes = await resources.getRawFileContent(REPNET_MODEL_FILE);
+    } catch (err) {
+      // The caller reports it and leaves reps to the buttons.
+      throw err as Error;
+    }
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     // fp32 keeps the accuracy the model was validated with.
     const context: mindSporeLite.Context = {
