@@ -30,9 +30,9 @@ finish() {
   # Device logs and network state for diagnosing failures, as Maestro's bundle had.
   adb logcat -d -v threadtime >"$artifacts/logcat.txt" 2>&1
   adb shell dumpsys connectivity >"$artifacts/connectivity.txt" 2>&1
-  adb shell am force-stop com.fitwear.mobile >/dev/null 2>&1
+  adb shell am force-stop com.voochealth.mobile >/dev/null 2>&1
   local stop_status=$?
-  adb shell pm clear com.fitwear.mobile >/dev/null 2>&1
+  adb shell pm clear com.voochealth.mobile >/dev/null 2>&1
   local clear_status=$?
   adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1
   local network_status=$?
@@ -54,7 +54,7 @@ adb shell getprop sys.boot_completed | grep -q '^1$'
 # test, hiding it from the test runner. App crashes still fail the tests.
 adb shell settings put global hide_error_dialogs 1
 adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-adb shell pm path com.fitwear.mobile >/dev/null
+adb shell pm path com.voochealth.mobile >/dev/null
 
 # The photo picker test needs this fixture indexed by the API 34 media store.
 fixture=hao-hao-barcode.jpg

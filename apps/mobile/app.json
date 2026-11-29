@@ -8,7 +8,7 @@
     "scheme": "mobile",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.fitwear.mobile"
+      "bundleIdentifier": "com.voochealth.mobile"
     },
     "android": {
       "blockedPermissions": ["android.permission.RECORD_AUDIO"],
@@ -17,7 +17,7 @@
         "android.permission.health.READ_HEART_RATE",
         "android.permission.health.WRITE_EXERCISE"
       ],
-      "package": "com.fitwear.mobile",
+      "package": "com.voochealth.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/voochealth-logo.png"
