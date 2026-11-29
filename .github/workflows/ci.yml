@@ -44,6 +44,8 @@ jobs:
               - '.github/actions/**'
             mobile:
               - 'apps/mobile/**'
+              - 'proto/**'
+              - 'scripts/sync-proto.ts'
               - 'package.json'
               - 'bun.lock'
               - '.github/workflows/ci.yml'
@@ -60,8 +62,6 @@ jobs:
               - 'proto/**'
               - 'scripts/sync-proto.ts'
               - 'buf.yaml'
-              - 'apps/mobile/src/features/watch/sync-proto.*'
-              - 'apps/watch/entry/src/main/ets/features/link/SyncProto.*'
               - 'package.json'
               - 'bun.lock'
               - '.github/workflows/ci.yml'
@@ -86,9 +86,9 @@ jobs:
       - name: Lint mobile, backend and watch
         run: bun run lint
 
-  # The generated protobuf code is committed, so it must match what proto/sync.proto produces.
+  # The protobuf code is not committed: this checks the schema and that it still generates.
   proto:
-    name: Protobuf code
+    name: Protobuf schema
     needs: changes
     if: needs.changes.outputs.proto == 'true'
     runs-on: ubuntu-latest
@@ -106,14 +106,6 @@ jobs:
 
       - name: Generate protobuf code
         run: bun run proto:sync
-      # Staged first so that a newly generated file counts as a difference too.
-      - name: Check for uncommitted changes
-        run: |
-          git add -A
-          if ! git diff --cached --exit-code; then
-            echo "::error::Generated protobuf code is out of date. Run 'bun run proto:sync' and commit the result."
-            exit 1
-          fi
 
   backend:
     name: Backend

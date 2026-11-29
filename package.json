@@ -21,7 +21,7 @@
     "fmt": "oxfmt && bun run fmt:watch",
     "fmt:watch": "cd apps/watch && oxk format \"entry/src/**/*.ets\"",
     "fmt:check": "oxfmt --check",
-    "prepare": "husky",
+    "prepare": "husky && bun run proto:sync",
     "backend:dev": "bun run --cwd apps/backend dev",
     "backend:build": "bun run --cwd apps/backend build",
     "backend:deploy": "bun run --cwd apps/backend deploy",

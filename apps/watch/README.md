@@ -49,6 +49,10 @@ on pull requests: the Auto-format workflow formats `main` after each merge. Huaw
 
 ## Getting Started
 
+The protobuf code is generated, not committed. Install [Bun](https://bun.sh) and run
+`bun install` at the repository root once; each Hvigor build then writes `SyncProto.js` from
+`proto/sync.proto`.
+
 1. Open DevEco Studio.
 2. Select **Open** and choose `apps/watch`.
 3. Wait for `oh_modules` resolution and project indexing.

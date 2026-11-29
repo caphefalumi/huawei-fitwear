@@ -12,7 +12,8 @@ Code:
   and `features/ble/BleGattServerService.ets`.
 - Protobuf schema: `proto/sync.proto`. `bun run proto:sync` (`scripts/sync-proto.ts`) writes the
   code both apps use from it: `sync-proto.js` / `.d.ts` on the phone, `SyncProto.js` / `.d.ets`
-  on the watch. Never edit those by hand.
+  on the watch. Git ignores them: `bun install`, the phone's start and test scripts and the
+  watch's Hvigor build write them. Never edit them by hand.
 
 The protocol is written twice, once in each app. Change both together. Shared fixture frames
 check that each app reads what the other writes. They are in `watch-sync.test.ts` (phone) and
