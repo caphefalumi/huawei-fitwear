@@ -21,6 +21,10 @@
 
 Meet VoocHealth, a fitness companion for your phone with a HarmonyOS watch app. Keep a record of your training and nutrition, and see your progress over time.
 
+<p align="center">
+  <img src="assets/voochealth-banner.png" alt="Voọc Health: train smarter, live healthier. Workout, overview and nutrition screens of the phone app, with workout routines, photo-based calorie estimates and HUAWEI watch sync." width="946" />
+</p>
+
 ## Features
 
 - **Workouts**
