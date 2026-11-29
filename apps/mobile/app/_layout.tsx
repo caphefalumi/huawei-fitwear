@@ -16,7 +16,7 @@ import { HealthProvider } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
 import { WatchBridge } from "@/features/watch"
-import { WorkoutProvider } from "@/features/workout"
+import { PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
 import { posthog } from "@/lib/analytics/posthog"
 import { queryClient } from "@/lib/query/client"
 
@@ -57,6 +57,7 @@ function AccountProviders({ children }: PropsWithChildren) {
       <MealsProvider>
         <WorkoutProvider>
           <WatchBridge />
+          <PrefetchExerciseLoops />
           <HealthPrompt />
           {children}
         </WorkoutProvider>

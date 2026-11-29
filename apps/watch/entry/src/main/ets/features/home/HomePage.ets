@@ -5,7 +5,15 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import BuildProfile from 'BuildProfile';
 import { NO_PLAN, SAMPLE_DAY, SAMPLE_PLAN } from '../common/SampleData';
 import { LinkState, PhoneLink, PhoneLinkHandlers } from '../link/PhoneLink';
-import { DayInfo, LiveReps, mergeSessions, SharedSession, WorkoutPlan } from '../link/SyncProtocol';
+import {
+  DayInfo,
+  LiveReps,
+  mergeSessions,
+  PlanExercise,
+  SharedSession,
+  WorkoutPlan,
+} from '../link/SyncProtocol';
+import { prefetchAnimations } from '../media/ExerciseMedia';
 import { HAPTIC_ALERT_MS, HAPTIC_SIGNAL_MS, HAPTIC_TICK_MS, vibrate } from '../common/Haptics';
 import { pageDots, Palette } from '../common/Ui';
 import { PrivacyView } from '../privacy/PrivacyView';
@@ -278,6 +286,10 @@ struct HomePage {
   private receivePlan(plan: WorkoutPlan, key: string): void {
     this.phonePlan = plan;
     this.phonePlanKey = key;
+    prefetchAnimations(
+      this.getUIContext().getHostContext() as common.Context,
+      plan.exercises.map((exercise: PlanExercise) => exercise.key),
+    );
     const same = JSON.stringify(plan) === JSON.stringify(this.session.plan);
     const finished =
       this.session.status === WorkoutStatus.IDLE ||

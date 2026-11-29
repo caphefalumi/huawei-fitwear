@@ -73,6 +73,19 @@ function isGif(data: ArrayBuffer): boolean {
   );
 }
 
+/**
+ * Caches the animations for these exercises ahead of time, so the form guide has them with no
+ * signal. One at a time, to go easy on the watch's radio; failed ones are tried again on view.
+ */
+export async function prefetchAnimations(context: common.Context, keys: string[]): Promise<void> {
+  for (const key of keys) {
+    const id = mediaId(key);
+    if (id !== '') {
+      await loadAnimation(context, id);
+    }
+  }
+}
+
 /** URI of the cached animation, downloading it first if needed; '' when unavailable. */
 export async function loadAnimation(context: common.Context, id: string): Promise<string> {
   const path = `${context.cacheDir}/v1-${id}.gif`;
