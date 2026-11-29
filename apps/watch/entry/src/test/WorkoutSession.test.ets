@@ -6,6 +6,7 @@ import {
   FoodLog,
   FrameAssembler,
   LiveReps,
+  MAX_HELLO_CHARS,
   mergeSessions,
   SharedSession,
   SyncMessage,
@@ -40,47 +41,33 @@ const SUPERSET: WorkoutPlan = {
   ],
 };
 
-/** The same frame is asserted by apps/mobile's protocol test. */
-const FIXTURE_FRAME: string = '~7.0.1~{"t":"welcome","v":1,"ok":true}';
-/** Rows written and read the same way by apps/mobile's protocol test. */
-const ROW_PLAN_FRAME: string =
-  '~8.0.1~["p","k1","Push",10,[["bench-press","Bench press",2,8,0,60,""]]]';
-const ROW_SESSION_FRAME: string = '~9.0.1~["s","one",2,"Push",0,1000,0,1,0,[0,0,8],[]]';
-const ROW_DAY_FRAME: string =
-  '~10.0.1~["d","2026-03-02","u1",2000,[100,200,60],100,[1,2,3],["a"],[["m1","Rice",500,10,20,5]]]';
-const ROW_FOOD_FRAME: string = '~11.0.1~["f",[["log-1","m1","u1",1000]]]';
-const ROW_REPS_FRAME: string = '~12.0.1~["r","one",1,4,1]';
-const ROW_ACK_FRAME: string = '~13.0.1~["a",42]';
 /**
- * Protobuf written and read the same way by apps/mobile's protocol test: the bytes after each
- * frame header, in hex. AT needs more than 32 bits.
+ * Envelopes in hex, written and read the same way by apps/mobile's protocol test. AT needs more
+ * than 32 bits.
  */
 const AT: number = 1764320000000;
-const PROTO_PLAN_HEX: string =
-  '0a2e0a026b31120450757368180a22200a0b62656e63682d7072657373120b42656e636820707265737318022008303c';
-const PROTO_SESSION_HEX: string = '121b0a036f6e6510021a04507573682880f0aacdac3338014a03000008';
-const PROTO_DAY_HEX: string =
-  '22400a0a323032362d30332d30321202753118d00f2207086410c801183c286432060801100218033a0161' +
-  '42150a130a026d3112045269636518f403200a28143005';
-const PROTO_TOTALS_HEX: string =
-  '22290a0a323032362d30332d30321202753118d00f2207086410c801183c286432060801100218033a0161';
-const PROTO_FOOD_HEX: string = '2a180a160a056c6f672d3112026d311a0275312080f0aacdac33';
-const PROTO_REPS_HEX: string = '1a110a036f6e65100118042001280530013801';
-/** A hand edit of the count, written by the phone. */
-const PROTO_EDIT_HEX: string = '1a0d0a036f6e651001180630023801';
-const PROTO_ACK_HEX: string = '3202082a';
+const HELLO_HEX: string = '0a170807120270311a0fc49069e1bb876e2074686fe1baa169';
+const WELCOME_HEX: string = '1208080710011a026b31';
+const PLAN_HEX: string =
+  '1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c';
+const SESSION_HEX: string = '221d0a036f6e6510021a045075736820012880f0aacdac3338014a03000008';
+const DAY_HEX: string =
+  '32420a0a323032362d30332d30321202753118d00f2207086410c801183c286432060801100218033a016142170a150a026d3112045269636518f4032206080a10141805';
+const TOTALS_HEX: string =
+  '32290a0a323032362d30332d30321202753118d00f2207086410c801183c286432060801100218033a0161';
+const FOOD_HEX: string = '3a180a160a056c6f672d3112026d311a0275312080f0aacdac33';
+const REPS_HEX: string = '2a110a036f6e65100118042001280530013801';
+const EDIT_HEX: string = '2a0d0a036f6e651001180630023801';
+const ACK_HEX: string = '4202082a';
 
 /** A frame as sent: the header, then one character per byte. */
-function binary(header: string, hex: string): string {
-  let frame = header;
+function frame(hex: string, id: number = 1): string {
+  let out = `#${id}.0.1#`;
   for (let index = 0; index < hex.length; index += 2) {
-    frame += String.fromCharCode(parseInt(hex.slice(index, index + 2), 16));
+    out += String.fromCharCode(parseInt(hex.slice(index, index + 2), 16));
   }
-  return frame;
+  return out;
 }
-/** Written by apps/mobile's protocol test from its "Push" routine. */
-const COMPACT_PLAN_FRAME: string =
-  '~8.0.1~{"t":"plan","plan":{"name":"Push","minutes":10,"x":[["bench-press","Bench press",2,8,0,60,""]]},"key":"k1"}';
 
 const RICE: FavoriteMeal = {
   ref: 'm1',
@@ -275,73 +262,6 @@ export default function workoutSessionTest() {
   });
 
   describe('Sync', () => {
-    it('reads the shared fixture and rejects junk', 0, () => {
-      expect(new FrameAssembler().push(FIXTURE_FRAME)?.ok).assertTrue();
-      expect(new FrameAssembler().push('~1.0.1~{"t":"session"}')).assertUndefined();
-      expect(new FrameAssembler().push('VoocHealth Watch Ready')).assertUndefined();
-      expect(new FrameAssembler().push('~1.1.2~tail')).assertUndefined();
-    });
-
-    it('writes rows exactly as the phone test reads them', 0, () => {
-      const session: SharedSession = {
-        id: 'one',
-        rev: 2,
-        plan: 'Push',
-        status: 'active',
-        at: 1000,
-        end: 0,
-        pos: 1,
-        rest: 0,
-        log: [[0, 0, 8]],
-        skip: [],
-      };
-      const log: FoodLog = { id: 'log-1', ref: 'm1', owner: 'u1', at: 1000 };
-      const live: LiveReps = {
-        id: 'one',
-        pos: 1,
-        reps: 4,
-        auto: true,
-        counted: 5,
-        edits: 1,
-        manual: true,
-      };
-      const session9 = encodeFrames({ t: 'session', session: session }, 180, 9, 'rows');
-      expect(session9[0]).assertEqual(ROW_SESSION_FRAME);
-      const food = encodeFrames({ t: 'food', logs: [log] }, 180, 11, 'rows');
-      expect(food[0]).assertEqual(ROW_FOOD_FRAME);
-      expect(encodeFrames({ t: 'reps', live: live }, 180, 12, 'rows')[0]).assertEqual(
-        ROW_REPS_FRAME,
-      );
-      expect(encodeFrames({ t: 'ack', id: 42 }, 180, 13, 'rows')[0]).assertEqual(ROW_ACK_FRAME);
-      // The handshake stays named, so every phone app reads it.
-      const welcome = encodeFrames({ t: 'welcome', v: 1, ok: true }, 180, 7, 'rows');
-      expect(welcome[0]).assertEqual(FIXTURE_FRAME);
-    });
-
-    it('reads the rows the phone writes, and rejects broken ones', 0, () => {
-      const plan = new FrameAssembler().push(ROW_PLAN_FRAME);
-      expect((plan?.plan as WorkoutPlan).exercises[0].name).assertEqual('Bench press');
-      expect(plan?.key).assertEqual('k1');
-      const session = new FrameAssembler().push(ROW_SESSION_FRAME)?.session as SharedSession;
-      expect(session.status).assertEqual('active');
-      expect(JSON.stringify(session.log)).assertEqual('[[0,0,8]]');
-      const day = new FrameAssembler().push(ROW_DAY_FRAME)?.day as DayInfo;
-      expect(day.eaten.fat).assertEqual(3);
-      expect((day.favorites as FavoriteMeal[])[0].kcal).assertEqual(500);
-      expect(new FrameAssembler().push(ROW_ACK_FRAME)?.id).assertEqual(42);
-      const totals = '~1.0.1~["d","2026-03-02","u1",2000,[100,200,60],100,[1,2,3],[]]';
-      expect(new FrameAssembler().push(totals)?.day?.favorites).assertUndefined();
-      // A log that does not split into sets, an unknown status, a short macro row.
-      const broken: string[] = [
-        '~1.0.1~["s","one",2,"Push",0,1000,0,1,0,[0,0],[]]',
-        '~1.0.1~["s","one",2,"Push",3,1000,0,1,0,[],[]]',
-        '~1.0.1~["d","2026-03-02","u1",2000,[100,200],100,[1,2,3],[]]',
-      ];
-      broken.forEach((frame: string) => {
-        expect(new FrameAssembler().push(frame)).assertUndefined();
-      });
-    });
-
     it('writes protobuf exactly as the phone test reads it', 0, () => {
       const session: SharedSession = {
         id: 'one',
@@ -365,43 +285,66 @@ export default function workoutSessionTest() {
         edits: 1,
         manual: true,
       };
-      const proto = (message: SyncMessage, id: number): string =>
-        encodeFrames(message, 180, id, 'protobuf')[0];
-      expect(proto({ t: 'session', session: session }, 9)).assertEqual(
-        binary('#9.0.1#', PROTO_SESSION_HEX),
-      );
-      expect(proto({ t: 'food', logs: [log] }, 11)).assertEqual(binary('#11.0.1#', PROTO_FOOD_HEX));
-      expect(proto({ t: 'reps', live: live }, 12)).assertEqual(binary('#12.0.1#', PROTO_REPS_HEX));
-      expect(proto({ t: 'ack', id: 42 }, 13)).assertEqual(binary('#13.0.1#', PROTO_ACK_HEX));
-      // The handshake stays named JSON, so every phone app reads it.
-      expect(proto({ t: 'welcome', v: 1, ok: true }, 7)).assertEqual(FIXTURE_FRAME);
+      const proto = (message: SyncMessage, id: number): string => encodeFrames(message, 180, id)[0];
+      const welcome: SyncMessage = { t: 'welcome', v: 7, ok: true, key: 'k1' };
+      expect(proto(welcome, 1)).assertEqual(frame(WELCOME_HEX));
+      expect(proto({ t: 'session', session: session }, 9)).assertEqual(frame(SESSION_HEX, 9));
+      expect(proto({ t: 'food', logs: [log] }, 11)).assertEqual(frame(FOOD_HEX, 11));
+      expect(proto({ t: 'reps', live: live }, 12)).assertEqual(frame(REPS_HEX, 12));
+      expect(proto({ t: 'ack', id: 42 }, 13)).assertEqual(frame(ACK_HEX, 13));
     });
 
     it('reads the protobuf the phone writes, and rejects broken bytes', 0, () => {
-      const plan = new FrameAssembler().push(binary('#8.0.1#', PROTO_PLAN_HEX));
-      expect((plan?.plan as WorkoutPlan).exercises[0].name).assertEqual('Bench press');
-      expect((plan?.plan as WorkoutPlan).exercises[0].rest).assertEqual(60);
+      const hello = new FrameAssembler().push(frame(HELLO_HEX), MAX_HELLO_CHARS);
+      expect(hello?.v).assertEqual(7);
+      expect(hello?.phone).assertEqual('p1');
+      expect(hello?.name).assertEqual('Điện thoại');
+      const plan = new FrameAssembler().push(frame(PLAN_HEX));
+      const exercise = (plan?.plan as WorkoutPlan).exercises[0];
+      expect(exercise.name).assertEqual('Bench press');
+      expect(exercise.unit).assertEqual('reps');
+      expect(exercise.rest).assertEqual(60);
       expect(plan?.key).assertEqual('k1');
-      const frame = binary('#9.0.1#', PROTO_SESSION_HEX);
-      const session = new FrameAssembler().push(frame)?.session as SharedSession;
+      const whole = frame(SESSION_HEX);
+      const session = new FrameAssembler().push(whole)?.session as SharedSession;
       expect(session.at).assertEqual(AT);
       expect(typeof session.at).assertEqual('number');
       expect(session.status).assertEqual('active');
       expect(JSON.stringify(session.log)).assertEqual('[[0,0,8]]');
-      const day = new FrameAssembler().push(binary('#10.0.1#', PROTO_DAY_HEX))?.day as DayInfo;
+      const day = new FrameAssembler().push(frame(DAY_HEX))?.day as DayInfo;
       expect(day.eaten.fat).assertEqual(3);
-      expect((day.favorites as FavoriteMeal[])[0].kcal).assertEqual(500);
-      const totals = new FrameAssembler().push(binary('#10.0.1#', PROTO_TOTALS_HEX));
+      expect((day.favorites as FavoriteMeal[])[0].carbs).assertEqual(20);
+      const totals = new FrameAssembler().push(frame(TOTALS_HEX));
       expect(totals?.day?.favorites).assertUndefined();
-      expect(new FrameAssembler().push(binary('#13.0.1#', PROTO_ACK_HEX))?.id).assertEqual(42);
-      const edit = new FrameAssembler().push(binary('#14.0.1#', PROTO_EDIT_HEX))?.live as LiveReps;
+      const edit = new FrameAssembler().push(frame(EDIT_HEX))?.live as LiveReps;
       expect(JSON.stringify(edit)).assertEqual(
         '{"id":"one","pos":1,"reps":6,"auto":false,"counted":0,"edits":2,"manual":true}',
       );
-      // Cut short, not protobuf, no message at all.
-      expect(new FrameAssembler().push(frame.slice(0, frame.length - 1))).assertUndefined();
-      expect(new FrameAssembler().push(binary('#1.0.1#', 'ffffff'))).assertUndefined();
+      // Cut short, not protobuf, no message at all, not a frame.
+      expect(new FrameAssembler().push(whole.slice(0, whole.length - 1))).assertUndefined();
+      expect(new FrameAssembler().push(frame('ffffff'))).assertUndefined();
       expect(new FrameAssembler().push('#1.0.1#')).assertUndefined();
+      expect(new FrameAssembler().push('VoocHealth Watch Ready')).assertUndefined();
+    });
+
+    it('reads an ack and remembers which message to ack', 0, () => {
+      const assembler = new FrameAssembler();
+      expect(assembler.push(frame(ACK_HEX, 12))?.id).assertEqual(42);
+      expect(assembler.lastId).assertEqual(12);
+      // An ID of 1000, past the highest frame ID.
+      expect(assembler.push(frame('420308e807', 13))).assertUndefined();
+    });
+
+    it('rejects a plan with an exercise without sets, or with too many', 0, () => {
+      // The first exercise's sets, 2, then its target field.
+      ['18002008', '18152008'].forEach((sets: string) => {
+        const bad = frame(PLAN_HEX.replace('18022008', sets));
+        expect(new FrameAssembler().push(bad)).assertUndefined();
+      });
+    });
+
+    it('drops a message longer than allowed', 0, () => {
+      expect(new FrameAssembler().push(frame(DAY_HEX), 20)).assertUndefined();
     });
 
     it('splits protobuf into frames and puts it back together', 0, () => {
@@ -421,9 +364,9 @@ export default function workoutSessionTest() {
         log: log,
         skip: [2],
       };
-      const frames = encodeFrames({ t: 'session', session: session }, 40, 5, 'protobuf');
+      const frames = encodeFrames({ t: 'session', session: session }, 40, 5);
       expect(frames.length > 3).assertTrue();
-      // The watch reads sessions from the phone, so read it back through the phone format.
+      expect(frames.every((part: string) => part.length <= 40)).assertTrue();
       const assembler = new FrameAssembler();
       let read: SyncMessage | undefined = undefined;
       frames.forEach((part: string) => {
@@ -431,63 +374,6 @@ export default function workoutSessionTest() {
       });
       const back = (read as SyncMessage | undefined)?.session as SharedSession;
       expect(JSON.stringify(back)).assertEqual(JSON.stringify(session));
-    });
-
-    it('reads an ack and remembers which message to ack', 0, () => {
-      const assembler = new FrameAssembler();
-      expect(assembler.push('~12.0.1~{"t":"ack","id":42}')?.id).assertEqual(42);
-      expect(assembler.lastId).assertEqual(12);
-      expect(assembler.push('~13.0.1~{"t":"ack","id":1000}')).assertUndefined();
-    });
-
-    it('reads the compact plan the phone writes, and rejects bad rows', 0, () => {
-      const message = new FrameAssembler().push(COMPACT_PLAN_FRAME);
-      const expected: WorkoutPlan = {
-        name: 'Push',
-        minutes: 10,
-        exercises: [
-          {
-            key: 'bench-press',
-            name: 'Bench press',
-            sets: 2,
-            reps: 8,
-            unit: 'reps',
-            rest: 60,
-            superset: '',
-          },
-        ],
-      };
-      expect(JSON.stringify(message?.plan)).assertEqual(JSON.stringify(expected));
-      expect(message?.key).assertEqual('k1');
-      const bad: string[] = [
-        // No sets, an unknown unit, a short row.
-        '[["a","A",0,8,0,60,""]]',
-        '[["a","A",2,8,2,60,""]]',
-        '[["a","A",2,8]]',
-      ];
-      bad.forEach((rows: string) => {
-        const frame = `~1.0.1~{"t":"plan","plan":{"name":"P","minutes":1,"x":${rows}}}`;
-        expect(new FrameAssembler().push(frame)).assertUndefined();
-      });
-    });
-
-    it('splits a long message into small frames and rebuilds it', 0, () => {
-      const message: SyncMessage = {
-        t: 'plan',
-        plan: {
-          name: 'Đẩy',
-          minutes: 10,
-          exercises: PLAN.exercises,
-        },
-      };
-      const frames = encodeFrames(message, 20, 3);
-      expect(frames.every((frame: string) => frame.length <= 20)).assertTrue();
-      const assembler = new FrameAssembler();
-      let result: SyncMessage | undefined = undefined;
-      frames.forEach((frame: string) => {
-        result = assembler.push(frame);
-      });
-      expect(JSON.stringify(result)).assertEqual(JSON.stringify(message));
     });
 
     it('mirrors a workout started and trained on the other device', 0, () => {

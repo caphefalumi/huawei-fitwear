@@ -5,19 +5,19 @@ import type { Routine } from "@/features/workout"
 
 import { usePairing } from "../pairing.store"
 import {
-  compactPlan,
   encodeFrames,
-  FrameAssembler,
-  PHONE_VERSION,
   planKey,
   type SharedSession,
   type SyncMessage,
+  SYNC_VERSION,
   type WireDay,
-  type WireFormat,
 } from "../protocol"
 import { resetWatchSession, toWirePlan, useWatchStore } from "../store"
+import { voochealth } from "../sync-proto"
 import { reportSync } from "../telemetry"
 import { WatchLink, type WatchNutrition } from "../watch-link"
+
+const { Envelope } = voochealth.watch.v1
 
 const mockClient = {
   listener: undefined as unknown as WatchBleListener,
@@ -54,6 +54,21 @@ beforeEach(() => {
 })
 afterEach(() => jest.useRealTimers())
 
+const NONE = { protein: 0, carbs: 0, fat: 0 }
+
+/** A whole day, as nutrition.ts builds it, with what a test cares about. */
+const wireDay = (over: Partial<WireDay>): WireDay => ({
+  date: "2026-03-02",
+  owner: "u1",
+  kcalTarget: 2000,
+  target: NONE,
+  kcalEaten: 0,
+  eaten: NONE,
+  favorites: [],
+  applied: [],
+  ...over,
+})
+
 test("remembers the watch only after a connection works, and reconnects after a drop", async () => {
   usePairing.getState().setEnabled(true)
   expect(SecureStore.setItemAsync).not.toHaveBeenCalled()
@@ -62,7 +77,7 @@ test("remembers the watch only after a connection works, and reconnects after a 
   link.start()
   expect(mockClient.connect).toHaveBeenCalledTimes(1)
   mockClient.listener.onStatus("connected")
-  for (const frame of encodeFrames({ t: "welcome", v: 1, ok: true }, 180, 1)) {
+  for (const frame of encodeFrames({ t: "welcome", v: SYNC_VERSION, ok: true }, 180, 1)) {
     mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
   }
   expect(useWatchStore.getState().status).toBe("connected")
@@ -104,7 +119,7 @@ test("reconnects quickly after a drop, and keeps the watch's name until it is fo
 
   expect(usePairing.getState().name).toBe("HUAWEI WATCH 5")
   const sent = mockClient.sendFrame.mock.calls.map(([frame]) => frame).join("")
-  expect(sent).toContain('"name":"Pixel 9"')
+  expect(sent).toContain("Pixel 9")
 
   mockClient.listener.onDeviceName("None")
   mockClient.listener.onStatus("disconnected")
@@ -132,7 +147,7 @@ test("keeps the watch's live count while connected and drops it with the link", 
   deliver({ t: "reps", live }, 1)
   expect(useWatchStore.getState().live).toBeNull()
 
-  deliver({ t: "welcome", v: 6, ok: true }, 2)
+  deliver({ t: "welcome", v: SYNC_VERSION, ok: true }, 2)
   deliver({ t: "reps", live }, 3)
   expect(useWatchStore.getState().live).toEqual(live)
 
@@ -159,38 +174,39 @@ const routine: Routine = {
 }
 
 /** Connects and is welcomed, then hands the watch a plan long enough for several frames. */
-async function sendPlan(welcome: { v: number; key?: string } = { v: 1 }) {
-  const link = new WatchLink("phone-1")
-  link.start()
-  mockClient.listener.onStatus("connected")
-  for (const frame of encodeFrames({ t: "welcome", ok: true, ...welcome }, 180, 1)) {
-    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
-  }
+async function sendPlan(welcome: { key?: string } = {}) {
+  const link = await connected(welcome)
   useWatchStore.setState({ routine })
   await jest.advanceTimersByTimeAsync(0)
   return link
 }
 
-const header = (frame: string) => /^~(\d+)\.(\d+)\.(\d+)~/.exec(frame)!.slice(1).map(Number)
+const header = (frame: string) => /^#(\d+)\.(\d+)\.(\d+)#/.exec(frame)!.slice(1).map(Number)
 
 /** The messages the phone sent, rebuilt from their frames. */
-function sentMessages() {
+function sent() {
   const texts = new Map<number, string>()
   for (const [frame] of mockClient.sendFrame.mock.calls) {
     const [id, index] = header(frame)
-    const body = frame.slice(frame.indexOf("~", 1) + 1)
+    const body = frame.slice(frame.indexOf("#", 1) + 1)
     texts.set(id!, (index === 0 ? "" : texts.get(id!)) + body)
   }
-  return [...texts.values()].map((text) => JSON.parse(text) as SyncMessage)
+  return [...texts].map(([id, body]) => {
+    const envelope = Envelope.decode(Uint8Array.from(body, (char) => char.charCodeAt(0)))
+    const fields = envelope as unknown as Record<string, any>
+    const t: string = fields.payload
+    return { id, t, value: fields[t] }
+  })
 }
 
-const sentPlans = () => sentMessages().filter((message) => message.t === "plan")
+const sentOf = (t: string) => sent().filter((message) => message.t === t)
+const idsOf = (t: string) => sentOf(t).map((message) => message.id)
 
 test("only the first frame of a message waits for the watch's answer", async () => {
   const link = await sendPlan()
 
   const plan = mockClient.sendFrame.mock.calls.filter(([frame]) => header(frame)[0] === 2)
-  expect(plan.length).toBeGreaterThan(2)
+  expect(plan.length).toBeGreaterThan(1)
   for (const [frame, answered] of mockClient.sendFrame.mock.calls) {
     expect(answered).toBe(header(frame)[1] === 0)
   }
@@ -209,33 +225,24 @@ test("resends in small answered frames when the watch rejects the big ones", asy
     ([frame]) => header(frame)[0] === 2 && frame.length <= 20,
   )
   expect(small.every(([, answered]) => answered)).toBe(true)
-  const text = small.map(([frame]) => frame.slice(frame.indexOf("~", 1) + 1)).join("")
-  expect(JSON.parse(text)).toEqual({ t: "plan", plan: toWirePlan(routine) })
+  expect(sentOf("plan")[0]!.value.name).toBe(routine.name)
+  expect(sentOf("plan")[0]!.value.exercises).toHaveLength(routine.exercises.length)
   link.destroy()
 })
 
-test("sends compact plans with their key only to watches that read them", async () => {
-  const plan = toWirePlan(routine)
-  let link = await sendPlan({ v: 2 })
-  expect(sentPlans()).toEqual([{ t: "plan", plan: compactPlan(plan), key: planKey(plan) }])
-  link.destroy()
-
-  mockClient.sendFrame.mockClear()
-  resetWatchSession()
-  link = await sendPlan({ v: 1 })
-  expect(sentPlans()).toEqual([{ t: "plan", plan }])
+test("sends the plan with its key", async () => {
+  const link = await sendPlan()
+  expect(sentOf("plan").map((message) => message.value.key)).toEqual([planKey(toWirePlan(routine))])
   link.destroy()
 })
 
 test("does not send again a plan the watch says it holds", async () => {
-  const link = await sendPlan({ v: 2, key: planKey(toWirePlan(routine)) })
-  expect(sentPlans()).toEqual([])
+  const link = await sendPlan({ key: planKey(toWirePlan(routine)) })
+  expect(sentOf("plan")).toEqual([])
 
   useWatchStore.setState({ routine: { ...routine, name: "Full Body B" } })
   await jest.advanceTimersByTimeAsync(0)
-  expect(sentPlans().map((message) => message.t === "plan" && message.plan.name)).toEqual([
-    "Full Body B",
-  ])
+  expect(sentOf("plan").map((message) => message.value.name)).toEqual(["Full Body B"])
   link.destroy()
 })
 
@@ -253,7 +260,8 @@ const session: SharedSession = {
 }
 
 test("sends everything again when a send fails on a link that stays up", async () => {
-  const link = await sendPlan({ v: 2 })
+  const link = await sendPlan()
+  fromWatch({ t: "ack", id: idsOf("plan")[0]! }, 9)
   mockClient.sendFrame.mockImplementation(async () => false)
   useWatchStore.setState({ session, outbox: useWatchStore.getState().outbox + 1 })
   await jest.advanceTimersByTimeAsync(0)
@@ -262,7 +270,7 @@ test("sends everything again when a send fails on a link that stays up", async (
   mockClient.sendFrame.mockImplementation(async () => true)
   await jest.advanceTimersByTimeAsync(2000)
 
-  expect(sentMessages().map((message) => message.t)).toEqual(["plan", "session"])
+  expect(sent().map((message) => message.t)).toEqual(["plan", "session"])
   link.destroy()
 })
 
@@ -275,51 +283,42 @@ test("reads nutrition one at a time, so an older read is never the last one sent
   const link = new WatchLink("phone-1", nutrition)
   link.start()
   mockClient.listener.onStatus("connected")
-  for (const frame of encodeFrames({ t: "welcome", v: 2, ok: true }, 180, 1)) {
+  for (const frame of encodeFrames({ t: "welcome", v: SYNC_VERSION, ok: true }, 180, 1)) {
     mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
   }
   void link.sendDay()
   void link.sendDay()
   expect(nutrition.day).toHaveBeenCalledTimes(1)
 
-  reads[0]!({ kcalEaten: 100 } as WireDay)
+  reads[0]!(wireDay({ kcalEaten: 100 }))
   await jest.advanceTimersByTimeAsync(0)
   expect(nutrition.day).toHaveBeenCalledTimes(2)
-  reads[1]!({ kcalEaten: 425 } as WireDay)
+  reads[1]!(wireDay({ kcalEaten: 425 }))
   await jest.advanceTimersByTimeAsync(0)
 
-  const eaten = sentMessages().flatMap((message) =>
-    message.t === "day" ? [message.day.kcalEaten] : [],
-  )
+  const eaten = sentOf("day").map((message) => message.value.kcalEaten)
   expect(eaten).toEqual([100, 425])
   link.destroy()
 })
 
-/** Connects and is welcomed by a watch of the given version. */
-async function connected(welcome: { v: number }, nutrition?: WatchNutrition) {
+/** Connects and is welcomed. */
+async function connected(welcome: { key?: string } = {}, nutrition?: WatchNutrition) {
   const link = new WatchLink("phone-1", nutrition)
   link.start()
   mockClient.listener.onStatus("connected")
-  fromWatch({ t: "welcome", ok: true, ...welcome }, 1)
+  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION, ...welcome }, 1)
   await jest.advanceTimersByTimeAsync(0)
   return link
 }
 
-function fromWatch(message: SyncMessage, id: number, format?: WireFormat) {
-  for (const frame of encodeFrames(message, 180, id, format)) {
+function fromWatch(message: SyncMessage, id: number) {
+  for (const frame of encodeFrames(message, 180, id)) {
     mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
   }
 }
 
-/** Frame IDs of the messages of type `t` the phone sent, oldest first. */
-const idsOf = (t: string) =>
-  mockClient.sendFrame.mock.calls
-    .map(([frame]) => frame)
-    .filter((frame) => frame.includes(`~{"t":"${t}"`))
-    .map((frame) => header(frame)[0]!)
-
-test("sends the current session again until a watch that acks confirms it", async () => {
-  const link = await connected({ v: 3 })
+test("sends the current session again until the watch confirms it", async () => {
+  const link = await connected()
   useWatchStore.setState({ session, outbox: useWatchStore.getState().outbox + 1 })
   await jest.advanceTimersByTimeAsync(0)
   expect(idsOf("session")).toHaveLength(1)
@@ -338,43 +337,40 @@ test("sends the current session again until a watch that acks confirms it", asyn
   link.destroy()
 })
 
-test("acks what a watch that acks sends, and says it acks in its hello", async () => {
-  let link = await connected({ v: 3 })
-  expect(sentMessages()[0]).toMatchObject({ t: "hello", v: 1, app: PHONE_VERSION })
+test("acks what the watch sends, and says its version in its hello", async () => {
+  const link = await connected()
+  expect(sent()[0]!.value).toMatchObject({ syncVersion: SYNC_VERSION, phoneId: "phone-1" })
   fromWatch({ t: "session", session }, 42)
   await jest.advanceTimersByTimeAsync(0)
-  expect(sentMessages()).toContainEqual({ t: "ack", id: 42 })
-  link.destroy()
-
-  // An older watch would not know the message.
-  mockClient.sendFrame.mockClear()
-  resetWatchSession()
-  link = await connected({ v: 2 })
-  fromWatch({ t: "session", session: { ...session, id: "s2" } }, 43)
-  await jest.advanceTimersByTimeAsync(0)
-  expect(idsOf("ack")).toEqual([])
+  expect(sentOf("ack").map((message) => message.value.frameId)).toEqual([42])
   link.destroy()
 })
 
-test("leaves unchanged favorites out of the day for a watch that keeps them", async () => {
+test("leaves unchanged favorites out of the day", async () => {
   let eaten = 100
   const favorites = [{ ref: "m1", name: "Rice", kcal: 500, protein: 10, carbs: 20, fat: 5 }]
   const nutrition: WatchNutrition = {
-    day: jest.fn(async () => ({ kcalEaten: eaten, favorites }) as unknown as WireDay),
+    day: jest.fn(async () => wireDay({ kcalEaten: eaten, favorites })),
     save: jest.fn(async () => {}),
   }
-  const link = await connected({ v: 3 }, nutrition)
+  const link = await connected({}, nutrition)
   eaten = 425
   await link.sendDay()
   await jest.advanceTimersByTimeAsync(0)
 
-  const days = sentMessages().flatMap((message) => (message.t === "day" ? [message.day] : []))
-  expect(days).toEqual([{ kcalEaten: 100, favorites }, { kcalEaten: 425 }])
+  const days = sentOf("day").map(({ value }) => [
+    value.kcalEaten,
+    value.favorites?.favorites.length,
+  ])
+  expect(days).toEqual([
+    [100, 1],
+    [425, undefined],
+  ])
   link.destroy()
 })
 
 test("reports how a welcomed link went once it ends", async () => {
-  const link = await connected({ v: 3 })
+  const link = await connected()
   useWatchStore.setState({ session, outbox: useWatchStore.getState().outbox + 1 })
   await jest.advanceTimersByTimeAsync(0)
   fromWatch({ t: "ack", id: idsOf("session")[0]! }, 9)
@@ -382,7 +378,7 @@ test("reports how a welcomed link went once it ends", async () => {
 
   expect(reportSync).toHaveBeenCalledWith(
     "watch_sync_connected",
-    expect.objectContaining({ watch_version: 3 }),
+    expect.objectContaining({ watch_version: SYNC_VERSION }),
   )
   expect(reportSync).toHaveBeenCalledWith(
     "watch_sync_link_ended",
@@ -391,74 +387,44 @@ test("reports how a welcomed link went once it ends", async () => {
   link.destroy()
 })
 
-test("writes rows to a watch that reads them, and keeps the hello named", async () => {
-  const link = await connected({ v: 4 })
-  useWatchStore.setState({ session, outbox: useWatchStore.getState().outbox + 1 })
-  await jest.advanceTimersByTimeAsync(0)
-
-  const frames = mockClient.sendFrame.mock.calls.map(([frame]) => frame)
-  expect(frames[0]).toContain('~{"t":"hello"')
-  expect(frames.some((frame) => /~\["s","s1",/.test(frame))).toBe(true)
-  link.destroy()
-})
-
-test("writes protobuf to a watch that reads it, and reads what it sends back", async () => {
-  const link = await connected({ v: 5 })
-  useWatchStore.setState({ session, outbox: useWatchStore.getState().outbox + 1 })
-  await jest.advanceTimersByTimeAsync(0)
-
-  const frames = mockClient.sendFrame.mock.calls.map(([frame]) => frame)
-  expect(frames[0]).toContain('~{"t":"hello"')
-  expect(frames.some((frame) => frame.startsWith("#") && frame.includes("s1"))).toBe(true)
-  expect(frames.filter((frame) => frame.startsWith("~"))).toHaveLength(1)
-
-  fromWatch({ t: "session", session: { ...session, rev: session.rev + 1, pos: 1 } }, 2, "protobuf")
+test("reads what the watch sends back", async () => {
+  const link = await connected()
+  fromWatch({ t: "session", session: { ...session, pos: 1 } }, 2)
   expect(useWatchStore.getState().session?.pos).toBe(1)
   link.destroy()
 })
 
 /** The hand edits of the count the phone sent, oldest first. */
-const editsSent = () => {
-  const assembler = new FrameAssembler()
-  return mockClient.sendFrame.mock.calls
-    .map(([frame]) => assembler.push(frame))
-    .flatMap((message) => (message?.t === "reps" ? [message.live] : []))
-}
+const editsSent = () => sentOf("repCount").map((message) => message.value)
 
-test("sends a count edited here to a watch that takes it, and again after a reconnect", async () => {
-  const link = await connected({ v: 6 })
+test("sends a count edited here, and again after a reconnect", async () => {
+  const link = await connected()
   const edit = { id: "s1", pos: 0, reps: 7, auto: false, counted: 0, edits: 1, manual: true }
+  const sentEdit = { sessionId: "s1", reps: 7, edits: 1, manual: true }
   useWatchStore.setState({ edit })
   await jest.advanceTimersByTimeAsync(0)
-  expect(editsSent()).toEqual([edit])
+  expect(editsSent()).toMatchObject([sentEdit])
 
   mockClient.listener.onStatus("disconnected")
   await jest.advanceTimersByTimeAsync(1000)
   mockClient.sendFrame.mockClear()
   mockClient.listener.onStatus("connected")
-  fromWatch({ t: "welcome", ok: true, v: 6 }, 2)
+  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION }, 2)
   await jest.advanceTimersByTimeAsync(0)
-  expect(editsSent()).toEqual([edit])
+  expect(editsSent()).toMatchObject([sentEdit])
   link.destroy()
 })
 
-test("keeps edits from an older watch, and reads its count as what its wrist counted", async () => {
-  const link = await connected({ v: 5 })
-  useWatchStore.setState({
-    edit: { id: "s1", pos: 0, reps: 7, auto: false, counted: 0, edits: 1, manual: true },
-  })
-  await jest.advanceTimersByTimeAsync(0)
-  expect(editsSent()).toEqual([])
+test("asks for an update when the watch runs another version", async () => {
+  const link = new WatchLink("phone-1")
+  link.start()
+  mockClient.listener.onStatus("connected")
+  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION - 1 }, 1)
+  useWatchStore.setState({ session, outbox: useWatchStore.getState().outbox + 1 })
+  await jest.advanceTimersByTimeAsync(5000)
 
-  fromWatch({ t: "reps", live: { id: "s1", pos: 0, reps: 5, auto: true } as never }, 2, "protobuf")
-  expect(useWatchStore.getState().live).toEqual({
-    id: "s1",
-    pos: 0,
-    reps: 5,
-    auto: true,
-    counted: 5,
-    edits: 0,
-    manual: false,
-  })
+  expect(useWatchStore.getState().status).toBe("searching")
+  expect(useWatchStore.getState().error).toMatch(/Update VoocHealth/)
+  expect(sent().map((message) => message.t)).toEqual(["hello"])
   link.destroy()
 })

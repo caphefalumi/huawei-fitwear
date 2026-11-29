@@ -1,0 +1,9 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+  except:
+    # One schema file does not need folders that repeat its package name.
+    - PACKAGE_DIRECTORY_MATCH

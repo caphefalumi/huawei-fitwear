@@ -10,2240 +10,2598 @@ const $Reader = $protobuf.Reader, $Writer = $protobuf.Writer, $util = $protobuf.
 // Exported root namespace
 const $root = $protobuf.roots["default"] || ($protobuf.roots["default"] = {});
 
-export const Envelope = $root.Envelope = (() => {
+export const voochealth = $root.voochealth = (() => {
 
     /**
-     * Properties of an Envelope.
-     * @exports IEnvelope
-     * @interface IEnvelope
-     * @property {IPlan|null} [plan] Envelope plan
-     * @property {ISession|null} [session] Envelope session
-     * @property {IReps|null} [reps] Envelope reps
-     * @property {IDay|null} [day] Envelope day
-     * @property {IFood|null} [food] Envelope food
-     * @property {IAck|null} [ack] Envelope ack
+     * Namespace voochealth.
+     * @exports voochealth
+     * @namespace
      */
+    const voochealth = {};
 
-    /**
-     * Constructs a new Envelope.
-     * @exports Envelope
-     * @classdesc Represents an Envelope.
-     * @implements IEnvelope
-     * @constructor
-     * @param {IEnvelope=} [properties] Properties to set
-     */
-    function Envelope(properties) {
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
+    voochealth.watch = (function() {
 
-    /**
-     * Envelope plan.
-     * @member {IPlan|null|undefined} plan
-     * @memberof Envelope
-     * @instance
-     */
-    Envelope.prototype.plan = null;
+        /**
+         * Namespace watch.
+         * @memberof voochealth
+         * @namespace
+         */
+        const watch = {};
 
-    /**
-     * Envelope session.
-     * @member {ISession|null|undefined} session
-     * @memberof Envelope
-     * @instance
-     */
-    Envelope.prototype.session = null;
+        watch.v1 = (function() {
 
-    /**
-     * Envelope reps.
-     * @member {IReps|null|undefined} reps
-     * @memberof Envelope
-     * @instance
-     */
-    Envelope.prototype.reps = null;
+            /**
+             * Namespace v1.
+             * @memberof voochealth.watch
+             * @namespace
+             */
+            const v1 = {};
 
-    /**
-     * Envelope day.
-     * @member {IDay|null|undefined} day
-     * @memberof Envelope
-     * @instance
-     */
-    Envelope.prototype.day = null;
+            v1.Envelope = (function() {
 
-    /**
-     * Envelope food.
-     * @member {IFood|null|undefined} food
-     * @memberof Envelope
-     * @instance
-     */
-    Envelope.prototype.food = null;
+                /**
+                 * Properties of an Envelope.
+                 * @memberof voochealth.watch.v1
+                 * @interface IEnvelope
+                 * @property {voochealth.watch.v1.IHello|null} [hello] Envelope hello
+                 * @property {voochealth.watch.v1.IWelcome|null} [welcome] Envelope welcome
+                 * @property {voochealth.watch.v1.IPlan|null} [plan] Envelope plan
+                 * @property {voochealth.watch.v1.ISession|null} [session] Envelope session
+                 * @property {voochealth.watch.v1.IRepCount|null} [repCount] Envelope repCount
+                 * @property {voochealth.watch.v1.IDay|null} [day] Envelope day
+                 * @property {voochealth.watch.v1.IFoodLogBatch|null} [foodLogBatch] Envelope foodLogBatch
+                 * @property {voochealth.watch.v1.IAck|null} [ack] Envelope ack
+                 */
 
-    /**
-     * Envelope ack.
-     * @member {IAck|null|undefined} ack
-     * @memberof Envelope
-     * @instance
-     */
-    Envelope.prototype.ack = null;
-
-    // OneOf field names bound to virtual getters and setters
-    let $oneOfFields;
-
-    /**
-     * Envelope body.
-     * @member {"plan"|"session"|"reps"|"day"|"food"|"ack"|undefined} body
-     * @memberof Envelope
-     * @instance
-     */
-    Object.defineProperty(Envelope.prototype, "body", {
-        get: $util.oneOfGetter($oneOfFields = ["plan", "session", "reps", "day", "food", "ack"]),
-        set: $util.oneOfSetter($oneOfFields)
-    });
-
-    /**
-     * Encodes the specified Envelope message. Does not implicitly {@link Envelope.verify|verify} messages.
-     * @function encode
-     * @memberof Envelope
-     * @static
-     * @param {IEnvelope} message Envelope message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Envelope.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.plan != null && Object.hasOwnProperty.call(message, "plan"))
-            $root.Plan.encode(message.plan, writer.uint32(/* id 1, wireType 2 =*/10).fork(), q + 1).ldelim();
-        if (message.session != null && Object.hasOwnProperty.call(message, "session"))
-            $root.Session.encode(message.session, writer.uint32(/* id 2, wireType 2 =*/18).fork(), q + 1).ldelim();
-        if (message.reps != null && Object.hasOwnProperty.call(message, "reps"))
-            $root.Reps.encode(message.reps, writer.uint32(/* id 3, wireType 2 =*/26).fork(), q + 1).ldelim();
-        if (message.day != null && Object.hasOwnProperty.call(message, "day"))
-            $root.Day.encode(message.day, writer.uint32(/* id 4, wireType 2 =*/34).fork(), q + 1).ldelim();
-        if (message.food != null && Object.hasOwnProperty.call(message, "food"))
-            $root.Food.encode(message.food, writer.uint32(/* id 5, wireType 2 =*/42).fork(), q + 1).ldelim();
-        if (message.ack != null && Object.hasOwnProperty.call(message, "ack"))
-            $root.Ack.encode(message.ack, writer.uint32(/* id 6, wireType 2 =*/50).fork(), q + 1).ldelim();
-        return writer;
-    };
-
-    /**
-     * Decodes an Envelope message from the specified reader or buffer.
-     * @function decode
-     * @memberof Envelope
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Envelope} Envelope
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Envelope.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Envelope();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.plan = $root.Plan.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
+                /**
+                 * Constructs a new Envelope.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents an Envelope.
+                 * @implements IEnvelope
+                 * @constructor
+                 * @param {voochealth.watch.v1.IEnvelope=} [properties] Properties to set
+                 */
+                function Envelope(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 2: {
-                    message.session = $root.Session.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            case 3: {
-                    message.reps = $root.Reps.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            case 4: {
-                    message.day = $root.Day.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            case 5: {
-                    message.food = $root.Food.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            case 6: {
-                    message.ack = $root.Ack.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
 
-    /**
-     * Gets the default type url for Envelope
-     * @function getTypeUrl
-     * @memberof Envelope
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Envelope.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Envelope";
-    };
+                /**
+                 * Envelope hello.
+                 * @member {voochealth.watch.v1.IHello|null|undefined} hello
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.hello = null;
 
-    return Envelope;
-})();
+                /**
+                 * Envelope welcome.
+                 * @member {voochealth.watch.v1.IWelcome|null|undefined} welcome
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.welcome = null;
 
-export const Exercise = $root.Exercise = (() => {
+                /**
+                 * Envelope plan.
+                 * @member {voochealth.watch.v1.IPlan|null|undefined} plan
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.plan = null;
 
-    /**
-     * Properties of an Exercise.
-     * @exports IExercise
-     * @interface IExercise
-     * @property {string|null} [key] Exercise key
-     * @property {string|null} [name] Exercise name
-     * @property {number|null} [sets] Exercise sets
-     * @property {number|null} [reps] Exercise reps
-     * @property {boolean|null} [seconds] Exercise seconds
-     * @property {number|null} [rest] Exercise rest
-     * @property {string|null} [superset] Exercise superset
-     */
+                /**
+                 * Envelope session.
+                 * @member {voochealth.watch.v1.ISession|null|undefined} session
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.session = null;
 
-    /**
-     * Constructs a new Exercise.
-     * @exports Exercise
-     * @classdesc Represents an Exercise.
-     * @implements IExercise
-     * @constructor
-     * @param {IExercise=} [properties] Properties to set
-     */
-    function Exercise(properties) {
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
+                /**
+                 * Envelope repCount.
+                 * @member {voochealth.watch.v1.IRepCount|null|undefined} repCount
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.repCount = null;
 
-    /**
-     * Exercise key.
-     * @member {string} key
-     * @memberof Exercise
-     * @instance
-     */
-    Exercise.prototype.key = "";
+                /**
+                 * Envelope day.
+                 * @member {voochealth.watch.v1.IDay|null|undefined} day
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.day = null;
 
-    /**
-     * Exercise name.
-     * @member {string} name
-     * @memberof Exercise
-     * @instance
-     */
-    Exercise.prototype.name = "";
+                /**
+                 * Envelope foodLogBatch.
+                 * @member {voochealth.watch.v1.IFoodLogBatch|null|undefined} foodLogBatch
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.foodLogBatch = null;
 
-    /**
-     * Exercise sets.
-     * @member {number} sets
-     * @memberof Exercise
-     * @instance
-     */
-    Exercise.prototype.sets = 0;
+                /**
+                 * Envelope ack.
+                 * @member {voochealth.watch.v1.IAck|null|undefined} ack
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.ack = null;
 
-    /**
-     * Exercise reps.
-     * @member {number} reps
-     * @memberof Exercise
-     * @instance
-     */
-    Exercise.prototype.reps = 0;
+                // OneOf field names bound to virtual getters and setters
+                let $oneOfFields;
 
-    /**
-     * Exercise seconds.
-     * @member {boolean} seconds
-     * @memberof Exercise
-     * @instance
-     */
-    Exercise.prototype.seconds = false;
+                /**
+                 * Envelope payload.
+                 * @member {"hello"|"welcome"|"plan"|"session"|"repCount"|"day"|"foodLogBatch"|"ack"|undefined} payload
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @instance
+                 */
+                Object.defineProperty(Envelope.prototype, "payload", {
+                    get: $util.oneOfGetter($oneOfFields = ["hello", "welcome", "plan", "session", "repCount", "day", "foodLogBatch", "ack"]),
+                    set: $util.oneOfSetter($oneOfFields)
+                });
 
-    /**
-     * Exercise rest.
-     * @member {number} rest
-     * @memberof Exercise
-     * @instance
-     */
-    Exercise.prototype.rest = 0;
+                /**
+                 * Encodes the specified Envelope message. Does not implicitly {@link voochealth.watch.v1.Envelope.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @static
+                 * @param {voochealth.watch.v1.IEnvelope} message Envelope message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Envelope.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.hello != null && Object.hasOwnProperty.call(message, "hello"))
+                        $root.voochealth.watch.v1.Hello.encode(message.hello, writer.uint32(/* id 1, wireType 2 =*/10).fork(), q + 1).ldelim();
+                    if (message.welcome != null && Object.hasOwnProperty.call(message, "welcome"))
+                        $root.voochealth.watch.v1.Welcome.encode(message.welcome, writer.uint32(/* id 2, wireType 2 =*/18).fork(), q + 1).ldelim();
+                    if (message.plan != null && Object.hasOwnProperty.call(message, "plan"))
+                        $root.voochealth.watch.v1.Plan.encode(message.plan, writer.uint32(/* id 3, wireType 2 =*/26).fork(), q + 1).ldelim();
+                    if (message.session != null && Object.hasOwnProperty.call(message, "session"))
+                        $root.voochealth.watch.v1.Session.encode(message.session, writer.uint32(/* id 4, wireType 2 =*/34).fork(), q + 1).ldelim();
+                    if (message.repCount != null && Object.hasOwnProperty.call(message, "repCount"))
+                        $root.voochealth.watch.v1.RepCount.encode(message.repCount, writer.uint32(/* id 5, wireType 2 =*/42).fork(), q + 1).ldelim();
+                    if (message.day != null && Object.hasOwnProperty.call(message, "day"))
+                        $root.voochealth.watch.v1.Day.encode(message.day, writer.uint32(/* id 6, wireType 2 =*/50).fork(), q + 1).ldelim();
+                    if (message.foodLogBatch != null && Object.hasOwnProperty.call(message, "foodLogBatch"))
+                        $root.voochealth.watch.v1.FoodLogBatch.encode(message.foodLogBatch, writer.uint32(/* id 7, wireType 2 =*/58).fork(), q + 1).ldelim();
+                    if (message.ack != null && Object.hasOwnProperty.call(message, "ack"))
+                        $root.voochealth.watch.v1.Ack.encode(message.ack, writer.uint32(/* id 8, wireType 2 =*/66).fork(), q + 1).ldelim();
+                    return writer;
+                };
 
-    /**
-     * Exercise superset.
-     * @member {string} superset
-     * @memberof Exercise
-     * @instance
-     */
-    Exercise.prototype.superset = "";
-
-    /**
-     * Encodes the specified Exercise message. Does not implicitly {@link Exercise.verify|verify} messages.
-     * @function encode
-     * @memberof Exercise
-     * @static
-     * @param {IExercise} message Exercise message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Exercise.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.key != null && Object.hasOwnProperty.call(message, "key"))
-            writer.uint32(/* id 1, wireType 2 =*/10).string(message.key);
-        if (message.name != null && Object.hasOwnProperty.call(message, "name"))
-            writer.uint32(/* id 2, wireType 2 =*/18).string(message.name);
-        if (message.sets != null && Object.hasOwnProperty.call(message, "sets"))
-            writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.sets);
-        if (message.reps != null && Object.hasOwnProperty.call(message, "reps"))
-            writer.uint32(/* id 4, wireType 0 =*/32).uint32(message.reps);
-        if (message.seconds != null && Object.hasOwnProperty.call(message, "seconds"))
-            writer.uint32(/* id 5, wireType 0 =*/40).bool(message.seconds);
-        if (message.rest != null && Object.hasOwnProperty.call(message, "rest"))
-            writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.rest);
-        if (message.superset != null && Object.hasOwnProperty.call(message, "superset"))
-            writer.uint32(/* id 7, wireType 2 =*/58).string(message.superset);
-        return writer;
-    };
-
-    /**
-     * Decodes an Exercise message from the specified reader or buffer.
-     * @function decode
-     * @memberof Exercise
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Exercise} Exercise
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Exercise.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Exercise();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.key = reader.string();
-                    break;
-                }
-            case 2: {
-                    message.name = reader.string();
-                    break;
-                }
-            case 3: {
-                    message.sets = reader.uint32();
-                    break;
-                }
-            case 4: {
-                    message.reps = reader.uint32();
-                    break;
-                }
-            case 5: {
-                    message.seconds = reader.bool();
-                    break;
-                }
-            case 6: {
-                    message.rest = reader.uint32();
-                    break;
-                }
-            case 7: {
-                    message.superset = reader.string();
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
-
-    /**
-     * Gets the default type url for Exercise
-     * @function getTypeUrl
-     * @memberof Exercise
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Exercise.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Exercise";
-    };
-
-    return Exercise;
-})();
-
-export const Plan = $root.Plan = (() => {
-
-    /**
-     * Properties of a Plan.
-     * @exports IPlan
-     * @interface IPlan
-     * @property {string|null} [key] Plan key
-     * @property {string|null} [name] Plan name
-     * @property {number|null} [minutes] Plan minutes
-     * @property {Array.<IExercise>|null} [exercises] Plan exercises
-     */
-
-    /**
-     * Constructs a new Plan.
-     * @exports Plan
-     * @classdesc Represents a Plan.
-     * @implements IPlan
-     * @constructor
-     * @param {IPlan=} [properties] Properties to set
-     */
-    function Plan(properties) {
-        this.exercises = [];
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
-
-    /**
-     * Plan key.
-     * @member {string} key
-     * @memberof Plan
-     * @instance
-     */
-    Plan.prototype.key = "";
-
-    /**
-     * Plan name.
-     * @member {string} name
-     * @memberof Plan
-     * @instance
-     */
-    Plan.prototype.name = "";
-
-    /**
-     * Plan minutes.
-     * @member {number} minutes
-     * @memberof Plan
-     * @instance
-     */
-    Plan.prototype.minutes = 0;
-
-    /**
-     * Plan exercises.
-     * @member {Array.<IExercise>} exercises
-     * @memberof Plan
-     * @instance
-     */
-    Plan.prototype.exercises = $util.emptyArray;
-
-    /**
-     * Encodes the specified Plan message. Does not implicitly {@link Plan.verify|verify} messages.
-     * @function encode
-     * @memberof Plan
-     * @static
-     * @param {IPlan} message Plan message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Plan.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.key != null && Object.hasOwnProperty.call(message, "key"))
-            writer.uint32(/* id 1, wireType 2 =*/10).string(message.key);
-        if (message.name != null && Object.hasOwnProperty.call(message, "name"))
-            writer.uint32(/* id 2, wireType 2 =*/18).string(message.name);
-        if (message.minutes != null && Object.hasOwnProperty.call(message, "minutes"))
-            writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.minutes);
-        if (message.exercises != null && message.exercises.length)
-            for (let i = 0; i < message.exercises.length; ++i)
-                $root.Exercise.encode(message.exercises[i], writer.uint32(/* id 4, wireType 2 =*/34).fork(), q + 1).ldelim();
-        return writer;
-    };
-
-    /**
-     * Decodes a Plan message from the specified reader or buffer.
-     * @function decode
-     * @memberof Plan
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Plan} Plan
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Plan.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Plan();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.key = reader.string();
-                    break;
-                }
-            case 2: {
-                    message.name = reader.string();
-                    break;
-                }
-            case 3: {
-                    message.minutes = reader.uint32();
-                    break;
-                }
-            case 4: {
-                    if (!(message.exercises && message.exercises.length))
-                        message.exercises = [];
-                    message.exercises.push($root.Exercise.decode(reader, reader.uint32(), undefined, long + 1));
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
-
-    /**
-     * Gets the default type url for Plan
-     * @function getTypeUrl
-     * @memberof Plan
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Plan.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Plan";
-    };
-
-    return Plan;
-})();
-
-export const Session = $root.Session = (() => {
-
-    /**
-     * Properties of a Session.
-     * @exports ISession
-     * @interface ISession
-     * @property {string|null} [id] Session id
-     * @property {number|null} [rev] Session rev
-     * @property {string|null} [plan] Session plan
-     * @property {Status|null} [status] Session status
-     * @property {number|null} [at] Session at
-     * @property {number|null} [end] Session end
-     * @property {number|null} [pos] Session pos
-     * @property {number|null} [rest] Session rest
-     * @property {Array.<number>|null} [log] Session log
-     * @property {Array.<number>|null} [skip] Session skip
-     */
-
-    /**
-     * Constructs a new Session.
-     * @exports Session
-     * @classdesc Represents a Session.
-     * @implements ISession
-     * @constructor
-     * @param {ISession=} [properties] Properties to set
-     */
-    function Session(properties) {
-        this.log = [];
-        this.skip = [];
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
-
-    /**
-     * Session id.
-     * @member {string} id
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.id = "";
-
-    /**
-     * Session rev.
-     * @member {number} rev
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.rev = 0;
-
-    /**
-     * Session plan.
-     * @member {string} plan
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.plan = "";
-
-    /**
-     * Session status.
-     * @member {Status} status
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.status = 0;
-
-    /**
-     * Session at.
-     * @member {number} at
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.at = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
-
-    /**
-     * Session end.
-     * @member {number} end
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.end = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
-
-    /**
-     * Session pos.
-     * @member {number} pos
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.pos = 0;
-
-    /**
-     * Session rest.
-     * @member {number} rest
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.rest = 0;
-
-    /**
-     * Session log.
-     * @member {Array.<number>} log
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.log = $util.emptyArray;
-
-    /**
-     * Session skip.
-     * @member {Array.<number>} skip
-     * @memberof Session
-     * @instance
-     */
-    Session.prototype.skip = $util.emptyArray;
-
-    /**
-     * Encodes the specified Session message. Does not implicitly {@link Session.verify|verify} messages.
-     * @function encode
-     * @memberof Session
-     * @static
-     * @param {ISession} message Session message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Session.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.id != null && Object.hasOwnProperty.call(message, "id"))
-            writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
-        if (message.rev != null && Object.hasOwnProperty.call(message, "rev"))
-            writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.rev);
-        if (message.plan != null && Object.hasOwnProperty.call(message, "plan"))
-            writer.uint32(/* id 3, wireType 2 =*/26).string(message.plan);
-        if (message.status != null && Object.hasOwnProperty.call(message, "status"))
-            writer.uint32(/* id 4, wireType 0 =*/32).int32(message.status);
-        if (message.at != null && Object.hasOwnProperty.call(message, "at"))
-            writer.uint32(/* id 5, wireType 0 =*/40).uint64(message.at);
-        if (message.end != null && Object.hasOwnProperty.call(message, "end"))
-            writer.uint32(/* id 6, wireType 0 =*/48).uint64(message.end);
-        if (message.pos != null && Object.hasOwnProperty.call(message, "pos"))
-            writer.uint32(/* id 7, wireType 0 =*/56).uint32(message.pos);
-        if (message.rest != null && Object.hasOwnProperty.call(message, "rest"))
-            writer.uint32(/* id 8, wireType 0 =*/64).uint32(message.rest);
-        if (message.log != null && message.log.length) {
-            writer.uint32(/* id 9, wireType 2 =*/74).fork();
-            for (let i = 0; i < message.log.length; ++i)
-                writer.uint32(message.log[i]);
-            writer.ldelim();
-        }
-        if (message.skip != null && message.skip.length) {
-            writer.uint32(/* id 10, wireType 2 =*/82).fork();
-            for (let i = 0; i < message.skip.length; ++i)
-                writer.uint32(message.skip[i]);
-            writer.ldelim();
-        }
-        return writer;
-    };
-
-    /**
-     * Decodes a Session message from the specified reader or buffer.
-     * @function decode
-     * @memberof Session
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Session} Session
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Session.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Session();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.id = reader.string();
-                    break;
-                }
-            case 2: {
-                    message.rev = reader.uint32();
-                    break;
-                }
-            case 3: {
-                    message.plan = reader.string();
-                    break;
-                }
-            case 4: {
-                    message.status = reader.int32();
-                    break;
-                }
-            case 5: {
-                    message.at = reader.uint64();
-                    break;
-                }
-            case 6: {
-                    message.end = reader.uint64();
-                    break;
-                }
-            case 7: {
-                    message.pos = reader.uint32();
-                    break;
-                }
-            case 8: {
-                    message.rest = reader.uint32();
-                    break;
-                }
-            case 9: {
-                    if (!(message.log && message.log.length))
-                        message.log = [];
-                    if ((tag & 7) === 2) {
-                        let end2 = reader.uint32() + reader.pos;
-                        if (end2 > reader.len)
+                /**
+                 * Decodes an Envelope message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Envelope} Envelope
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Envelope.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
                             throw RangeError("index out of range");
-                        reader.len = end2;
-                        while (reader.pos < end2)
-                            message.log.push(reader.uint32());
-                        if (reader.pos !== end2)
-                            throw RangeError("index out of range");
+                        length = reader.len;
                         reader.len = end;
-                    } else
-                        message.log.push(reader.uint32());
-                    break;
+                    }
+                    message = new $root.voochealth.watch.v1.Envelope();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.hello = $root.voochealth.watch.v1.Hello.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 2: {
+                                message.welcome = $root.voochealth.watch.v1.Welcome.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 3: {
+                                message.plan = $root.voochealth.watch.v1.Plan.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 4: {
+                                message.session = $root.voochealth.watch.v1.Session.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 5: {
+                                message.repCount = $root.voochealth.watch.v1.RepCount.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 6: {
+                                message.day = $root.voochealth.watch.v1.Day.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 7: {
+                                message.foodLogBatch = $root.voochealth.watch.v1.FoodLogBatch.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 8: {
+                                message.ack = $root.voochealth.watch.v1.Ack.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Envelope
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Envelope
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Envelope.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Envelope";
+                };
+
+                return Envelope;
+            })();
+
+            v1.Hello = (function() {
+
+                /**
+                 * Properties of a Hello.
+                 * @memberof voochealth.watch.v1
+                 * @interface IHello
+                 * @property {number|null} [syncVersion] Hello syncVersion
+                 * @property {string|null} [phoneId] Hello phoneId
+                 * @property {string|null} [phoneName] Hello phoneName
+                 */
+
+                /**
+                 * Constructs a new Hello.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a Hello.
+                 * @implements IHello
+                 * @constructor
+                 * @param {voochealth.watch.v1.IHello=} [properties] Properties to set
+                 */
+                function Hello(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 10: {
-                    if (!(message.skip && message.skip.length))
-                        message.skip = [];
-                    if ((tag & 7) === 2) {
-                        let end2 = reader.uint32() + reader.pos;
-                        if (end2 > reader.len)
+
+                /**
+                 * Hello syncVersion.
+                 * @member {number} syncVersion
+                 * @memberof voochealth.watch.v1.Hello
+                 * @instance
+                 */
+                Hello.prototype.syncVersion = 0;
+
+                /**
+                 * Hello phoneId.
+                 * @member {string} phoneId
+                 * @memberof voochealth.watch.v1.Hello
+                 * @instance
+                 */
+                Hello.prototype.phoneId = "";
+
+                /**
+                 * Hello phoneName.
+                 * @member {string} phoneName
+                 * @memberof voochealth.watch.v1.Hello
+                 * @instance
+                 */
+                Hello.prototype.phoneName = "";
+
+                /**
+                 * Encodes the specified Hello message. Does not implicitly {@link voochealth.watch.v1.Hello.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Hello
+                 * @static
+                 * @param {voochealth.watch.v1.IHello} message Hello message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Hello.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.syncVersion != null && Object.hasOwnProperty.call(message, "syncVersion"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).uint32(message.syncVersion);
+                    if (message.phoneId != null && Object.hasOwnProperty.call(message, "phoneId"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.phoneId);
+                    if (message.phoneName != null && Object.hasOwnProperty.call(message, "phoneName"))
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.phoneName);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Hello message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Hello
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Hello} Hello
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Hello.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
                             throw RangeError("index out of range");
-                        reader.len = end2;
-                        while (reader.pos < end2)
-                            message.skip.push(reader.uint32());
-                        if (reader.pos !== end2)
-                            throw RangeError("index out of range");
+                        length = reader.len;
                         reader.len = end;
-                    } else
-                        message.skip.push(reader.uint32());
-                    break;
+                    }
+                    message = new $root.voochealth.watch.v1.Hello();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.syncVersion = reader.uint32();
+                                break;
+                            }
+                        case 2: {
+                                message.phoneId = reader.string();
+                                break;
+                            }
+                        case 3: {
+                                message.phoneName = reader.string();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Hello
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Hello
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Hello.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Hello";
+                };
+
+                return Hello;
+            })();
+
+            v1.Welcome = (function() {
+
+                /**
+                 * Properties of a Welcome.
+                 * @memberof voochealth.watch.v1
+                 * @interface IWelcome
+                 * @property {number|null} [syncVersion] Welcome syncVersion
+                 * @property {boolean|null} [accepted] Welcome accepted
+                 * @property {string|null} [planKey] Welcome planKey
+                 */
+
+                /**
+                 * Constructs a new Welcome.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a Welcome.
+                 * @implements IWelcome
+                 * @constructor
+                 * @param {voochealth.watch.v1.IWelcome=} [properties] Properties to set
+                 */
+                function Welcome(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
 
-    /**
-     * Gets the default type url for Session
-     * @function getTypeUrl
-     * @memberof Session
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Session.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Session";
-    };
+                /**
+                 * Welcome syncVersion.
+                 * @member {number} syncVersion
+                 * @memberof voochealth.watch.v1.Welcome
+                 * @instance
+                 */
+                Welcome.prototype.syncVersion = 0;
 
-    return Session;
-})();
+                /**
+                 * Welcome accepted.
+                 * @member {boolean} accepted
+                 * @memberof voochealth.watch.v1.Welcome
+                 * @instance
+                 */
+                Welcome.prototype.accepted = false;
 
-export const Reps = $root.Reps = (() => {
+                /**
+                 * Welcome planKey.
+                 * @member {string} planKey
+                 * @memberof voochealth.watch.v1.Welcome
+                 * @instance
+                 */
+                Welcome.prototype.planKey = "";
 
-    /**
-     * Properties of a Reps.
-     * @exports IReps
-     * @interface IReps
-     * @property {string|null} [id] Reps id
-     * @property {number|null} [pos] Reps pos
-     * @property {number|null} [reps] Reps reps
-     * @property {boolean|null} [auto] Reps auto
-     * @property {number|null} [counted] Reps counted
-     * @property {number|null} [edits] Reps edits
-     * @property {boolean|null} [manual] Reps manual
-     */
+                /**
+                 * Encodes the specified Welcome message. Does not implicitly {@link voochealth.watch.v1.Welcome.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Welcome
+                 * @static
+                 * @param {voochealth.watch.v1.IWelcome} message Welcome message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Welcome.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.syncVersion != null && Object.hasOwnProperty.call(message, "syncVersion"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).uint32(message.syncVersion);
+                    if (message.accepted != null && Object.hasOwnProperty.call(message, "accepted"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).bool(message.accepted);
+                    if (message.planKey != null && Object.hasOwnProperty.call(message, "planKey"))
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.planKey);
+                    return writer;
+                };
 
-    /**
-     * Constructs a new Reps.
-     * @exports Reps
-     * @classdesc Represents a Reps.
-     * @implements IReps
-     * @constructor
-     * @param {IReps=} [properties] Properties to set
-     */
-    function Reps(properties) {
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
+                /**
+                 * Decodes a Welcome message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Welcome
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Welcome} Welcome
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Welcome.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Welcome();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.syncVersion = reader.uint32();
+                                break;
+                            }
+                        case 2: {
+                                message.accepted = reader.bool();
+                                break;
+                            }
+                        case 3: {
+                                message.planKey = reader.string();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
 
-    /**
-     * Reps id.
-     * @member {string} id
-     * @memberof Reps
-     * @instance
-     */
-    Reps.prototype.id = "";
+                /**
+                 * Gets the default type url for Welcome
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Welcome
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Welcome.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Welcome";
+                };
 
-    /**
-     * Reps pos.
-     * @member {number} pos
-     * @memberof Reps
-     * @instance
-     */
-    Reps.prototype.pos = 0;
+                return Welcome;
+            })();
 
-    /**
-     * Reps reps.
-     * @member {number} reps
-     * @memberof Reps
-     * @instance
-     */
-    Reps.prototype.reps = 0;
+            v1.Exercise = (function() {
 
-    /**
-     * Reps auto.
-     * @member {boolean} auto
-     * @memberof Reps
-     * @instance
-     */
-    Reps.prototype.auto = false;
+                /**
+                 * Properties of an Exercise.
+                 * @memberof voochealth.watch.v1
+                 * @interface IExercise
+                 * @property {string|null} [key] Exercise key
+                 * @property {string|null} [name] Exercise name
+                 * @property {number|null} [sets] Exercise sets
+                 * @property {number|null} [target] Exercise target
+                 * @property {voochealth.watch.v1.ExerciseUnit|null} [unit] Exercise unit
+                 * @property {number|null} [restSeconds] Exercise restSeconds
+                 * @property {string|null} [superset] Exercise superset
+                 */
 
-    /**
-     * Reps counted.
-     * @member {number} counted
-     * @memberof Reps
-     * @instance
-     */
-    Reps.prototype.counted = 0;
-
-    /**
-     * Reps edits.
-     * @member {number} edits
-     * @memberof Reps
-     * @instance
-     */
-    Reps.prototype.edits = 0;
-
-    /**
-     * Reps manual.
-     * @member {boolean} manual
-     * @memberof Reps
-     * @instance
-     */
-    Reps.prototype.manual = false;
-
-    /**
-     * Encodes the specified Reps message. Does not implicitly {@link Reps.verify|verify} messages.
-     * @function encode
-     * @memberof Reps
-     * @static
-     * @param {IReps} message Reps message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Reps.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.id != null && Object.hasOwnProperty.call(message, "id"))
-            writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
-        if (message.pos != null && Object.hasOwnProperty.call(message, "pos"))
-            writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.pos);
-        if (message.reps != null && Object.hasOwnProperty.call(message, "reps"))
-            writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.reps);
-        if (message.auto != null && Object.hasOwnProperty.call(message, "auto"))
-            writer.uint32(/* id 4, wireType 0 =*/32).bool(message.auto);
-        if (message.counted != null && Object.hasOwnProperty.call(message, "counted"))
-            writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.counted);
-        if (message.edits != null && Object.hasOwnProperty.call(message, "edits"))
-            writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.edits);
-        if (message.manual != null && Object.hasOwnProperty.call(message, "manual"))
-            writer.uint32(/* id 7, wireType 0 =*/56).bool(message.manual);
-        return writer;
-    };
-
-    /**
-     * Decodes a Reps message from the specified reader or buffer.
-     * @function decode
-     * @memberof Reps
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Reps} Reps
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Reps.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Reps();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.id = reader.string();
-                    break;
+                /**
+                 * Constructs a new Exercise.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents an Exercise.
+                 * @implements IExercise
+                 * @constructor
+                 * @param {voochealth.watch.v1.IExercise=} [properties] Properties to set
+                 */
+                function Exercise(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 2: {
-                    message.pos = reader.uint32();
-                    break;
+
+                /**
+                 * Exercise key.
+                 * @member {string} key
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @instance
+                 */
+                Exercise.prototype.key = "";
+
+                /**
+                 * Exercise name.
+                 * @member {string} name
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @instance
+                 */
+                Exercise.prototype.name = "";
+
+                /**
+                 * Exercise sets.
+                 * @member {number} sets
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @instance
+                 */
+                Exercise.prototype.sets = 0;
+
+                /**
+                 * Exercise target.
+                 * @member {number} target
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @instance
+                 */
+                Exercise.prototype.target = 0;
+
+                /**
+                 * Exercise unit.
+                 * @member {voochealth.watch.v1.ExerciseUnit} unit
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @instance
+                 */
+                Exercise.prototype.unit = 0;
+
+                /**
+                 * Exercise restSeconds.
+                 * @member {number} restSeconds
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @instance
+                 */
+                Exercise.prototype.restSeconds = 0;
+
+                /**
+                 * Exercise superset.
+                 * @member {string} superset
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @instance
+                 */
+                Exercise.prototype.superset = "";
+
+                /**
+                 * Encodes the specified Exercise message. Does not implicitly {@link voochealth.watch.v1.Exercise.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @static
+                 * @param {voochealth.watch.v1.IExercise} message Exercise message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Exercise.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.key != null && Object.hasOwnProperty.call(message, "key"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.key);
+                    if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.name);
+                    if (message.sets != null && Object.hasOwnProperty.call(message, "sets"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.sets);
+                    if (message.target != null && Object.hasOwnProperty.call(message, "target"))
+                        writer.uint32(/* id 4, wireType 0 =*/32).uint32(message.target);
+                    if (message.unit != null && Object.hasOwnProperty.call(message, "unit"))
+                        writer.uint32(/* id 5, wireType 0 =*/40).int32(message.unit);
+                    if (message.restSeconds != null && Object.hasOwnProperty.call(message, "restSeconds"))
+                        writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.restSeconds);
+                    if (message.superset != null && Object.hasOwnProperty.call(message, "superset"))
+                        writer.uint32(/* id 7, wireType 2 =*/58).string(message.superset);
+                    return writer;
+                };
+
+                /**
+                 * Decodes an Exercise message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Exercise} Exercise
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Exercise.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Exercise();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.key = reader.string();
+                                break;
+                            }
+                        case 2: {
+                                message.name = reader.string();
+                                break;
+                            }
+                        case 3: {
+                                message.sets = reader.uint32();
+                                break;
+                            }
+                        case 4: {
+                                message.target = reader.uint32();
+                                break;
+                            }
+                        case 5: {
+                                message.unit = reader.int32();
+                                break;
+                            }
+                        case 6: {
+                                message.restSeconds = reader.uint32();
+                                break;
+                            }
+                        case 7: {
+                                message.superset = reader.string();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Exercise
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Exercise
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Exercise.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Exercise";
+                };
+
+                return Exercise;
+            })();
+
+            v1.Plan = (function() {
+
+                /**
+                 * Properties of a Plan.
+                 * @memberof voochealth.watch.v1
+                 * @interface IPlan
+                 * @property {string|null} [key] Plan key
+                 * @property {string|null} [name] Plan name
+                 * @property {number|null} [minutes] Plan minutes
+                 * @property {Array.<voochealth.watch.v1.IExercise>|null} [exercises] Plan exercises
+                 */
+
+                /**
+                 * Constructs a new Plan.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a Plan.
+                 * @implements IPlan
+                 * @constructor
+                 * @param {voochealth.watch.v1.IPlan=} [properties] Properties to set
+                 */
+                function Plan(properties) {
+                    this.exercises = [];
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 3: {
-                    message.reps = reader.uint32();
-                    break;
+
+                /**
+                 * Plan key.
+                 * @member {string} key
+                 * @memberof voochealth.watch.v1.Plan
+                 * @instance
+                 */
+                Plan.prototype.key = "";
+
+                /**
+                 * Plan name.
+                 * @member {string} name
+                 * @memberof voochealth.watch.v1.Plan
+                 * @instance
+                 */
+                Plan.prototype.name = "";
+
+                /**
+                 * Plan minutes.
+                 * @member {number} minutes
+                 * @memberof voochealth.watch.v1.Plan
+                 * @instance
+                 */
+                Plan.prototype.minutes = 0;
+
+                /**
+                 * Plan exercises.
+                 * @member {Array.<voochealth.watch.v1.IExercise>} exercises
+                 * @memberof voochealth.watch.v1.Plan
+                 * @instance
+                 */
+                Plan.prototype.exercises = $util.emptyArray;
+
+                /**
+                 * Encodes the specified Plan message. Does not implicitly {@link voochealth.watch.v1.Plan.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Plan
+                 * @static
+                 * @param {voochealth.watch.v1.IPlan} message Plan message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Plan.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.key != null && Object.hasOwnProperty.call(message, "key"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.key);
+                    if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.name);
+                    if (message.minutes != null && Object.hasOwnProperty.call(message, "minutes"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.minutes);
+                    if (message.exercises != null && message.exercises.length)
+                        for (let i = 0; i < message.exercises.length; ++i)
+                            $root.voochealth.watch.v1.Exercise.encode(message.exercises[i], writer.uint32(/* id 4, wireType 2 =*/34).fork(), q + 1).ldelim();
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Plan message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Plan
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Plan} Plan
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Plan.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Plan();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.key = reader.string();
+                                break;
+                            }
+                        case 2: {
+                                message.name = reader.string();
+                                break;
+                            }
+                        case 3: {
+                                message.minutes = reader.uint32();
+                                break;
+                            }
+                        case 4: {
+                                if (!(message.exercises && message.exercises.length))
+                                    message.exercises = [];
+                                message.exercises.push($root.voochealth.watch.v1.Exercise.decode(reader, reader.uint32(), undefined, long + 1));
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Plan
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Plan
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Plan.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Plan";
+                };
+
+                return Plan;
+            })();
+
+            v1.Session = (function() {
+
+                /**
+                 * Properties of a Session.
+                 * @memberof voochealth.watch.v1
+                 * @interface ISession
+                 * @property {string|null} [id] Session id
+                 * @property {number|null} [revision] Session revision
+                 * @property {string|null} [planName] Session planName
+                 * @property {voochealth.watch.v1.SessionStatus|null} [status] Session status
+                 * @property {number|null} [startedAtMs] Session startedAtMs
+                 * @property {number|null} [endedAtMs] Session endedAtMs
+                 * @property {number|null} [position] Session position
+                 * @property {number|null} [restRemainingMs] Session restRemainingMs
+                 * @property {Array.<number>|null} [finishedSets] Session finishedSets
+                 * @property {Array.<number>|null} [skippedExerciseIndexes] Session skippedExerciseIndexes
+                 */
+
+                /**
+                 * Constructs a new Session.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a Session.
+                 * @implements ISession
+                 * @constructor
+                 * @param {voochealth.watch.v1.ISession=} [properties] Properties to set
+                 */
+                function Session(properties) {
+                    this.finishedSets = [];
+                    this.skippedExerciseIndexes = [];
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 4: {
-                    message.auto = reader.bool();
-                    break;
+
+                /**
+                 * Session id.
+                 * @member {string} id
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.id = "";
+
+                /**
+                 * Session revision.
+                 * @member {number} revision
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.revision = 0;
+
+                /**
+                 * Session planName.
+                 * @member {string} planName
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.planName = "";
+
+                /**
+                 * Session status.
+                 * @member {voochealth.watch.v1.SessionStatus} status
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.status = 0;
+
+                /**
+                 * Session startedAtMs.
+                 * @member {number} startedAtMs
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.startedAtMs = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+                /**
+                 * Session endedAtMs.
+                 * @member {number} endedAtMs
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.endedAtMs = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+                /**
+                 * Session position.
+                 * @member {number} position
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.position = 0;
+
+                /**
+                 * Session restRemainingMs.
+                 * @member {number} restRemainingMs
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.restRemainingMs = 0;
+
+                /**
+                 * Session finishedSets.
+                 * @member {Array.<number>} finishedSets
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.finishedSets = $util.emptyArray;
+
+                /**
+                 * Session skippedExerciseIndexes.
+                 * @member {Array.<number>} skippedExerciseIndexes
+                 * @memberof voochealth.watch.v1.Session
+                 * @instance
+                 */
+                Session.prototype.skippedExerciseIndexes = $util.emptyArray;
+
+                /**
+                 * Encodes the specified Session message. Does not implicitly {@link voochealth.watch.v1.Session.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Session
+                 * @static
+                 * @param {voochealth.watch.v1.ISession} message Session message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Session.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+                    if (message.revision != null && Object.hasOwnProperty.call(message, "revision"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.revision);
+                    if (message.planName != null && Object.hasOwnProperty.call(message, "planName"))
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.planName);
+                    if (message.status != null && Object.hasOwnProperty.call(message, "status"))
+                        writer.uint32(/* id 4, wireType 0 =*/32).int32(message.status);
+                    if (message.startedAtMs != null && Object.hasOwnProperty.call(message, "startedAtMs"))
+                        writer.uint32(/* id 5, wireType 0 =*/40).int64(message.startedAtMs);
+                    if (message.endedAtMs != null && Object.hasOwnProperty.call(message, "endedAtMs"))
+                        writer.uint32(/* id 6, wireType 0 =*/48).int64(message.endedAtMs);
+                    if (message.position != null && Object.hasOwnProperty.call(message, "position"))
+                        writer.uint32(/* id 7, wireType 0 =*/56).uint32(message.position);
+                    if (message.restRemainingMs != null && Object.hasOwnProperty.call(message, "restRemainingMs"))
+                        writer.uint32(/* id 8, wireType 0 =*/64).uint32(message.restRemainingMs);
+                    if (message.finishedSets != null && message.finishedSets.length) {
+                        writer.uint32(/* id 9, wireType 2 =*/74).fork();
+                        for (let i = 0; i < message.finishedSets.length; ++i)
+                            writer.uint32(message.finishedSets[i]);
+                        writer.ldelim();
+                    }
+                    if (message.skippedExerciseIndexes != null && message.skippedExerciseIndexes.length) {
+                        writer.uint32(/* id 10, wireType 2 =*/82).fork();
+                        for (let i = 0; i < message.skippedExerciseIndexes.length; ++i)
+                            writer.uint32(message.skippedExerciseIndexes[i]);
+                        writer.ldelim();
+                    }
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Session message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Session
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Session} Session
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Session.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Session();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.id = reader.string();
+                                break;
+                            }
+                        case 2: {
+                                message.revision = reader.uint32();
+                                break;
+                            }
+                        case 3: {
+                                message.planName = reader.string();
+                                break;
+                            }
+                        case 4: {
+                                message.status = reader.int32();
+                                break;
+                            }
+                        case 5: {
+                                message.startedAtMs = reader.int64();
+                                break;
+                            }
+                        case 6: {
+                                message.endedAtMs = reader.int64();
+                                break;
+                            }
+                        case 7: {
+                                message.position = reader.uint32();
+                                break;
+                            }
+                        case 8: {
+                                message.restRemainingMs = reader.uint32();
+                                break;
+                            }
+                        case 9: {
+                                if (!(message.finishedSets && message.finishedSets.length))
+                                    message.finishedSets = [];
+                                if ((tag & 7) === 2) {
+                                    let end2 = reader.uint32() + reader.pos;
+                                    if (end2 > reader.len)
+                                        throw RangeError("index out of range");
+                                    reader.len = end2;
+                                    while (reader.pos < end2)
+                                        message.finishedSets.push(reader.uint32());
+                                    if (reader.pos !== end2)
+                                        throw RangeError("index out of range");
+                                    reader.len = end;
+                                } else
+                                    message.finishedSets.push(reader.uint32());
+                                break;
+                            }
+                        case 10: {
+                                if (!(message.skippedExerciseIndexes && message.skippedExerciseIndexes.length))
+                                    message.skippedExerciseIndexes = [];
+                                if ((tag & 7) === 2) {
+                                    let end2 = reader.uint32() + reader.pos;
+                                    if (end2 > reader.len)
+                                        throw RangeError("index out of range");
+                                    reader.len = end2;
+                                    while (reader.pos < end2)
+                                        message.skippedExerciseIndexes.push(reader.uint32());
+                                    if (reader.pos !== end2)
+                                        throw RangeError("index out of range");
+                                    reader.len = end;
+                                } else
+                                    message.skippedExerciseIndexes.push(reader.uint32());
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Session
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Session
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Session.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Session";
+                };
+
+                return Session;
+            })();
+
+            v1.RepCount = (function() {
+
+                /**
+                 * Properties of a RepCount.
+                 * @memberof voochealth.watch.v1
+                 * @interface IRepCount
+                 * @property {string|null} [sessionId] RepCount sessionId
+                 * @property {number|null} [position] RepCount position
+                 * @property {number|null} [reps] RepCount reps
+                 * @property {boolean|null} [fromWrist] RepCount fromWrist
+                 * @property {number|null} [wristReps] RepCount wristReps
+                 * @property {number|null} [edits] RepCount edits
+                 * @property {boolean|null} [manual] RepCount manual
+                 */
+
+                /**
+                 * Constructs a new RepCount.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a RepCount.
+                 * @implements IRepCount
+                 * @constructor
+                 * @param {voochealth.watch.v1.IRepCount=} [properties] Properties to set
+                 */
+                function RepCount(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 5: {
-                    message.counted = reader.uint32();
-                    break;
+
+                /**
+                 * RepCount sessionId.
+                 * @member {string} sessionId
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @instance
+                 */
+                RepCount.prototype.sessionId = "";
+
+                /**
+                 * RepCount position.
+                 * @member {number} position
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @instance
+                 */
+                RepCount.prototype.position = 0;
+
+                /**
+                 * RepCount reps.
+                 * @member {number} reps
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @instance
+                 */
+                RepCount.prototype.reps = 0;
+
+                /**
+                 * RepCount fromWrist.
+                 * @member {boolean} fromWrist
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @instance
+                 */
+                RepCount.prototype.fromWrist = false;
+
+                /**
+                 * RepCount wristReps.
+                 * @member {number} wristReps
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @instance
+                 */
+                RepCount.prototype.wristReps = 0;
+
+                /**
+                 * RepCount edits.
+                 * @member {number} edits
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @instance
+                 */
+                RepCount.prototype.edits = 0;
+
+                /**
+                 * RepCount manual.
+                 * @member {boolean} manual
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @instance
+                 */
+                RepCount.prototype.manual = false;
+
+                /**
+                 * Encodes the specified RepCount message. Does not implicitly {@link voochealth.watch.v1.RepCount.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @static
+                 * @param {voochealth.watch.v1.IRepCount} message RepCount message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                RepCount.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.sessionId != null && Object.hasOwnProperty.call(message, "sessionId"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.sessionId);
+                    if (message.position != null && Object.hasOwnProperty.call(message, "position"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.position);
+                    if (message.reps != null && Object.hasOwnProperty.call(message, "reps"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.reps);
+                    if (message.fromWrist != null && Object.hasOwnProperty.call(message, "fromWrist"))
+                        writer.uint32(/* id 4, wireType 0 =*/32).bool(message.fromWrist);
+                    if (message.wristReps != null && Object.hasOwnProperty.call(message, "wristReps"))
+                        writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.wristReps);
+                    if (message.edits != null && Object.hasOwnProperty.call(message, "edits"))
+                        writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.edits);
+                    if (message.manual != null && Object.hasOwnProperty.call(message, "manual"))
+                        writer.uint32(/* id 7, wireType 0 =*/56).bool(message.manual);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a RepCount message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.RepCount} RepCount
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                RepCount.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.RepCount();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.sessionId = reader.string();
+                                break;
+                            }
+                        case 2: {
+                                message.position = reader.uint32();
+                                break;
+                            }
+                        case 3: {
+                                message.reps = reader.uint32();
+                                break;
+                            }
+                        case 4: {
+                                message.fromWrist = reader.bool();
+                                break;
+                            }
+                        case 5: {
+                                message.wristReps = reader.uint32();
+                                break;
+                            }
+                        case 6: {
+                                message.edits = reader.uint32();
+                                break;
+                            }
+                        case 7: {
+                                message.manual = reader.bool();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for RepCount
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.RepCount
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                RepCount.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.RepCount";
+                };
+
+                return RepCount;
+            })();
+
+            v1.Macros = (function() {
+
+                /**
+                 * Properties of a Macros.
+                 * @memberof voochealth.watch.v1
+                 * @interface IMacros
+                 * @property {number|null} [proteinG] Macros proteinG
+                 * @property {number|null} [carbsG] Macros carbsG
+                 * @property {number|null} [fatG] Macros fatG
+                 */
+
+                /**
+                 * Constructs a new Macros.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a Macros.
+                 * @implements IMacros
+                 * @constructor
+                 * @param {voochealth.watch.v1.IMacros=} [properties] Properties to set
+                 */
+                function Macros(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 6: {
-                    message.edits = reader.uint32();
-                    break;
+
+                /**
+                 * Macros proteinG.
+                 * @member {number} proteinG
+                 * @memberof voochealth.watch.v1.Macros
+                 * @instance
+                 */
+                Macros.prototype.proteinG = 0;
+
+                /**
+                 * Macros carbsG.
+                 * @member {number} carbsG
+                 * @memberof voochealth.watch.v1.Macros
+                 * @instance
+                 */
+                Macros.prototype.carbsG = 0;
+
+                /**
+                 * Macros fatG.
+                 * @member {number} fatG
+                 * @memberof voochealth.watch.v1.Macros
+                 * @instance
+                 */
+                Macros.prototype.fatG = 0;
+
+                /**
+                 * Encodes the specified Macros message. Does not implicitly {@link voochealth.watch.v1.Macros.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Macros
+                 * @static
+                 * @param {voochealth.watch.v1.IMacros} message Macros message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Macros.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.proteinG != null && Object.hasOwnProperty.call(message, "proteinG"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).uint32(message.proteinG);
+                    if (message.carbsG != null && Object.hasOwnProperty.call(message, "carbsG"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.carbsG);
+                    if (message.fatG != null && Object.hasOwnProperty.call(message, "fatG"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.fatG);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Macros message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Macros
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Macros} Macros
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Macros.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Macros();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.proteinG = reader.uint32();
+                                break;
+                            }
+                        case 2: {
+                                message.carbsG = reader.uint32();
+                                break;
+                            }
+                        case 3: {
+                                message.fatG = reader.uint32();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Macros
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Macros
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Macros.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Macros";
+                };
+
+                return Macros;
+            })();
+
+            v1.Favorite = (function() {
+
+                /**
+                 * Properties of a Favorite.
+                 * @memberof voochealth.watch.v1
+                 * @interface IFavorite
+                 * @property {string|null} [mealId] Favorite mealId
+                 * @property {string|null} [name] Favorite name
+                 * @property {number|null} [kcal] Favorite kcal
+                 * @property {voochealth.watch.v1.IMacros|null} [macros] Favorite macros
+                 */
+
+                /**
+                 * Constructs a new Favorite.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a Favorite.
+                 * @implements IFavorite
+                 * @constructor
+                 * @param {voochealth.watch.v1.IFavorite=} [properties] Properties to set
+                 */
+                function Favorite(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 7: {
-                    message.manual = reader.bool();
-                    break;
+
+                /**
+                 * Favorite mealId.
+                 * @member {string} mealId
+                 * @memberof voochealth.watch.v1.Favorite
+                 * @instance
+                 */
+                Favorite.prototype.mealId = "";
+
+                /**
+                 * Favorite name.
+                 * @member {string} name
+                 * @memberof voochealth.watch.v1.Favorite
+                 * @instance
+                 */
+                Favorite.prototype.name = "";
+
+                /**
+                 * Favorite kcal.
+                 * @member {number} kcal
+                 * @memberof voochealth.watch.v1.Favorite
+                 * @instance
+                 */
+                Favorite.prototype.kcal = 0;
+
+                /**
+                 * Favorite macros.
+                 * @member {voochealth.watch.v1.IMacros|null|undefined} macros
+                 * @memberof voochealth.watch.v1.Favorite
+                 * @instance
+                 */
+                Favorite.prototype.macros = null;
+
+                /**
+                 * Encodes the specified Favorite message. Does not implicitly {@link voochealth.watch.v1.Favorite.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Favorite
+                 * @static
+                 * @param {voochealth.watch.v1.IFavorite} message Favorite message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Favorite.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.mealId != null && Object.hasOwnProperty.call(message, "mealId"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.mealId);
+                    if (message.name != null && Object.hasOwnProperty.call(message, "name"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.name);
+                    if (message.kcal != null && Object.hasOwnProperty.call(message, "kcal"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.kcal);
+                    if (message.macros != null && Object.hasOwnProperty.call(message, "macros"))
+                        $root.voochealth.watch.v1.Macros.encode(message.macros, writer.uint32(/* id 4, wireType 2 =*/34).fork(), q + 1).ldelim();
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Favorite message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Favorite
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Favorite} Favorite
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Favorite.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Favorite();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.mealId = reader.string();
+                                break;
+                            }
+                        case 2: {
+                                message.name = reader.string();
+                                break;
+                            }
+                        case 3: {
+                                message.kcal = reader.uint32();
+                                break;
+                            }
+                        case 4: {
+                                message.macros = $root.voochealth.watch.v1.Macros.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Favorite
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Favorite
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Favorite.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Favorite";
+                };
+
+                return Favorite;
+            })();
+
+            v1.FavoriteList = (function() {
+
+                /**
+                 * Properties of a FavoriteList.
+                 * @memberof voochealth.watch.v1
+                 * @interface IFavoriteList
+                 * @property {Array.<voochealth.watch.v1.IFavorite>|null} [favorites] FavoriteList favorites
+                 */
+
+                /**
+                 * Constructs a new FavoriteList.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a FavoriteList.
+                 * @implements IFavoriteList
+                 * @constructor
+                 * @param {voochealth.watch.v1.IFavoriteList=} [properties] Properties to set
+                 */
+                function FavoriteList(properties) {
+                    this.favorites = [];
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
 
-    /**
-     * Gets the default type url for Reps
-     * @function getTypeUrl
-     * @memberof Reps
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Reps.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Reps";
-    };
+                /**
+                 * FavoriteList favorites.
+                 * @member {Array.<voochealth.watch.v1.IFavorite>} favorites
+                 * @memberof voochealth.watch.v1.FavoriteList
+                 * @instance
+                 */
+                FavoriteList.prototype.favorites = $util.emptyArray;
 
-    return Reps;
-})();
+                /**
+                 * Encodes the specified FavoriteList message. Does not implicitly {@link voochealth.watch.v1.FavoriteList.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.FavoriteList
+                 * @static
+                 * @param {voochealth.watch.v1.IFavoriteList} message FavoriteList message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                FavoriteList.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.favorites != null && message.favorites.length)
+                        for (let i = 0; i < message.favorites.length; ++i)
+                            $root.voochealth.watch.v1.Favorite.encode(message.favorites[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), q + 1).ldelim();
+                    return writer;
+                };
 
-export const Macros = $root.Macros = (() => {
+                /**
+                 * Decodes a FavoriteList message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.FavoriteList
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.FavoriteList} FavoriteList
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                FavoriteList.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.FavoriteList();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                if (!(message.favorites && message.favorites.length))
+                                    message.favorites = [];
+                                message.favorites.push($root.voochealth.watch.v1.Favorite.decode(reader, reader.uint32(), undefined, long + 1));
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
 
-    /**
-     * Properties of a Macros.
-     * @exports IMacros
-     * @interface IMacros
-     * @property {number|null} [protein] Macros protein
-     * @property {number|null} [carbs] Macros carbs
-     * @property {number|null} [fat] Macros fat
-     */
+                /**
+                 * Gets the default type url for FavoriteList
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.FavoriteList
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                FavoriteList.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.FavoriteList";
+                };
 
-    /**
-     * Constructs a new Macros.
-     * @exports Macros
-     * @classdesc Represents a Macros.
-     * @implements IMacros
-     * @constructor
-     * @param {IMacros=} [properties] Properties to set
-     */
-    function Macros(properties) {
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
+                return FavoriteList;
+            })();
 
-    /**
-     * Macros protein.
-     * @member {number} protein
-     * @memberof Macros
-     * @instance
-     */
-    Macros.prototype.protein = 0;
+            v1.Day = (function() {
 
-    /**
-     * Macros carbs.
-     * @member {number} carbs
-     * @memberof Macros
-     * @instance
-     */
-    Macros.prototype.carbs = 0;
+                /**
+                 * Properties of a Day.
+                 * @memberof voochealth.watch.v1
+                 * @interface IDay
+                 * @property {string|null} [date] Day date
+                 * @property {string|null} [ownerId] Day ownerId
+                 * @property {number|null} [kcalTarget] Day kcalTarget
+                 * @property {voochealth.watch.v1.IMacros|null} [target] Day target
+                 * @property {number|null} [kcalEaten] Day kcalEaten
+                 * @property {voochealth.watch.v1.IMacros|null} [eaten] Day eaten
+                 * @property {Array.<string>|null} [appliedLogIds] Day appliedLogIds
+                 * @property {voochealth.watch.v1.IFavoriteList|null} [favorites] Day favorites
+                 */
 
-    /**
-     * Macros fat.
-     * @member {number} fat
-     * @memberof Macros
-     * @instance
-     */
-    Macros.prototype.fat = 0;
-
-    /**
-     * Encodes the specified Macros message. Does not implicitly {@link Macros.verify|verify} messages.
-     * @function encode
-     * @memberof Macros
-     * @static
-     * @param {IMacros} message Macros message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Macros.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.protein != null && Object.hasOwnProperty.call(message, "protein"))
-            writer.uint32(/* id 1, wireType 0 =*/8).uint32(message.protein);
-        if (message.carbs != null && Object.hasOwnProperty.call(message, "carbs"))
-            writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.carbs);
-        if (message.fat != null && Object.hasOwnProperty.call(message, "fat"))
-            writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.fat);
-        return writer;
-    };
-
-    /**
-     * Decodes a Macros message from the specified reader or buffer.
-     * @function decode
-     * @memberof Macros
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Macros} Macros
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Macros.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Macros();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.protein = reader.uint32();
-                    break;
+                /**
+                 * Constructs a new Day.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a Day.
+                 * @implements IDay
+                 * @constructor
+                 * @param {voochealth.watch.v1.IDay=} [properties] Properties to set
+                 */
+                function Day(properties) {
+                    this.appliedLogIds = [];
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 2: {
-                    message.carbs = reader.uint32();
-                    break;
+
+                /**
+                 * Day date.
+                 * @member {string} date
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.date = "";
+
+                /**
+                 * Day ownerId.
+                 * @member {string} ownerId
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.ownerId = "";
+
+                /**
+                 * Day kcalTarget.
+                 * @member {number} kcalTarget
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.kcalTarget = 0;
+
+                /**
+                 * Day target.
+                 * @member {voochealth.watch.v1.IMacros|null|undefined} target
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.target = null;
+
+                /**
+                 * Day kcalEaten.
+                 * @member {number} kcalEaten
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.kcalEaten = 0;
+
+                /**
+                 * Day eaten.
+                 * @member {voochealth.watch.v1.IMacros|null|undefined} eaten
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.eaten = null;
+
+                /**
+                 * Day appliedLogIds.
+                 * @member {Array.<string>} appliedLogIds
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.appliedLogIds = $util.emptyArray;
+
+                /**
+                 * Day favorites.
+                 * @member {voochealth.watch.v1.IFavoriteList|null|undefined} favorites
+                 * @memberof voochealth.watch.v1.Day
+                 * @instance
+                 */
+                Day.prototype.favorites = null;
+
+                /**
+                 * Encodes the specified Day message. Does not implicitly {@link voochealth.watch.v1.Day.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Day
+                 * @static
+                 * @param {voochealth.watch.v1.IDay} message Day message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Day.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.date != null && Object.hasOwnProperty.call(message, "date"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.date);
+                    if (message.ownerId != null && Object.hasOwnProperty.call(message, "ownerId"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.ownerId);
+                    if (message.kcalTarget != null && Object.hasOwnProperty.call(message, "kcalTarget"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.kcalTarget);
+                    if (message.target != null && Object.hasOwnProperty.call(message, "target"))
+                        $root.voochealth.watch.v1.Macros.encode(message.target, writer.uint32(/* id 4, wireType 2 =*/34).fork(), q + 1).ldelim();
+                    if (message.kcalEaten != null && Object.hasOwnProperty.call(message, "kcalEaten"))
+                        writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.kcalEaten);
+                    if (message.eaten != null && Object.hasOwnProperty.call(message, "eaten"))
+                        $root.voochealth.watch.v1.Macros.encode(message.eaten, writer.uint32(/* id 6, wireType 2 =*/50).fork(), q + 1).ldelim();
+                    if (message.appliedLogIds != null && message.appliedLogIds.length)
+                        for (let i = 0; i < message.appliedLogIds.length; ++i)
+                            writer.uint32(/* id 7, wireType 2 =*/58).string(message.appliedLogIds[i]);
+                    if (message.favorites != null && Object.hasOwnProperty.call(message, "favorites"))
+                        $root.voochealth.watch.v1.FavoriteList.encode(message.favorites, writer.uint32(/* id 8, wireType 2 =*/66).fork(), q + 1).ldelim();
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Day message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Day
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Day} Day
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Day.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Day();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.date = reader.string();
+                                break;
+                            }
+                        case 2: {
+                                message.ownerId = reader.string();
+                                break;
+                            }
+                        case 3: {
+                                message.kcalTarget = reader.uint32();
+                                break;
+                            }
+                        case 4: {
+                                message.target = $root.voochealth.watch.v1.Macros.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 5: {
+                                message.kcalEaten = reader.uint32();
+                                break;
+                            }
+                        case 6: {
+                                message.eaten = $root.voochealth.watch.v1.Macros.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 7: {
+                                if (!(message.appliedLogIds && message.appliedLogIds.length))
+                                    message.appliedLogIds = [];
+                                message.appliedLogIds.push(reader.string());
+                                break;
+                            }
+                        case 8: {
+                                message.favorites = $root.voochealth.watch.v1.FavoriteList.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for Day
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Day
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Day.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Day";
+                };
+
+                return Day;
+            })();
+
+            v1.FoodLog = (function() {
+
+                /**
+                 * Properties of a FoodLog.
+                 * @memberof voochealth.watch.v1
+                 * @interface IFoodLog
+                 * @property {string|null} [id] FoodLog id
+                 * @property {string|null} [mealId] FoodLog mealId
+                 * @property {string|null} [ownerId] FoodLog ownerId
+                 * @property {number|null} [loggedAtMs] FoodLog loggedAtMs
+                 */
+
+                /**
+                 * Constructs a new FoodLog.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a FoodLog.
+                 * @implements IFoodLog
+                 * @constructor
+                 * @param {voochealth.watch.v1.IFoodLog=} [properties] Properties to set
+                 */
+                function FoodLog(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 3: {
-                    message.fat = reader.uint32();
-                    break;
+
+                /**
+                 * FoodLog id.
+                 * @member {string} id
+                 * @memberof voochealth.watch.v1.FoodLog
+                 * @instance
+                 */
+                FoodLog.prototype.id = "";
+
+                /**
+                 * FoodLog mealId.
+                 * @member {string} mealId
+                 * @memberof voochealth.watch.v1.FoodLog
+                 * @instance
+                 */
+                FoodLog.prototype.mealId = "";
+
+                /**
+                 * FoodLog ownerId.
+                 * @member {string} ownerId
+                 * @memberof voochealth.watch.v1.FoodLog
+                 * @instance
+                 */
+                FoodLog.prototype.ownerId = "";
+
+                /**
+                 * FoodLog loggedAtMs.
+                 * @member {number} loggedAtMs
+                 * @memberof voochealth.watch.v1.FoodLog
+                 * @instance
+                 */
+                FoodLog.prototype.loggedAtMs = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+                /**
+                 * Encodes the specified FoodLog message. Does not implicitly {@link voochealth.watch.v1.FoodLog.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.FoodLog
+                 * @static
+                 * @param {voochealth.watch.v1.IFoodLog} message FoodLog message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                FoodLog.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.id != null && Object.hasOwnProperty.call(message, "id"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
+                    if (message.mealId != null && Object.hasOwnProperty.call(message, "mealId"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.mealId);
+                    if (message.ownerId != null && Object.hasOwnProperty.call(message, "ownerId"))
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.ownerId);
+                    if (message.loggedAtMs != null && Object.hasOwnProperty.call(message, "loggedAtMs"))
+                        writer.uint32(/* id 4, wireType 0 =*/32).int64(message.loggedAtMs);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a FoodLog message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.FoodLog
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.FoodLog} FoodLog
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                FoodLog.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.FoodLog();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.id = reader.string();
+                                break;
+                            }
+                        case 2: {
+                                message.mealId = reader.string();
+                                break;
+                            }
+                        case 3: {
+                                message.ownerId = reader.string();
+                                break;
+                            }
+                        case 4: {
+                                message.loggedAtMs = reader.int64();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Gets the default type url for FoodLog
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.FoodLog
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                FoodLog.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.FoodLog";
+                };
+
+                return FoodLog;
+            })();
+
+            v1.FoodLogBatch = (function() {
+
+                /**
+                 * Properties of a FoodLogBatch.
+                 * @memberof voochealth.watch.v1
+                 * @interface IFoodLogBatch
+                 * @property {Array.<voochealth.watch.v1.IFoodLog>|null} [logs] FoodLogBatch logs
+                 */
+
+                /**
+                 * Constructs a new FoodLogBatch.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents a FoodLogBatch.
+                 * @implements IFoodLogBatch
+                 * @constructor
+                 * @param {voochealth.watch.v1.IFoodLogBatch=} [properties] Properties to set
+                 */
+                function FoodLogBatch(properties) {
+                    this.logs = [];
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
 
-    /**
-     * Gets the default type url for Macros
-     * @function getTypeUrl
-     * @memberof Macros
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Macros.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Macros";
-    };
+                /**
+                 * FoodLogBatch logs.
+                 * @member {Array.<voochealth.watch.v1.IFoodLog>} logs
+                 * @memberof voochealth.watch.v1.FoodLogBatch
+                 * @instance
+                 */
+                FoodLogBatch.prototype.logs = $util.emptyArray;
 
-    return Macros;
-})();
+                /**
+                 * Encodes the specified FoodLogBatch message. Does not implicitly {@link voochealth.watch.v1.FoodLogBatch.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.FoodLogBatch
+                 * @static
+                 * @param {voochealth.watch.v1.IFoodLogBatch} message FoodLogBatch message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                FoodLogBatch.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.logs != null && message.logs.length)
+                        for (let i = 0; i < message.logs.length; ++i)
+                            $root.voochealth.watch.v1.FoodLog.encode(message.logs[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), q + 1).ldelim();
+                    return writer;
+                };
 
-export const Favorite = $root.Favorite = (() => {
+                /**
+                 * Decodes a FoodLogBatch message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.FoodLogBatch
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.FoodLogBatch} FoodLogBatch
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                FoodLogBatch.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.FoodLogBatch();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                if (!(message.logs && message.logs.length))
+                                    message.logs = [];
+                                message.logs.push($root.voochealth.watch.v1.FoodLog.decode(reader, reader.uint32(), undefined, long + 1));
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
 
-    /**
-     * Properties of a Favorite.
-     * @exports IFavorite
-     * @interface IFavorite
-     * @property {string|null} [ref] Favorite ref
-     * @property {string|null} [name] Favorite name
-     * @property {number|null} [kcal] Favorite kcal
-     * @property {number|null} [protein] Favorite protein
-     * @property {number|null} [carbs] Favorite carbs
-     * @property {number|null} [fat] Favorite fat
-     */
+                /**
+                 * Gets the default type url for FoodLogBatch
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.FoodLogBatch
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                FoodLogBatch.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.FoodLogBatch";
+                };
 
-    /**
-     * Constructs a new Favorite.
-     * @exports Favorite
-     * @classdesc Represents a Favorite.
-     * @implements IFavorite
-     * @constructor
-     * @param {IFavorite=} [properties] Properties to set
-     */
-    function Favorite(properties) {
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
+                return FoodLogBatch;
+            })();
 
-    /**
-     * Favorite ref.
-     * @member {string} ref
-     * @memberof Favorite
-     * @instance
-     */
-    Favorite.prototype.ref = "";
+            v1.Ack = (function() {
 
-    /**
-     * Favorite name.
-     * @member {string} name
-     * @memberof Favorite
-     * @instance
-     */
-    Favorite.prototype.name = "";
+                /**
+                 * Properties of an Ack.
+                 * @memberof voochealth.watch.v1
+                 * @interface IAck
+                 * @property {number|null} [frameId] Ack frameId
+                 */
 
-    /**
-     * Favorite kcal.
-     * @member {number} kcal
-     * @memberof Favorite
-     * @instance
-     */
-    Favorite.prototype.kcal = 0;
-
-    /**
-     * Favorite protein.
-     * @member {number} protein
-     * @memberof Favorite
-     * @instance
-     */
-    Favorite.prototype.protein = 0;
-
-    /**
-     * Favorite carbs.
-     * @member {number} carbs
-     * @memberof Favorite
-     * @instance
-     */
-    Favorite.prototype.carbs = 0;
-
-    /**
-     * Favorite fat.
-     * @member {number} fat
-     * @memberof Favorite
-     * @instance
-     */
-    Favorite.prototype.fat = 0;
-
-    /**
-     * Encodes the specified Favorite message. Does not implicitly {@link Favorite.verify|verify} messages.
-     * @function encode
-     * @memberof Favorite
-     * @static
-     * @param {IFavorite} message Favorite message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Favorite.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.ref != null && Object.hasOwnProperty.call(message, "ref"))
-            writer.uint32(/* id 1, wireType 2 =*/10).string(message.ref);
-        if (message.name != null && Object.hasOwnProperty.call(message, "name"))
-            writer.uint32(/* id 2, wireType 2 =*/18).string(message.name);
-        if (message.kcal != null && Object.hasOwnProperty.call(message, "kcal"))
-            writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.kcal);
-        if (message.protein != null && Object.hasOwnProperty.call(message, "protein"))
-            writer.uint32(/* id 4, wireType 0 =*/32).uint32(message.protein);
-        if (message.carbs != null && Object.hasOwnProperty.call(message, "carbs"))
-            writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.carbs);
-        if (message.fat != null && Object.hasOwnProperty.call(message, "fat"))
-            writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.fat);
-        return writer;
-    };
-
-    /**
-     * Decodes a Favorite message from the specified reader or buffer.
-     * @function decode
-     * @memberof Favorite
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Favorite} Favorite
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Favorite.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Favorite();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.ref = reader.string();
-                    break;
+                /**
+                 * Constructs a new Ack.
+                 * @memberof voochealth.watch.v1
+                 * @classdesc Represents an Ack.
+                 * @implements IAck
+                 * @constructor
+                 * @param {voochealth.watch.v1.IAck=} [properties] Properties to set
+                 */
+                function Ack(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
                 }
-            case 2: {
-                    message.name = reader.string();
-                    break;
-                }
-            case 3: {
-                    message.kcal = reader.uint32();
-                    break;
-                }
-            case 4: {
-                    message.protein = reader.uint32();
-                    break;
-                }
-            case 5: {
-                    message.carbs = reader.uint32();
-                    break;
-                }
-            case 6: {
-                    message.fat = reader.uint32();
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
 
-    /**
-     * Gets the default type url for Favorite
-     * @function getTypeUrl
-     * @memberof Favorite
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Favorite.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Favorite";
-    };
+                /**
+                 * Ack frameId.
+                 * @member {number} frameId
+                 * @memberof voochealth.watch.v1.Ack
+                 * @instance
+                 */
+                Ack.prototype.frameId = 0;
 
-    return Favorite;
-})();
+                /**
+                 * Encodes the specified Ack message. Does not implicitly {@link voochealth.watch.v1.Ack.verify|verify} messages.
+                 * @function encode
+                 * @memberof voochealth.watch.v1.Ack
+                 * @static
+                 * @param {voochealth.watch.v1.IAck} message Ack message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Ack.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.frameId != null && Object.hasOwnProperty.call(message, "frameId"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).uint32(message.frameId);
+                    return writer;
+                };
 
-export const Favorites = $root.Favorites = (() => {
+                /**
+                 * Decodes an Ack message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof voochealth.watch.v1.Ack
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {voochealth.watch.v1.Ack} Ack
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Ack.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.voochealth.watch.v1.Ack();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.frameId = reader.uint32();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
 
-    /**
-     * Properties of a Favorites.
-     * @exports IFavorites
-     * @interface IFavorites
-     * @property {Array.<IFavorite>|null} [items] Favorites items
-     */
+                /**
+                 * Gets the default type url for Ack
+                 * @function getTypeUrl
+                 * @memberof voochealth.watch.v1.Ack
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                Ack.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/voochealth.watch.v1.Ack";
+                };
 
-    /**
-     * Constructs a new Favorites.
-     * @exports Favorites
-     * @classdesc Represents a Favorites.
-     * @implements IFavorites
-     * @constructor
-     * @param {IFavorites=} [properties] Properties to set
-     */
-    function Favorites(properties) {
-        this.items = [];
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
+                return Ack;
+            })();
 
-    /**
-     * Favorites items.
-     * @member {Array.<IFavorite>} items
-     * @memberof Favorites
-     * @instance
-     */
-    Favorites.prototype.items = $util.emptyArray;
+            /**
+             * SessionStatus enum.
+             * @name voochealth.watch.v1.SessionStatus
+             * @enum {number}
+             * @property {number} SESSION_STATUS_UNSPECIFIED=0 SESSION_STATUS_UNSPECIFIED value
+             * @property {number} SESSION_STATUS_ACTIVE=1 SESSION_STATUS_ACTIVE value
+             * @property {number} SESSION_STATUS_DONE=2 SESSION_STATUS_DONE value
+             * @property {number} SESSION_STATUS_CLOSED=3 SESSION_STATUS_CLOSED value
+             */
+            v1.SessionStatus = (function() {
+                const valuesById = {}, values = Object.create(valuesById);
+                values[valuesById[0] = "SESSION_STATUS_UNSPECIFIED"] = 0;
+                values[valuesById[1] = "SESSION_STATUS_ACTIVE"] = 1;
+                values[valuesById[2] = "SESSION_STATUS_DONE"] = 2;
+                values[valuesById[3] = "SESSION_STATUS_CLOSED"] = 3;
+                return values;
+            })();
 
-    /**
-     * Encodes the specified Favorites message. Does not implicitly {@link Favorites.verify|verify} messages.
-     * @function encode
-     * @memberof Favorites
-     * @static
-     * @param {IFavorites} message Favorites message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Favorites.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.items != null && message.items.length)
-            for (let i = 0; i < message.items.length; ++i)
-                $root.Favorite.encode(message.items[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), q + 1).ldelim();
-        return writer;
-    };
+            /**
+             * ExerciseUnit enum.
+             * @name voochealth.watch.v1.ExerciseUnit
+             * @enum {number}
+             * @property {number} EXERCISE_UNIT_UNSPECIFIED=0 EXERCISE_UNIT_UNSPECIFIED value
+             * @property {number} EXERCISE_UNIT_REPS=1 EXERCISE_UNIT_REPS value
+             * @property {number} EXERCISE_UNIT_SECONDS=2 EXERCISE_UNIT_SECONDS value
+             */
+            v1.ExerciseUnit = (function() {
+                const valuesById = {}, values = Object.create(valuesById);
+                values[valuesById[0] = "EXERCISE_UNIT_UNSPECIFIED"] = 0;
+                values[valuesById[1] = "EXERCISE_UNIT_REPS"] = 1;
+                values[valuesById[2] = "EXERCISE_UNIT_SECONDS"] = 2;
+                return values;
+            })();
 
-    /**
-     * Decodes a Favorites message from the specified reader or buffer.
-     * @function decode
-     * @memberof Favorites
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Favorites} Favorites
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Favorites.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Favorites();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    if (!(message.items && message.items.length))
-                        message.items = [];
-                    message.items.push($root.Favorite.decode(reader, reader.uint32(), undefined, long + 1));
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
+            return v1;
+        })();
 
-    /**
-     * Gets the default type url for Favorites
-     * @function getTypeUrl
-     * @memberof Favorites
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Favorites.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Favorites";
-    };
+        return watch;
+    })();
 
-    return Favorites;
-})();
-
-export const Day = $root.Day = (() => {
-
-    /**
-     * Properties of a Day.
-     * @exports IDay
-     * @interface IDay
-     * @property {string|null} [date] Day date
-     * @property {string|null} [owner] Day owner
-     * @property {number|null} [kcalTarget] Day kcalTarget
-     * @property {IMacros|null} [target] Day target
-     * @property {number|null} [kcalEaten] Day kcalEaten
-     * @property {IMacros|null} [eaten] Day eaten
-     * @property {Array.<string>|null} [applied] Day applied
-     * @property {IFavorites|null} [favorites] Day favorites
-     */
-
-    /**
-     * Constructs a new Day.
-     * @exports Day
-     * @classdesc Represents a Day.
-     * @implements IDay
-     * @constructor
-     * @param {IDay=} [properties] Properties to set
-     */
-    function Day(properties) {
-        this.applied = [];
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
-
-    /**
-     * Day date.
-     * @member {string} date
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.date = "";
-
-    /**
-     * Day owner.
-     * @member {string} owner
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.owner = "";
-
-    /**
-     * Day kcalTarget.
-     * @member {number} kcalTarget
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.kcalTarget = 0;
-
-    /**
-     * Day target.
-     * @member {IMacros|null|undefined} target
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.target = null;
-
-    /**
-     * Day kcalEaten.
-     * @member {number} kcalEaten
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.kcalEaten = 0;
-
-    /**
-     * Day eaten.
-     * @member {IMacros|null|undefined} eaten
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.eaten = null;
-
-    /**
-     * Day applied.
-     * @member {Array.<string>} applied
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.applied = $util.emptyArray;
-
-    /**
-     * Day favorites.
-     * @member {IFavorites|null|undefined} favorites
-     * @memberof Day
-     * @instance
-     */
-    Day.prototype.favorites = null;
-
-    /**
-     * Encodes the specified Day message. Does not implicitly {@link Day.verify|verify} messages.
-     * @function encode
-     * @memberof Day
-     * @static
-     * @param {IDay} message Day message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Day.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.date != null && Object.hasOwnProperty.call(message, "date"))
-            writer.uint32(/* id 1, wireType 2 =*/10).string(message.date);
-        if (message.owner != null && Object.hasOwnProperty.call(message, "owner"))
-            writer.uint32(/* id 2, wireType 2 =*/18).string(message.owner);
-        if (message.kcalTarget != null && Object.hasOwnProperty.call(message, "kcalTarget"))
-            writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.kcalTarget);
-        if (message.target != null && Object.hasOwnProperty.call(message, "target"))
-            $root.Macros.encode(message.target, writer.uint32(/* id 4, wireType 2 =*/34).fork(), q + 1).ldelim();
-        if (message.kcalEaten != null && Object.hasOwnProperty.call(message, "kcalEaten"))
-            writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.kcalEaten);
-        if (message.eaten != null && Object.hasOwnProperty.call(message, "eaten"))
-            $root.Macros.encode(message.eaten, writer.uint32(/* id 6, wireType 2 =*/50).fork(), q + 1).ldelim();
-        if (message.applied != null && message.applied.length)
-            for (let i = 0; i < message.applied.length; ++i)
-                writer.uint32(/* id 7, wireType 2 =*/58).string(message.applied[i]);
-        if (message.favorites != null && Object.hasOwnProperty.call(message, "favorites"))
-            $root.Favorites.encode(message.favorites, writer.uint32(/* id 8, wireType 2 =*/66).fork(), q + 1).ldelim();
-        return writer;
-    };
-
-    /**
-     * Decodes a Day message from the specified reader or buffer.
-     * @function decode
-     * @memberof Day
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Day} Day
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Day.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Day();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.date = reader.string();
-                    break;
-                }
-            case 2: {
-                    message.owner = reader.string();
-                    break;
-                }
-            case 3: {
-                    message.kcalTarget = reader.uint32();
-                    break;
-                }
-            case 4: {
-                    message.target = $root.Macros.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            case 5: {
-                    message.kcalEaten = reader.uint32();
-                    break;
-                }
-            case 6: {
-                    message.eaten = $root.Macros.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            case 7: {
-                    if (!(message.applied && message.applied.length))
-                        message.applied = [];
-                    message.applied.push(reader.string());
-                    break;
-                }
-            case 8: {
-                    message.favorites = $root.Favorites.decode(reader, reader.uint32(), undefined, long + 1);
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
-
-    /**
-     * Gets the default type url for Day
-     * @function getTypeUrl
-     * @memberof Day
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Day.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Day";
-    };
-
-    return Day;
-})();
-
-export const FoodLog = $root.FoodLog = (() => {
-
-    /**
-     * Properties of a FoodLog.
-     * @exports IFoodLog
-     * @interface IFoodLog
-     * @property {string|null} [id] FoodLog id
-     * @property {string|null} [ref] FoodLog ref
-     * @property {string|null} [owner] FoodLog owner
-     * @property {number|null} [at] FoodLog at
-     */
-
-    /**
-     * Constructs a new FoodLog.
-     * @exports FoodLog
-     * @classdesc Represents a FoodLog.
-     * @implements IFoodLog
-     * @constructor
-     * @param {IFoodLog=} [properties] Properties to set
-     */
-    function FoodLog(properties) {
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
-
-    /**
-     * FoodLog id.
-     * @member {string} id
-     * @memberof FoodLog
-     * @instance
-     */
-    FoodLog.prototype.id = "";
-
-    /**
-     * FoodLog ref.
-     * @member {string} ref
-     * @memberof FoodLog
-     * @instance
-     */
-    FoodLog.prototype.ref = "";
-
-    /**
-     * FoodLog owner.
-     * @member {string} owner
-     * @memberof FoodLog
-     * @instance
-     */
-    FoodLog.prototype.owner = "";
-
-    /**
-     * FoodLog at.
-     * @member {number} at
-     * @memberof FoodLog
-     * @instance
-     */
-    FoodLog.prototype.at = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
-
-    /**
-     * Encodes the specified FoodLog message. Does not implicitly {@link FoodLog.verify|verify} messages.
-     * @function encode
-     * @memberof FoodLog
-     * @static
-     * @param {IFoodLog} message FoodLog message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    FoodLog.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.id != null && Object.hasOwnProperty.call(message, "id"))
-            writer.uint32(/* id 1, wireType 2 =*/10).string(message.id);
-        if (message.ref != null && Object.hasOwnProperty.call(message, "ref"))
-            writer.uint32(/* id 2, wireType 2 =*/18).string(message.ref);
-        if (message.owner != null && Object.hasOwnProperty.call(message, "owner"))
-            writer.uint32(/* id 3, wireType 2 =*/26).string(message.owner);
-        if (message.at != null && Object.hasOwnProperty.call(message, "at"))
-            writer.uint32(/* id 4, wireType 0 =*/32).uint64(message.at);
-        return writer;
-    };
-
-    /**
-     * Decodes a FoodLog message from the specified reader or buffer.
-     * @function decode
-     * @memberof FoodLog
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {FoodLog} FoodLog
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    FoodLog.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.FoodLog();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.id = reader.string();
-                    break;
-                }
-            case 2: {
-                    message.ref = reader.string();
-                    break;
-                }
-            case 3: {
-                    message.owner = reader.string();
-                    break;
-                }
-            case 4: {
-                    message.at = reader.uint64();
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
-
-    /**
-     * Gets the default type url for FoodLog
-     * @function getTypeUrl
-     * @memberof FoodLog
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    FoodLog.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/FoodLog";
-    };
-
-    return FoodLog;
-})();
-
-export const Food = $root.Food = (() => {
-
-    /**
-     * Properties of a Food.
-     * @exports IFood
-     * @interface IFood
-     * @property {Array.<IFoodLog>|null} [logs] Food logs
-     */
-
-    /**
-     * Constructs a new Food.
-     * @exports Food
-     * @classdesc Represents a Food.
-     * @implements IFood
-     * @constructor
-     * @param {IFood=} [properties] Properties to set
-     */
-    function Food(properties) {
-        this.logs = [];
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
-
-    /**
-     * Food logs.
-     * @member {Array.<IFoodLog>} logs
-     * @memberof Food
-     * @instance
-     */
-    Food.prototype.logs = $util.emptyArray;
-
-    /**
-     * Encodes the specified Food message. Does not implicitly {@link Food.verify|verify} messages.
-     * @function encode
-     * @memberof Food
-     * @static
-     * @param {IFood} message Food message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Food.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.logs != null && message.logs.length)
-            for (let i = 0; i < message.logs.length; ++i)
-                $root.FoodLog.encode(message.logs[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), q + 1).ldelim();
-        return writer;
-    };
-
-    /**
-     * Decodes a Food message from the specified reader or buffer.
-     * @function decode
-     * @memberof Food
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Food} Food
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Food.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Food();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    if (!(message.logs && message.logs.length))
-                        message.logs = [];
-                    message.logs.push($root.FoodLog.decode(reader, reader.uint32(), undefined, long + 1));
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
-
-    /**
-     * Gets the default type url for Food
-     * @function getTypeUrl
-     * @memberof Food
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Food.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Food";
-    };
-
-    return Food;
-})();
-
-export const Ack = $root.Ack = (() => {
-
-    /**
-     * Properties of an Ack.
-     * @exports IAck
-     * @interface IAck
-     * @property {number|null} [id] Ack id
-     */
-
-    /**
-     * Constructs a new Ack.
-     * @exports Ack
-     * @classdesc Represents an Ack.
-     * @implements IAck
-     * @constructor
-     * @param {IAck=} [properties] Properties to set
-     */
-    function Ack(properties) {
-        if (properties)
-            for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                    this[keys[i]] = properties[keys[i]];
-    }
-
-    /**
-     * Ack id.
-     * @member {number} id
-     * @memberof Ack
-     * @instance
-     */
-    Ack.prototype.id = 0;
-
-    /**
-     * Encodes the specified Ack message. Does not implicitly {@link Ack.verify|verify} messages.
-     * @function encode
-     * @memberof Ack
-     * @static
-     * @param {IAck} message Ack message or plain object to encode
-     * @param {$protobuf.Writer} [writer] Writer to encode to
-     * @returns {$protobuf.Writer} Writer
-     */
-    Ack.encode = function encode(message, writer, q) {
-        if (!writer)
-            writer = $Writer.create();
-        if (q === undefined)
-            q = 0;
-        if (q > $util.recursionLimit)
-            throw Error("max depth exceeded");
-        if (message.id != null && Object.hasOwnProperty.call(message, "id"))
-            writer.uint32(/* id 1, wireType 0 =*/8).uint32(message.id);
-        return writer;
-    };
-
-    /**
-     * Decodes an Ack message from the specified reader or buffer.
-     * @function decode
-     * @memberof Ack
-     * @static
-     * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-     * @param {number} [length] Message length if known beforehand
-     * @returns {Ack} Ack
-     * @throws {Error} If the payload is not a reader or valid buffer
-     * @throws {$protobuf.util.ProtocolError} If required fields are missing
-     */
-    Ack.decode = function decode(reader, length, error, long) {
-        if (!(reader instanceof $Reader))
-            reader = $Reader.create(reader);
-        if (long === undefined)
-            long = 0;
-        if (long > $Reader.recursionLimit)
-            throw Error("maximum nesting depth exceeded");
-        let end, message;
-        if (length === undefined)
-            end = reader.len;
-        else {
-            end = reader.pos + length;
-            if (end > reader.len)
-                throw RangeError("index out of range");
-            length = reader.len;
-            reader.len = end;
-        }
-        message = new $root.Ack();
-        while (reader.pos < end) {
-            let tag = reader.uint32();
-            if (tag === error)
-                break;
-            switch (tag >>> 3) {
-            case 1: {
-                    message.id = reader.uint32();
-                    break;
-                }
-            default:
-                reader.skipType(tag & 7, long);
-                break;
-            }
-        }
-        if (length !== undefined) {
-            if (reader.pos !== end)
-                throw RangeError("index out of range");
-            reader.len = length;
-        }
-        return message;
-    };
-
-    /**
-     * Gets the default type url for Ack
-     * @function getTypeUrl
-     * @memberof Ack
-     * @static
-     * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-     * @returns {string} The default type url
-     */
-    Ack.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-        if (typeUrlPrefix === undefined) {
-            typeUrlPrefix = "type.googleapis.com";
-        }
-        return typeUrlPrefix + "/Ack";
-    };
-
-    return Ack;
-})();
-
-/**
- * Status enum.
- * @exports Status
- * @enum {number}
- * @property {number} ACTIVE=0 ACTIVE value
- * @property {number} DONE=1 DONE value
- * @property {number} CLOSED=2 CLOSED value
- */
-export const Status = $root.Status = (() => {
-    const valuesById = {}, values = Object.create(valuesById);
-    values[valuesById[0] = "ACTIVE"] = 0;
-    values[valuesById[1] = "DONE"] = 1;
-    values[valuesById[2] = "CLOSED"] = 2;
-    return values;
+    return voochealth;
 })();
 
 export { $root as default };

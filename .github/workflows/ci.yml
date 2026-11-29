@@ -59,6 +59,7 @@ jobs:
             proto:
               - 'proto/**'
               - 'scripts/sync-proto.ts'
+              - 'buf.yaml'
               - 'apps/mobile/src/features/watch/sync-proto.*'
               - 'apps/watch/entry/src/main/ets/features/link/SyncProto.*'
               - 'package.json'
@@ -100,6 +101,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           node: "true"
+      - name: Lint protobuf schema
+        run: bun run proto:lint
+
       - name: Generate protobuf code
         run: bun run proto:sync
       # Staged first so that a newly generated file counts as a difference too.

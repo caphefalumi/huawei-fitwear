@@ -1,37 +1,23 @@
 /**
- * Phone ↔ watch workout sync, protocol v1.
+ * Phone ↔ watch workout sync. Every message is a protobuf Envelope; proto/ holds the schema. The
+ * types here are the app's own, converted when frames are built and read.
  * Mirrors apps/watch/entry/src/main/ets/features/link/SyncProtocol.ets — change both together.
  */
 
-import { Envelope, type Food, type IEnvelope, type Reps, type Session } from "./sync-proto"
+import { voochealth } from "./sync-proto"
 
-/** Carried by hello. Every watch app has required exactly 1, so it stays 1. */
-export const PROTOCOL_VERSION = 1
-/** The welcome version from which the watch reads compact plans and names the plan it holds. */
-export const COMPACT_PLAN_VERSION = 2
+const { Envelope, ExerciseUnit, SessionStatus } = voochealth.watch.v1
+
 /**
- * The version from which an app acks every plan, session, day and food message, and the watch
- * keeps its favorites when a day leaves them out. Both apps announce theirs: the watch in its
- * welcome, the phone as `app` in its hello.
+ * What both apps must run: the phone says it in its hello, the watch in its welcome. Raise it in both apps when one can no longer read the other.
  */
-export const ACK_VERSION = 3
-/** The version from which an app reads every message but the handshake as a row; see `toRow`. */
-export const ROW_VERSION = 4
-/** The version from which an app reads every message but the handshake as protobuf. */
-export const PROTOBUF_VERSION = 5
-/**
- * The welcome version from which the watch takes the phone's hand edits of the count, as `reps`
- * messages, and sends what the wrist counted beside the count it records.
- */
-export const REPS_EDIT_VERSION = 6
-/** What this phone app does, sent as `app` in the hello. */
-export const PHONE_VERSION = 6
+export const SYNC_VERSION = 7
 const MAX_MESSAGE_CHARS = 16000
 const MAX_EXERCISES = 30
 const MAX_SETS = 20
 export const MAX_FOOD_LOGS = 20
 export const MAX_FAVORITES = 5
-/** Longest frame header, "~999.999.999~". */
+/** Longest frame header, "#999.999.999#". */
 const HEADER_CHARS = 13
 
 export type PlanExercise = {
@@ -48,20 +34,6 @@ export type PlanExercise = {
 }
 
 export type WirePlan = { name: string; minutes: number; exercises: PlanExercise[] }
-
-/** One exercise as a row instead of named fields; `unit` is 1 for seconds, 0 for reps. */
-export type CompactExercise = [
-  key: string,
-  name: string,
-  sets: number,
-  reps: number,
-  unit: 0 | 1,
-  rest: number,
-  superset: string,
-]
-
-/** A plan about half the size of a WirePlan, for watches from COMPACT_PLAN_VERSION on. */
-export type CompactPlan = { name: string; minutes: number; x: CompactExercise[] }
 
 export type SharedSession = {
   id: string
@@ -101,7 +73,7 @@ export type LiveReps = {
   reps: number
   /** Counted from the wrist, not with the watch's buttons. From the phone, always false. */
   auto: boolean
-  /** What the wrist counted in this set; `reps` from watches before REPS_EDIT_VERSION. */
+  /** What the wrist counted in this set. */
   counted: number
   /** Hand edits of this set on either device so far. */
   edits: number
@@ -134,36 +106,20 @@ export type WireDay = {
 export type WireFoodLog = { id: string; ref: string; owner: string; at: number }
 
 export type SyncMessage =
-  /** `name` is what the watch calls this phone; older apps leave it out. */
-  | { t: "hello"; v: number; phone: string; name?: string; app?: number }
-  /** `v` says what the watch reads. `key` names the plan it holds; older watch apps leave it out. */
+  /** `name` is what the watch calls this phone. */
+  | { t: "hello"; v: number; phone: string; name?: string }
+  /** `v` is the watch's SYNC_VERSION. `key` names the plan it holds, if any. */
   | { t: "welcome"; v: number; ok: boolean; key?: string }
   /** `key` is the plan's ID from `planKey`, which the watch names in its next welcome. */
-  | { t: "plan"; plan: WirePlan | CompactPlan; key?: string }
+  | { t: "plan"; plan: WirePlan; key: string }
   | { t: "session"; session: SharedSession }
-  /** Older apps never send it or ignore it. Phone to watch too from REPS_EDIT_VERSION. */
+  /** The watch sends every change of the count, the phone its hand edits. */
   | { t: "reps"; live: LiveReps }
-  /** From ACK_VERSION on, favorites are left out while they are unchanged. */
+  /** Favorites are left out while they are unchanged. */
   | { t: "day"; day: WireDay | Omit<WireDay, "favorites"> }
   | { t: "food"; logs: WireFoodLog[] }
-  /** The message with this frame ID arrived and was valid. Only between apps from ACK_VERSION. */
+  /** The message with this frame ID arrived and was valid. */
   | { t: "ack"; id: number }
-
-export function compactPlan(plan: WirePlan): CompactPlan {
-  return {
-    name: plan.name,
-    minutes: plan.minutes,
-    x: plan.exercises.map((item) => [
-      item.key,
-      item.name,
-      item.sets,
-      item.reps,
-      item.unit === "seconds" ? 1 : 0,
-      item.rest,
-      item.superset,
-    ]),
-  }
-}
 
 /** A short ID for a plan's content: an FNV-1a hash and the length of its JSON. */
 export function planKey(plan: WirePlan): string {
@@ -177,125 +133,13 @@ export function planKey(plan: WirePlan): string {
 
 const STATUSES = ["active", "done", "closed"] as const
 
-const macroRow = (macros: WireMacros) => [macros.protein, macros.carbs, macros.fat]
-
-/**
- * The message as a JSON array whose first element names it, about half the size of named
- * fields. Null for hello and welcome, which stay named because every app version reads them.
- *
- * - plan: ["p", key, name, minutes, exercises as in CompactPlan.x]
- * - session: ["s", id, rev, plan, status (0 active, 1 done, 2 closed), at, end, pos, rest,
- *   log as flat [exercise, set, reps, ...], skip]
- * - reps: ["r", id, pos, reps, auto (1 or 0)]
- * - day: ["d", date, owner, kcalTarget, [protein, carbs, fat], kcalEaten, [protein, carbs, fat],
- *   applied, favorites as [ref, name, kcal, protein, carbs, fat] rows, left out when unchanged]
- * - food: ["f", logs as [id, ref, owner, at] rows]
- * - ack: ["a", id]
- */
-export function toRow(message: SyncMessage): unknown[] | null {
-  switch (message.t) {
-    case "plan": {
-      const plan = "x" in message.plan ? message.plan : compactPlan(message.plan)
-      return ["p", message.key ?? "", plan.name, plan.minutes, plan.x]
-    }
-    case "session": {
-      const session = message.session
-      return [
-        "s",
-        session.id,
-        session.rev,
-        session.plan,
-        STATUSES.indexOf(session.status),
-        session.at,
-        session.end,
-        session.pos,
-        session.rest,
-        session.log.flat(),
-        session.skip,
-      ]
-    }
-    case "reps": {
-      const live = message.live
-      return ["r", live.id, live.pos, live.reps, live.auto ? 1 : 0]
-    }
-    case "day": {
-      const day = message.day
-      const row = [
-        "d",
-        day.date,
-        day.owner,
-        day.kcalTarget,
-        macroRow(day.target),
-        day.kcalEaten,
-        macroRow(day.eaten),
-        day.applied,
-      ]
-      if (!("favorites" in day)) return row
-      const favorites = day.favorites.map((food) => [
-        food.ref,
-        food.name,
-        food.kcal,
-        food.protein,
-        food.carbs,
-        food.fat,
-      ])
-      return [...row, favorites]
-    }
-    case "food":
-      return ["f", message.logs.map((log) => [log.id, log.ref, log.owner, log.at])]
-    case "ack":
-      return ["a", message.id]
-    default:
-      return null
-  }
-}
-
-/** Every 3 entries of a flat log as one [exercise, set, reps]; null if it does not split. */
-function triples(flat: unknown) {
-  if (!Array.isArray(flat) || flat.length % 3 !== 0) return null
-  return Array.from({ length: flat.length / 3 }, (_, index) => flat.slice(index * 3, index * 3 + 3))
-}
-
-/** The named message for a row the phone receives; the usual checks then apply to it. */
-function fromRow(row: unknown[]): unknown {
-  switch (row[0]) {
-    case "s": {
-      const [, id, rev, plan, status, at, end, pos, rest, log, skip] = row
-      const session = { id, rev, plan, at, end, pos, rest, log: triples(log), skip }
-      return { t: "session", session: { ...session, status: STATUSES[status as 0 | 1 | 2] } }
-    }
-    case "r": {
-      // Only watches before REPS_EDIT_VERSION write rows, so the count is what the wrist counted.
-      const [, id, pos, reps, auto] = row
-      return {
-        t: "reps",
-        live: {
-          id,
-          pos,
-          reps,
-          auto: auto === 1 ? true : auto === 0 ? false : auto,
-          counted: reps,
-          edits: 0,
-          manual: false,
-        },
-      }
-    }
-    case "f": {
-      const logs = row[1]
-      return {
-        t: "food",
-        logs: Array.isArray(logs)
-          ? logs.map((log) =>
-              Array.isArray(log) ? { id: log[0], ref: log[1], owner: log[2], at: log[3] } : log,
-            )
-          : logs,
-      }
-    }
-    case "a":
-      return { t: "ack", id: row[1] }
-    default:
-      return undefined
-  }
+/** Every 3 entries of a flat log as one [exercise, set, reps]; undefined if it does not split. */
+function triples(flat: number[]) {
+  if (flat.length % 3 !== 0) return undefined
+  return Array.from(
+    { length: flat.length / 3 },
+    (_, index) => flat.slice(index * 3, index * 3 + 3) as [number, number, number],
+  )
 }
 
 /** proto3 leaves out zeros and empty values, but protobuf.js writes every field that is set. */
@@ -309,107 +153,155 @@ function lean<T>(value: T): T {
   return Object.fromEntries(kept.map(([key, item]) => [key, lean(item)])) as T
 }
 
-/** The message in the shape of proto/sync.proto; null for hello and welcome, which stay JSON. */
-function toEnvelope(message: SyncMessage): IEnvelope | null {
+/** The message in the shape of the schema. */
+function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
   switch (message.t) {
+    case "hello":
+      return { hello: { syncVersion: message.v, phoneId: message.phone, phoneName: message.name } }
+    case "welcome":
+      return { welcome: { syncVersion: message.v, accepted: message.ok, planKey: message.key } }
     case "plan": {
-      const plan = "x" in message.plan ? message.plan : compactPlan(message.plan)
-      const exercises = plan.x.map(([key, name, sets, reps, unit, rest, superset]) => ({
-        key,
-        name,
-        sets,
-        reps,
-        seconds: unit === 1,
-        rest,
-        superset,
+      const { name, minutes, exercises } = message.plan
+      const rows = exercises.map(({ reps, unit, rest, ...item }) => ({
+        ...item,
+        target: reps,
+        unit:
+          unit === "seconds" ? ExerciseUnit.EXERCISE_UNIT_SECONDS : ExerciseUnit.EXERCISE_UNIT_REPS,
+        restSeconds: rest,
       }))
-      return {
-        plan: { key: message.key ?? "", name: plan.name, minutes: plan.minutes, exercises },
-      }
+      return { plan: { key: message.key, name, minutes, exercises: rows } }
     }
     case "session": {
-      const { status, log, ...session } = message.session
-      return { session: { ...session, status: STATUSES.indexOf(status), log: log.flat() } }
+      const session = message.session
+      return {
+        session: {
+          id: session.id,
+          revision: session.rev,
+          planName: session.plan,
+          // The schema's 0 is "unspecified", so the first status is 1.
+          status: STATUSES.indexOf(session.status) + 1,
+          startedAtMs: session.at,
+          endedAtMs: session.end,
+          position: session.pos,
+          restRemainingMs: session.rest,
+          finishedSets: session.log.flat(),
+          skippedExerciseIndexes: session.skip,
+        },
+      }
     }
-    case "reps":
-      return { reps: message.live }
+    case "reps": {
+      const { id, pos, reps, auto, counted, edits, manual } = message.live
+      const count = { reps, edits, manual, sessionId: id, position: pos }
+      return { repCount: { ...count, fromWrist: auto, wristReps: counted } }
+    }
     case "day": {
       const day = message.day
-      if (!("favorites" in day)) return { day }
-      // A message of its own, so that no favorites differs from favorites left out.
-      const { favorites, ...totals } = day
-      return { day: { ...totals, favorites: { items: favorites } } }
+      const macros = ({ protein, carbs, fat }: WireMacros) => ({
+        proteinG: protein,
+        carbsG: carbs,
+        fatG: fat,
+      })
+      return {
+        day: {
+          date: day.date,
+          ownerId: day.owner,
+          kcalTarget: day.kcalTarget,
+          target: macros(day.target),
+          kcalEaten: day.kcalEaten,
+          eaten: macros(day.eaten),
+          appliedLogIds: day.applied,
+          favorites:
+            "favorites" in day
+              ? {
+                  favorites: day.favorites.map((food) => ({
+                    mealId: food.ref,
+                    name: food.name,
+                    kcal: food.kcal,
+                    macros: macros(food),
+                  })),
+                }
+              : undefined,
+        },
+      }
     }
-    case "food":
-      return { food: { logs: message.logs } }
+    case "food": {
+      const logs = message.logs.map(({ id, ref, owner, at }) => ({
+        id,
+        mealId: ref,
+        ownerId: owner,
+        loggedAtMs: at,
+      }))
+      return { foodLogBatch: { logs } }
+    }
     case "ack":
-      return { ack: { id: message.id } }
-    default:
-      return null
+      return { ack: { frameId: message.id } }
   }
 }
 
 /** Protobuf bytes, one per character like the frames that carry them. */
-function toProto(envelope: IEnvelope) {
+function toProto(envelope: voochealth.watch.v1.IEnvelope) {
   let bytes = ""
   for (const byte of Envelope.encode(lean(envelope)).finish()) bytes += String.fromCharCode(byte)
   return bytes
 }
 
-/** The named message in protobuf bytes, before the usual checks. Throws if they are broken. */
-function fromProto(bytes: string): unknown {
+/** The app's message in protobuf bytes, before the usual checks. Throws if they are broken. */
+function fromProto(bytes: string): SyncMessage | undefined {
   const envelope = Envelope.decode(Uint8Array.from(bytes, (char) => char.charCodeAt(0)))
   // The phone only ever receives these. Decoded fields left out read as zero or empty.
-  const session = envelope.session as Session | null
+  const welcome = envelope.welcome as voochealth.watch.v1.Welcome | null
+  if (welcome) {
+    const { syncVersion, accepted, planKey: key } = welcome
+    return { t: "welcome", v: syncVersion, ok: accepted, ...(key ? { key } : {}) }
+  }
+  const session = envelope.session as voochealth.watch.v1.Session | null
   if (session) {
-    const { id, rev, plan, at, end, pos, rest, skip } = session
-    const status = STATUSES[session.status]
-    const named = { id, rev, plan, status, at, end, pos, rest, log: triples(session.log) }
-    return { t: "session", session: { ...named, skip: [...skip] } }
+    return {
+      t: "session",
+      session: {
+        id: session.id,
+        rev: session.revision,
+        plan: session.planName,
+        // An unknown status reads as undefined, which the checks refuse.
+        status: STATUSES[session.status - SessionStatus.SESSION_STATUS_ACTIVE]!,
+        at: session.startedAtMs as number,
+        end: session.endedAtMs as number,
+        pos: session.position,
+        rest: session.restRemainingMs,
+        // One that does not split into sets is refused by the checks.
+        log: triples(session.finishedSets)!,
+        skip: [...session.skippedExerciseIndexes],
+      },
+    }
   }
-  const reps = envelope.reps as Reps | null
-  if (reps) {
-    const { id, pos, auto, counted, edits, manual } = reps
-    return { t: "reps", live: { id, pos, reps: reps.reps, auto, counted, edits, manual } }
+  const count = envelope.repCount as voochealth.watch.v1.RepCount | null
+  if (count) {
+    const { sessionId, position, reps, fromWrist, wristReps, edits, manual } = count
+    const live = { id: sessionId, pos: position, reps, auto: fromWrist, counted: wristReps }
+    return { t: "reps", live: { ...live, edits, manual } }
   }
-  const food = envelope.food as Food | null
-  if (food) {
-    return { t: "food", logs: food.logs.map(({ id, ref, owner, at }) => ({ id, ref, owner, at })) }
+  const batch = envelope.foodLogBatch as voochealth.watch.v1.FoodLogBatch | null
+  if (batch) {
+    const logs = (batch.logs as voochealth.watch.v1.FoodLog[]).map((log) => ({
+      id: log.id,
+      ref: log.mealId,
+      owner: log.ownerId,
+      at: log.loggedAtMs as number,
+    }))
+    return { t: "food", logs }
   }
-  return envelope.ack ? { t: "ack", id: envelope.ack.id ?? 0 } : undefined
+  const ack = envelope.ack as voochealth.watch.v1.Ack | null
+  return ack ? { t: "ack", id: ack.frameId } : undefined
 }
 
-/** How a message is written: named JSON, a JSON row (version 4) or protobuf (version 5). */
-export type WireFormat = "named" | "rows" | "protobuf"
-
-/** JSON in ASCII, so that every character is one byte. */
-const asciiJson = (value: unknown) =>
-  JSON.stringify(value).replace(
-    /[\u0080-￿]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  )
-
-/**
- * Splits a message into frames of at most `maxBytes`, one character per byte. A frame header is
- * marked "#" when it carries protobuf and "~" when it carries JSON. Hello and welcome are always
- * named JSON.
- */
-export function encodeFrames(
-  message: SyncMessage,
-  maxBytes: number,
-  id: number,
-  format: WireFormat = "named",
-): string[] {
-  const envelope = format === "protobuf" ? toEnvelope(message) : null
-  const row = format === "rows" ? toRow(message) : null
-  const body = envelope ? toProto(envelope) : asciiJson(row ?? message)
-  const mark = envelope ? "#" : "~"
+/** Splits a message into frames "#id.index.total#bytes" of at most `maxBytes`, one per byte. */
+export function encodeFrames(message: SyncMessage, maxBytes: number, id: number): string[] {
+  const body = toProto(toEnvelope(message))
   const size = Math.max(1, maxBytes - HEADER_CHARS)
   const total = Math.ceil(body.length / size)
   return Array.from(
     { length: total },
-    (_, index) =>
-      `${mark}${id % 1000}.${index}.${total}${mark}${body.slice(index * size, (index + 1) * size)}`,
+    (_, index) => `#${id % 1000}.${index}.${total}#${body.slice(index * size, (index + 1) * size)}`,
   )
 }
 
@@ -420,22 +312,19 @@ export class FrameAssembler {
   private id = -1
   private next = 0
   private text = ""
-  /** The message being put together is protobuf. */
-  private binary = false
 
   /** Returns the whole message once its last frame arrives. Anything else is dropped. */
   push(frame: string): SyncMessage | undefined {
-    const match = /^([~#])(\d+)\.(\d+)\.(\d+)\1/.exec(frame)
+    const match = /^#(\d+)\.(\d+)\.(\d+)#/.exec(frame)
     if (!match) return undefined
-    const [header, mark, total] = [match[0], match[1], match[4]]
-    const [id, index] = [Number(match[2]), Number(match[3])]
+    const [header, total] = [match[0], match[3]]
+    const [id, index] = [Number(match[1]), Number(match[2])]
     if (index === 0) {
       this.id = id
       this.next = 0
       this.text = ""
-      this.binary = mark === "#"
     }
-    if (id !== this.id || index !== this.next || (mark === "#") !== this.binary) {
+    if (id !== this.id || index !== this.next) {
       this.id = -1
       return undefined
     }
@@ -448,7 +337,7 @@ export class FrameAssembler {
     if (this.next < Number(total)) return undefined
     this.lastId = this.id
     this.id = -1
-    return this.binary ? parseProto(this.text) : parseMessage(this.text)
+    return readMessage(this.text)
   }
 }
 
@@ -507,42 +396,26 @@ const isFoodLog = (log: WireFoodLog | undefined) =>
   log.at > 0
 
 /** Input from the radio is untrusted: anything malformed is ignored. */
-export function parseMessage(json: string): SyncMessage | undefined {
-  return readMessage(() => JSON.parse(json) as unknown)
-}
-
-const parseProto = (bytes: string) => readMessage(() => fromProto(bytes))
-
-/** Checks what `decode` reads: a named message or a row. Bytes are read as named messages. */
-function readMessage(decode: () => unknown): SyncMessage | undefined {
-  let message: SyncMessage
+function readMessage(bytes: string): SyncMessage | undefined {
+  let message: SyncMessage | undefined
   try {
-    const parsed = decode()
-    message = (Array.isArray(parsed) ? fromRow(parsed) : parsed) as SyncMessage
+    message = fromProto(bytes)
   } catch {
     return undefined
   }
   if (message?.t === "welcome") {
-    if (typeof message.ok !== "boolean") return undefined
-    // A watch app from before versions in the welcome counts as 1, and an odd key as none.
-    return {
-      t: "welcome",
-      v: isCount(message.v, 1000) && message.v > 0 ? message.v : 1,
-      ok: message.ok,
-      ...(isText(message.key, 16) && message.key ? { key: message.key } : {}),
-    }
+    // An odd key counts as no plan held.
+    const { key, ...welcome } = message
+    return isText(key, 16) ? message : welcome
   }
   if (message?.t === "session") return isSession(message.session) ? message : undefined
   if (message?.t === "reps") return isLive(message.live) ? message : undefined
   if (message?.t === "ack") return isCount(message.id, 999) ? message : undefined
   if (message?.t === "food") {
-    return Array.isArray(message.logs) &&
-      message.logs.length <= MAX_FOOD_LOGS &&
-      message.logs.every(isFoodLog)
+    return message.logs.length <= MAX_FOOD_LOGS && message.logs.every(isFoodLog)
       ? message
       : undefined
   }
-  // The phone only ever receives the messages above.
   return undefined
 }
 

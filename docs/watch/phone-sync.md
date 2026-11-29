@@ -16,19 +16,16 @@ Code:
 
 The protocol is written twice, once in each app. Change both together. Shared fixture frames
 check that each app reads what the other writes. They are in `watch-sync.test.ts` (phone) and
-`WorkoutSession.test.ets` (watch): `FIXTURE_FRAME`, `COMPACT_PLAN_FRAME`, the `ROW_*_FRAME`s
-and the protobuf `PROTO_*` bytes. When a format changes, change the fixture in both files.
+`WorkoutSession.test.ets` (watch): the `*_HEX` envelopes. When a format changes, change the fixture in both files.
 
 ## Frames
 
-Each message is split into frames of the form `~id.index.total~payload`, or
-`#id.index.total#payload` when it is protobuf. A frame is at most 180 bytes, or MTU − 3 when the
-MTU is smaller. The receiver rebuilds the message from frames that arrive in order, and drops it
-if one is missing or the frames mix `~` and `#`.
+Each message is split into frames of the form `#id.index.total#bytes`. A frame is at most 180
+bytes, or MTU − 3 when the MTU is smaller. The receiver rebuilds the message from frames that
+arrive in order, and drops it if one is missing.
 
 Both apps hold a frame as a string with one character per byte, so protobuf passes through
-unchanged. JSON frames escape every non-ASCII character, so they read the same either way, and
-apps from before protobuf, which decode frames as UTF-8, still read them.
+unchanged.
 
 ## Messages
 
@@ -38,65 +35,45 @@ apps from before protobuf, which decode frames as UTF-8, still read them.
 | `welcome` | watch | In reply to `hello`: accepted or waiting for the wearer.  |
 | `plan`    | phone | When the routine changes. Skipped if the watch holds it.  |
 | `session` | both  | On every change to the workout.                           |
-| `reps`    | both  | Watch: on every counted or edited rep during a set. Phone: on each hand edit of the count, to version 6 watches. |
+| `reps`    | both  | Watch: on every counted or edited rep during a set. Phone: on each hand edit of the count. |
 | `day`     | phone | When today's meals or targets change.                     |
 | `food`    | watch | Quick logs past their 5 s undo window.                    |
 | `ack`     | both  | For each plan, session, day and food message.             |
 
 How the two apps agree on a set's count is in [Rep counts](#rep-counts).
 
-`hello` and `welcome` are named JSON objects, such as
-`{"t":"hello","v":1,"phone":"…","name":"Pixel 9","app":4}`. They stay that way because every
-app version must read them.
+Every message is a protobuf `Envelope` with one field set, `hello` and `welcome` included. Both
+apps encode and decode it with protobuf.js and code generated from the schema: `protobufjs` 7 on
+the phone, its HarmonyOS port `@ohos/protobufjs` (protobuf.js 7.2.4) on the watch. Zeros and
+empty values are left out, as proto3 does.
 
-From version 5, every other message is protobuf, as `proto/sync.proto` defines it: an
-`Envelope` with one field set. Both apps encode and decode it with protobuf.js and code
-generated from the schema: `protobufjs` 7 on the phone, its HarmonyOS port `@ohos/protobufjs`
-(protobuf.js 7.2.4) on the watch. Zeros and empty values are left out, as proto3 does.
-
-To a version 4 app, the same messages go as rows: a JSON array whose first element names it.
-Field numbers in the schema follow the positions in these rows. Rows and protobuf are converted
-only when frames are built and read. The rest of each app, including validation, works with the
-named form. `toRow` in `protocol.ts` and `SyncProtocol.ets` holds the row layout:
-
-| Row                                                                                           | Notes                                                       |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `["p", key, name, minutes, exercises]`                                                        | Each exercise `[key, name, sets, reps, unit, rest, superset]`; unit 1 = seconds, 0 = reps. |
-| `["s", id, rev, plan, status, at, end, pos, rest, log, skip]`                                 | Status 0 active, 1 done, 2 closed; log is flat `[exercise, set, reps, …]`. |
-| `["r", id, pos, reps, auto]`                                                                  | Auto 1 when counted from the wrist. Only watches before version 6 write it, so the phone reads `reps` as what the wrist counted. |
-| `["d", date, owner, kcalTarget, [p, c, f], kcalEaten, [p, c, f], applied, favorites?]`        | Favorites `[ref, name, kcal, p, c, f]`, left out while unchanged. |
-| `["f", logs]`                                                                                 | Each log `[id, ref, owner, at]`.                            |
-| `["a", id]`                                                                                   | The frame ID of the message that arrived.                   |
+The generated types stay inside `protocol.ts` and `SyncProtocol.ets`, which convert them to the
+app's own types (`toEnvelope` and `fromProto`). The rest of each app, including saved state and
+validation, never sees them, so the schema can change names without touching the app.
 
 ## Versions
 
-`hello.v` stays 1, because every watch build requires exactly 1. Each app says what it does
-in its own field: the phone in `hello.app`, the watch in `welcome.v`. A feature is used only
-when the other side supports it, and each app still reads the older formats. A newer build
-on either side works with an older one, without the newer features.
+Both apps must run the same version, `SYNC_VERSION` (7) in `protocol.ts` and
+`SyncProtocol.ets`, sent as `sync_version` in `Hello` and `Welcome`. There is no support for
+older builds: install both apps from the same commit.
 
-| Version | Watch (`welcome.v`)                                                   | Phone (`hello.app`)                 |
-| ------- | --------------------------------------------------------------------- | ----------------------------------- |
-| 1       | Named-field plans and days.                                           | —                                   |
-| 2       | Compact plans (`plan.x` rows); `welcome.key` names the plan it holds. | —                                   |
-| 3       | Acks plan, session and day; keeps the favorites a day leaves out.     | Acks session and food.              |
-| 4       | Reads and writes rows.                                                | Reads and writes rows.              |
-| 5       | Reads and writes protobuf.                                            | Reads and writes protobuf.          |
-| 6       | Takes the phone's hand edits of the count; sends `counted`, `edits` and `manual` in `reps`. | Sends its hand edits of the count. |
-
-The constants are `COMPACT_PLAN_VERSION`, `ACK_VERSION`, `ROW_VERSION`, `PROTOBUF_VERSION`,
-`REPS_EDIT_VERSION` and `PHONE_VERSION` in `protocol.ts`, and `WATCH_VERSION`, `ACK_VERSION`, `ROW_VERSION` and
-`PROTOBUF_VERSION` in `SyncProtocol.ets`.
+- A watch refuses a hello with another version, and its welcome says which version it runs.
+- A phone that gets another version asks for both apps to be updated, and sends nothing more.
+- Builds before version 7 sent JSON hellos. Neither side reads them, so they never connect.
 
 ### Changing the schema
 
-- Add fields with new numbers. Never renumber, reuse or change the type of one: an older app
-  would read it as something else. An app skips fields it does not know.
-- A change older apps cannot read needs a new version, as above.
-- Keep enums at the end of the file: `pbts` leaves out the interfaces of messages declared
-  after one. `scripts/sync-proto.ts` fails if any are missing.
-- Run `bun run proto:sync`, then change the mapping in both protocol files and the `PROTO_*`
-  fixtures in both tests.
+The schema follows the `buf` STANDARD lint rules: a versioned package
+(`voochealth.watch.v1`), units in field names, enum values prefixed with the enum's name and
+`_UNSPECIFIED` as zero.
+
+1. Edit `proto/sync.proto`. Add fields with new numbers. Never renumber, reuse or change the type of
+   one, and mark a removed one `reserved`. Keep enums at the end of the file: `pbts` leaves out
+   the interfaces of messages declared after one, and `scripts/sync-proto.ts` fails if so.
+2. Run `bun run proto:lint` and `bun run proto:sync`.
+3. Map the field in `toEnvelope` and `fromProto`, and validate it, in both protocol files.
+4. Update the objects and `*_HEX` envelopes in both tests.
+5. If one app can no longer work with the other's last build, raise `SYNC_VERSION` in both.
 
 ## Rep counts
 
@@ -119,34 +96,30 @@ The watch sends `reps` with `counted` (what the wrist counted), `edits` and `man
 was set by hand) on every change. The phone sends its latest edit as a `reps` message with
 `auto` false and `counted` 0. Edits are not acked: the phone sends its latest one again after
 each welcome and each failed send, and the watch ignores one for another set or one it has
-seen. A watch before version 6 counts the buttons and the wrist together and never takes the
-phone's edits, so the phone keeps an edit made there and offers the watch's count, as before.
+seen.
 
 ## Speed
 
-Sizes measured for typical messages with real IDs and timestamps. The frame counts assume a
-185-byte MTU:
+Sizes measured for typical messages with real IDs and timestamps. Rows other than sessions were
+measured with the version 6 schema; version 7 nests each favorite, so those are somewhat larger. The
+frame counts assume a 185-byte MTU:
 
-| Message                  | Named JSON      | Row (v4)        | Protobuf (v5)   |
-| ------------------------ | --------------- | --------------- | --------------- |
-| Session at workout start | 181 B, 2 frames | 88 B, 1 frame   | 62 B, 1 frame   |
-| Session after 15 sets    | 321 B, 2 frames | 198 B, 2 frames | 115 B, 1 frame  |
-| Session after 30 sets    | 456 B, 3 frames | 303 B, 2 frames | 161 B, 1 frame  |
-| Rep count                | 94 B, 1 frame   | 50 B, 1 frame   | 46 B, 1 frame (52 B edited, v6) |
-| Day, totals only         | 224 B, 2 frames | 95 B, 1 frame   | 77 B, 1 frame   |
-| Day with 5 favorites     | 830 B, 5 frames | 469 B, 3 frames | 423 B, 3 frames |
-| Plan, 7 exercises        | 422 B, 3 frames | 379 B, 3 frames | 311 B, 2 frames |
-| Quick log                | 178 B, 2 frames | 140 B, 1 frame  | 125 B, 1 frame  |
-| Ack                      | 19 B, 1 frame   | 8 B, 1 frame    | 4 B, 1 frame    |
+| Message                  | Size                     |
+| ------------------------ | ------------------------ |
+| Session at workout start | 68 B, 1 frame             |
+| Session after 15 sets    | 117 B, 1 frame            |
+| Session after 30 sets    | 163 B, 1 frame            |
+| Rep count                | 46 B, 1 frame (52 B edited) |
+| Day, totals only         | 77 B, 1 frame            |
+| Day with 5 favorites     | 423 B, 3 frames          |
+| Plan, 7 exercises        | 311 B, 2 frames          |
+| Quick log                | 125 B, 1 frame           |
+| Ack                      | 4 B, 1 frame             |
 
-Protobuf saves most on sessions, which are mostly numbers: a whole 30-set workout stays in one
-frame. Messages that are mostly text, such as favorites and IDs, shrink about 10 %. Only the
-first frame of a message waits for an answer and the rest may share connection events, so a
-frame saved saves at most one connection event: about 11 to 50 ms on Android, depending on the
-connection priority. Encoding takes about 5 µs instead of 1 µs on a PC.
-
-The cost: frames are binary, so the logs show the message type but not its content, and each
-app carries a protobuf runtime.
+Frames are binary, so the logs show the message type but not its content. Only the first frame
+of a message waits for an answer and the rest may share connection events, so a frame saved
+saves at most one connection event: about 11 to 50 ms on Android, depending on the connection
+priority.
 
 Other speed measures:
 
@@ -178,9 +151,8 @@ Other speed measures:
   checks instead.
 - **Advertising.** The watch advertises every 20 ms for 2 minutes. After that it advertises
   about once a second instead of stopping, so a phone that comes back finds it.
-- **Untrusted input.** Each app validates every message it reads, named, row or protobuf,
-  and ignores any that is malformed. The watch decodes protobuf only from an allowed phone
-  that said in its hello that it writes it, because the watch's protobuf.js 7.2.4 has no limit
+- **Untrusted input.** Each app validates every message it reads and ignores any that is
+  malformed. From a phone not yet allowed, the watch reads at most 256 bytes, enough for a hello, because the watch's protobuf.js 7.2.4 has no limit
   on how deeply nested the input may be.
 - **Merges.** Sessions merge by revision, and finished sets from both sides are kept.
   Duplicate messages are harmless.
@@ -226,7 +198,7 @@ got the MTU event.
 | 10 | Lock the phone during a workout and train 5 minutes on the watch.  | Sets reach the phone while it is locked.                            |
 | 11 | Kill the phone app mid-workout and reopen it.                      | The session resumes with the watch's sets.                          |
 | 12 | Leave the watch app after a set, then return.                      | It is paused and asks whether to continue; the phone stays in step. |
-| 13 | Run an old watch build with the new phone, and the other way round. Try a version 5 build, a version 4 build (rows) and an older one. | They connect and sync, without the newer features. |
+| 13 | Build the watch with another `SYNC_VERSION` than the phone's. | The phone asks for an update, and nothing syncs. |
 
 After the tests, check that the `watch_sync_link_ended` events show `failed: 0` and
 `small_frames: 0`.
