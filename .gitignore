@@ -50,6 +50,13 @@ docs/superpowers/
 # Test artifacts
 test-results/
 
+# Crawl result
+tool/crawl/pipeline/work/*
+
+# Crawl categories
+tool/crawl/pipeline/categories.json
+
+
 
 # Agent scratch (reports, briefs, review packages)
 .superpowers/
