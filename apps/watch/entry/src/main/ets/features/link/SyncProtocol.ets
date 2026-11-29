@@ -8,7 +8,7 @@ import { voochealth } from './SyncProto';
 /**
  * What both apps must run: the phone says it in its hello, the watch in its welcome. Raise it in both apps when one can no longer read the other.
  */
-export const SYNC_VERSION: number = 7;
+export const SYNC_VERSION: number = 8;
 /** The most bytes read from a phone not yet allowed: enough for any hello. */
 export const MAX_HELLO_CHARS: number = 256;
 const MAX_MESSAGE_CHARS: number = 16000;
@@ -143,6 +143,10 @@ export interface SyncMessage {
    * holds, so the phone need not send it again; empty when it holds none from this phone.
    */
   key?: string;
+  /** With 'welcome': this watch's ID. */
+  watch?: string;
+  /** With 'welcome': why the wearer will not be asked about this phone. */
+  refused?: string;
   session?: SharedSession;
   /** With 'reps'. */
   live?: LiveReps;
@@ -205,6 +209,13 @@ function text(value: string): string | undefined {
   return value !== '' ? value : undefined;
 }
 
+function refusalOf(refused: string | undefined): voochealth.watch.v1.Refusal | undefined {
+  if (refused === 'paired-elsewhere') {
+    return voochealth.watch.v1.Refusal.REFUSAL_PAIRED_ELSEWHERE;
+  }
+  return refused === 'unpaired' ? voochealth.watch.v1.Refusal.REFUSAL_UNPAIRED : undefined;
+}
+
 /** The message in the shape of the schema; undefined for ones the watch never sends. */
 function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope | undefined {
   if (message.t === 'welcome') {
@@ -212,6 +223,8 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope | undef
       syncVersion: count(message.v as number),
       accepted: message.ok ? true : undefined,
       planKey: text(message.key ?? ''),
+      watchId: text(message.watch ?? ''),
+      refusal: refusalOf(message.refused),
     };
     const envelope: voochealth.watch.v1.IEnvelope = { welcome: welcome };
     return envelope;

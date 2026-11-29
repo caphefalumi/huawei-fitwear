@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs"
-import { resolve } from "node:path"
 
 import { $ } from "bun"
 
 /**
  * Writes the protobuf code for the phone ↔ watch sync from the schema in proto/, for both apps.
- * Run with `bun run proto:sync` after changing the schema, and commit what it writes.
+ * Git ignores what it writes. `bun install`, the phone's start and test scripts and the watch's
+ * Hvigor build run it; after changing the schema, `bun run proto:sync` does too.
  */
 
 const PROTO = "proto/sync.proto"
@@ -55,5 +55,3 @@ writeFileSync(`${WATCH}.d.ets`, dts)
 const ohos = "import $protobuf from '@ohos/protobufjs';\n"
 rewrite(`${WATCH}.js`, minimal, ohos + NUMBERS)
 rewrite(`${WATCH}.d.ets`, full, ohos)
-// format.yml runs oxk over the watch's .ets files, so write this one as oxk leaves it.
-await $`oxk format ${resolve(`${WATCH}.d.ets`)}`.cwd("apps/watch")

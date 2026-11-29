@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { util } from '@kit.ArkTS';
 import { preferences } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -7,6 +8,8 @@ const STORE_NAME: string = 'watch_state';
 const KEY_CONSENT: string = 'consent';
 const KEY_STATE: string = 'state';
 const KEY_PHONE: string = 'phone';
+const KEY_PHONE_NAME: string = 'phone_name';
+const KEY_WATCH_ID: string = 'watch_id';
 const TAG: string = 'WatchStore';
 
 /**
@@ -39,18 +42,33 @@ export class WatchStore {
     this.write(KEY_CONSENT, true);
   }
 
-  /** The phone the wearer allowed to connect; '' when none. */
+  /** The ID of the phone the watch is paired with; '' when none. */
   allowedPhone(): string {
-    try {
-      return (this.store?.getSync(KEY_PHONE, '') as string) ?? '';
-    } catch (err) {
-      this.report('read', err as BusinessError);
-      return '';
-    }
+    return this.readText(KEY_PHONE);
   }
 
-  allowPhone(phone: string): void {
+  /** What the paired phone calls itself; may be ''. */
+  allowedPhoneName(): string {
+    return this.readText(KEY_PHONE_NAME);
+  }
+
+  allowPhone(phone: string, name: string): void {
     this.write(KEY_PHONE, phone);
+    this.write(KEY_PHONE_NAME, name);
+  }
+
+  forgetPhone(): void {
+    this.allowPhone('', '');
+  }
+
+  /** Random, made once per install: how a phone tells this watch from another. */
+  watchId(): string {
+    let id = this.readText(KEY_WATCH_ID);
+    if (id === '') {
+      id = util.generateRandomUUID();
+      this.write(KEY_WATCH_ID, id);
+    }
+    return id;
   }
 
   loadState(): string {
@@ -74,6 +92,15 @@ export class WatchStore {
       this.flush();
     } catch (err) {
       this.report('clear', err as BusinessError);
+    }
+  }
+
+  private readText(key: string): string {
+    try {
+      return (this.store?.getSync(key, '') as string) ?? '';
+    } catch (err) {
+      this.report('read', err as BusinessError);
+      return '';
     }
   }
 

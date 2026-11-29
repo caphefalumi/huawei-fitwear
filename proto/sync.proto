@@ -30,10 +30,14 @@ message Hello {
 // Watch to phone, in reply to Hello.
 message Welcome {
   uint32 sync_version = 1;
-  // False while the wearer has not allowed the phone, or the versions differ.
+  // False while the phone is not paired with the watch, or the versions differ.
   bool accepted = 2;
   // The key of the plan the watch holds, if any.
   string plan_key = 3;
+  // Random per install of the watch app, so the phone can tell its watch from another.
+  string watch_id = 4;
+  // Why the wearer will not be asked about the phone; unspecified while it can still be allowed.
+  Refusal refusal = 5;
 }
 
 message Exercise {
@@ -148,4 +152,12 @@ enum ExerciseUnit {
   EXERCISE_UNIT_UNSPECIFIED = 0;
   EXERCISE_UNIT_REPS = 1;
   EXERCISE_UNIT_SECONDS = 2;
+}
+
+enum Refusal {
+  REFUSAL_UNSPECIFIED = 0;
+  // The watch is paired with another phone.
+  REFUSAL_PAIRED_ELSEWHERE = 1;
+  // The wearer unpaired this phone on the watch.
+  REFUSAL_UNPAIRED = 2;
 }

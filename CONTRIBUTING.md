@@ -20,7 +20,7 @@ bun start          # start the Expo dev server for apps/mobile
 bun backend:dev    # run the API locally
 ```
 
-Do not run npm, pnpm, or yarn. Do not run Bun or Node tooling inside `apps/watch`; it is built exclusively with DevEco Studio / Hvigor.
+Do not run npm, pnpm, or yarn. Do not run Bun or Node tooling inside `apps/watch`; it is built exclusively with DevEco Studio / Hvigor. Its build runs `bun run proto:sync` at the repository root, so it needs Bun and one `bun install` there.
 
 ## Repository rules
 

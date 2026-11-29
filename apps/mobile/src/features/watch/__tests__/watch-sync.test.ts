@@ -18,8 +18,10 @@ const { Envelope } = voochealth.watch.v1
  * Envelopes in hex, written and read the same way by the watch's protocol test.
  * 1764320000000 needs more than 32 bits.
  */
-const HELLO_HEX = "0a170807120270311a0fc49069e1bb876e2074686fe1baa169"
-const WELCOME_HEX = "1208080710011a026b31"
+const HELLO_HEX = "0a170808120270311a0fc49069e1bb876e2074686fe1baa169"
+const WELCOME_HEX = "120c080810011a026b3122027731"
+/** Version 8, not accepted, watch "w1", paired with another phone. */
+const REFUSED_HEX = "1208080822027731" + "2801"
 const PLAN_HEX =
   "1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c"
 const SESSION_HEX = "221d0a036f6e6510021a045075736820012880f0aacdac3338014a03000008"
@@ -73,10 +75,12 @@ beforeEach(() => {
 
 test("reads the watch's welcome and ignores junk", () => {
   const read = (text: string) => new FrameAssembler().push(text)
-  expect(read(frame(WELCOME_HEX))).toEqual({ t: "welcome", v: 7, ok: true, key: "k1" })
+  const welcome = { t: "welcome", v: 8, ok: true, watch: "w1" } as const
+  expect(read(frame(WELCOME_HEX))).toEqual({ ...welcome, key: "k1" })
+  expect(read(frame(REFUSED_HEX))).toEqual({ ...welcome, ok: false, refused: "paired-elsewhere" })
   // A key too long to be one counts as no plan held.
-  const [long] = encodeFrames({ t: "welcome", v: 7, ok: true, key: "k".repeat(17) }, 180, 1)
-  expect(read(long!)).toEqual({ t: "welcome", v: 7, ok: true })
+  const [long] = encodeFrames({ ...welcome, key: "k".repeat(17) }, 180, 1)
+  expect(read(long!)).toEqual(welcome)
   expect(read("VoocHealth Watch Ready")).toBeUndefined()
   expect(read("#1.1.2#tail")).toBeUndefined()
 })
@@ -195,7 +199,7 @@ describe("protobuf", () => {
     "#1.0.1#" + String.fromCharCode(...Envelope.encode(envelope).finish())
 
   test("writes exactly what the watch's test reads", () => {
-    const hello: SyncMessage = { t: "hello", v: 7, phone: "p1", name: "Điện thoại" }
+    const hello: SyncMessage = { t: "hello", v: 8, phone: "p1", name: "Điện thoại" }
     expect(proto(hello, 1)).toEqual([frame(HELLO_HEX)])
     const plan = toWirePlan(routine)
     expect(proto({ t: "plan", plan, key: "k1" }, 8)).toEqual([frame(PLAN_HEX, 8)])

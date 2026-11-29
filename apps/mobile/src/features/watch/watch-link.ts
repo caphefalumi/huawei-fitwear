@@ -17,6 +17,8 @@ import { LinkStats, reportSync } from "./telemetry"
 const RETRY_MS = 6000
 /** A link that just dropped is usually still within reach. */
 const RECONNECT_MS = 1000
+/** After a watch that will not or must not pair, so it stays free for the phone it belongs to. */
+const REFUSED_RETRY_MS = 30_000
 const HELLO_MS = 1000
 /** Payload of the smallest ATT MTU, accepted by every link. */
 const MIN_PAYLOAD = 20
@@ -70,6 +72,8 @@ export class WatchLink {
   /** A send failed on a link that stayed up. */
   private resyncDue = false
   private resync: ReturnType<typeof setTimeout> | null = null
+  /** No reconnecting before this time, after a refusal. */
+  private refusedUntil = 0
   private stopped = true
 
   constructor(
@@ -93,6 +97,7 @@ export class WatchLink {
   start() {
     if (!this.stopped) return
     this.stopped = false
+    this.refusedUntil = 0
     this.unsubscribe = useWatchStore.subscribe((state, previous) => {
       if (state.outbox !== previous.outbox) this.sendSession()
       else if (state.routine !== previous.routine) this.sendPlan()
@@ -121,6 +126,7 @@ export class WatchLink {
   tick() {
     if (this.stopped) return
     if (this.state === "disconnected") {
+      if (Date.now() < this.refusedUntil) return
       this.clearTimers()
       void this.client.connect()
     } else if (this.state === "connected" && this.hello) {
@@ -149,10 +155,13 @@ export class WatchLink {
 
   private scheduleRetry(delay = RETRY_MS) {
     if (this.stopped || this.retry) return
-    this.retry = setTimeout(() => {
-      this.retry = null
-      if (!this.stopped && this.state === "disconnected") void this.client.connect()
-    }, delay)
+    this.retry = setTimeout(
+      () => {
+        this.retry = null
+        if (!this.stopped && this.state === "disconnected") void this.client.connect()
+      },
+      Math.max(delay, this.refusedUntil - Date.now()),
+    )
   }
 
   private onStatus(status: WatchBleStatus) {
@@ -220,6 +229,20 @@ export class WatchLink {
         useWatchStore.setState({ status: "searching", error })
         return
       }
+      const { watchId, setEnabled } = usePairing.getState()
+      // Checked first: nothing another watch says is acted on.
+      if (watchId && message.watch !== watchId) {
+        this.refuse("A different watch answered. Forget the watch here to pair a new one.")
+        return
+      }
+      if (message.refused === "unpaired") {
+        setEnabled(false)
+        return
+      }
+      if (message.refused === "paired-elsewhere") {
+        this.refuse("This watch is paired with another phone. Unpair it on the watch first.")
+        return
+      }
       useWatchStore.setState({ status: message.ok ? "connected" : "approval", error: null })
       if (message.ok) {
         this.stats = new LinkStats()
@@ -229,7 +252,7 @@ export class WatchLink {
         })
         // A plan the watch still holds from before the link dropped is not sent again.
         if (message.key) this.sentPlan = message.key
-        usePairing.getState().remember()
+        usePairing.getState().remember(message.watch ?? "")
         this.sendSession()
         this.sendEdit()
         void this.sendDay()
@@ -247,6 +270,13 @@ export class WatchLink {
       this.ack()
       this.saveFood(message.logs)
     }
+  }
+
+  /** Leaves a watch this phone cannot pair with, and looks again later. */
+  private refuse(error: string) {
+    this.refusedUntil = Date.now() + REFUSED_RETRY_MS
+    useWatchStore.setState({ status: "searching", error })
+    void this.client.disconnect()
   }
 
   /** Tells the watch that the message just put together arrived. */

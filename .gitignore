@@ -16,6 +16,12 @@ build/
 *.hap
 *.har
 *.hsp
+# Protobuf code, written from proto/ by `bun run proto:sync`
+apps/mobile/src/features/watch/sync-proto.js
+apps/mobile/src/features/watch/sync-proto.d.ts
+apps/watch/entry/src/main/ets/features/link/SyncProto.js
+apps/watch/entry/src/main/ets/features/link/SyncProto.d.ets
+
 # Environment variables
 .env
 .env.*

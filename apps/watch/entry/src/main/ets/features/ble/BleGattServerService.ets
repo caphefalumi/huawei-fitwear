@@ -38,8 +38,11 @@ const ADV_TIMEOUT_MS: number = 120_000;
  */
 const SLOW_ADV_INTERVAL_SLOTS: number = 1636;
 
-/** Max duration (ms) to allow a connected client to subscribe/handshake before disconnecting errant devices. */
-const HANDSHAKE_TIMEOUT_MS: number = 10_000;
+/**
+ * How long a connected client has to subscribe before it is dropped. Subscribing needs an
+ * encrypted link, so a first connection includes pairing, which Bluetooth allows 30 s.
+ */
+const HANDSHAKE_TIMEOUT_MS: number = 40_000;
 
 export interface BleGattServerListener {
   onStatus: (text: string) => void;
@@ -48,10 +51,7 @@ export interface BleGattServerListener {
   onReceived: (text: string) => void;
 }
 
-/**
- * Frames are bytes held one per character, so protobuf passes through unchanged. JSON frames are
- * ASCII, so phone apps from before protobuf read and write them alike.
- */
+/** Frames are bytes held one per character, so protobuf passes through unchanged. */
 function frameBytes(frame: string): ArrayBuffer {
   const bytes = new Uint8Array(frame.length);
   for (let index = 0; index < frame.length; index++) {
@@ -192,11 +192,14 @@ export class BleGattServerService {
 
   private setupGattServerAndAdvertise(): void {
     try {
+      // Pairs the two devices and encrypts the link before anything is read or written.
+      const encrypted: ble.GattPermissions = { readEncrypted: true, writeEncrypted: true };
       const cccDesc: ble.BLEDescriptor = {
         serviceUuid: SERVICE_UUID,
         characteristicUuid: CHAR_MESSAGE_UUID,
         descriptorUuid: DESC_CCC_UUID,
         descriptorValue: this.cccBuffer,
+        permissions: encrypted,
       };
       const messageChar: ble.BLECharacteristic = {
         serviceUuid: SERVICE_UUID,
@@ -209,6 +212,7 @@ export class BleGattServerService {
           read: true,
           notify: true,
         },
+        permissions: encrypted,
       };
       const gattService: ble.GattService = {
         serviceUuid: SERVICE_UUID,
@@ -371,7 +375,7 @@ export class BleGattServerService {
       this.listener.onStatus('Connected');
       this.pauseAdvertising();
 
-      // Start 10s handshake watchdog: drops link if client never subscribes/writes
+      // Drops the link if the client never subscribes or writes
       this.startHandshakeWatchdog();
     } else if (stateInfo.state === constant.ProfileConnectionState.STATE_DISCONNECTED) {
       this.connectedDeviceId = '';
@@ -382,6 +386,9 @@ export class BleGattServerService {
       const cccView = new Uint8Array(this.cccBuffer);
       cccView[0] = 0;
       cccView[1] = 0;
+      // The next client must not read what was sent to this one.
+      this.outboundBuffer = frameBytes(READY_MESSAGE);
+      this.inboundBuffer = new ArrayBuffer(0);
       if (this.serverRunning) {
         // A phone that just dropped is usually close by, so look fast for it again.
         this.advertise(ADV_INTERVAL_SLOTS);
@@ -534,7 +541,7 @@ export class BleGattServerService {
     this.clearHandshakeWatchdog();
     this.handshakeTimer = setTimeout(() => {
       const cccView = new Uint8Array(this.cccBuffer);
-      // If client never subscribed or authenticated within 10s, drop link
+      // The client never subscribed: drop the link
       if (this.connectedDeviceId.length > 0 && cccView[0] !== 1) {
         hilog.warn(
           DOMAIN,

@@ -86,7 +86,7 @@ export struct ClockView {
   @Event onConnect: () => void = () => {};
   @Event onOpenDemos: () => void = () => {};
 
-  /** Phone link as a small capsule; tapping it looks for the phone again. */
+  /** Phone link as a small capsule; tapping it connects, or offers to unpair. */
   @Builder
   phoneChip() {
     Row({ space: 6 }) {

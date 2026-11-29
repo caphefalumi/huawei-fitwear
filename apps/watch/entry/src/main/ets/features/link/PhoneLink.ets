@@ -37,8 +37,11 @@ export enum LinkState {
 }
 
 export interface PhoneLinkHandlers {
+  /** The paired phone's ID; empty when the watch is not paired. */
   allowedPhone: () => string;
-  allowPhone: (phone: string) => void;
+  /** Pairs with this phone, or updates the paired one's name. */
+  allowPhone: (phone: string, name: string) => void;
+  watchId: () => string;
   /** The phone is ready to receive. */
   onReady: () => void;
   /** The key of the phone's plan the watch holds, or empty. */
@@ -113,8 +116,21 @@ export class PhoneLink {
     if (this.state !== LinkState.APPROVAL) {
       return;
     }
-    this.handlers?.allowPhone(this.pendingPhone);
-    this.accept();
+    this.accept(this.pendingPhone);
+  }
+
+  /**
+   * Drops the current phone after the wearer unpaired it. A connected one is told, so it stops
+   * connecting; one out of reach is asked about like a new phone when it comes back.
+   */
+  unpair(): void {
+    if (this.state !== LinkState.CONNECTED) {
+      return;
+    }
+    this.forgetAcks();
+    this.phoneName = '';
+    this.state = LinkState.SEARCHING;
+    this.welcome(false, 'unpaired');
   }
 
   reject(): void {
@@ -144,11 +160,23 @@ export class PhoneLink {
     }
   }
 
-  private accept(): void {
+  private accept(phone: string): void {
+    this.handlers?.allowPhone(phone, this.phoneName);
     this.pendingPhone = '';
     this.state = LinkState.CONNECTED;
-    this.send({ t: 'welcome', v: SYNC_VERSION, ok: true, key: this.handlers?.planKey() ?? '' });
+    this.welcome(true);
     this.handlers?.onReady();
+  }
+
+  private welcome(ok: boolean, refused?: string): void {
+    this.send({
+      t: 'welcome',
+      v: SYNC_VERSION,
+      ok: ok,
+      key: ok ? (this.handlers?.planKey() ?? '') : '',
+      watch: this.handlers?.watchId() ?? '',
+      refused: refused,
+    });
   }
 
   private onConnection(deviceId: string): void {
@@ -182,16 +210,21 @@ export class PhoneLink {
       if (message.v !== SYNC_VERSION) {
         // The welcome tells the phone which version this watch runs.
         this.state = LinkState.SEARCHING;
-        this.send({ t: 'welcome', v: SYNC_VERSION, ok: false });
+        this.welcome(false);
         return;
       }
       this.phoneName = typeof message.name === 'string' ? message.name.slice(0, 40) : '';
-      if (phone === this.handlers.allowedPhone()) {
-        this.accept();
+      const paired = this.handlers.allowedPhone();
+      if (phone === paired) {
+        this.accept(phone);
+      } else if (paired !== '') {
+        // Pairing with another phone starts with the wearer unpairing this one.
+        this.state = LinkState.SEARCHING;
+        this.welcome(false, 'paired-elsewhere');
       } else {
         this.pendingPhone = phone;
         this.state = LinkState.APPROVAL;
-        this.send({ t: 'welcome', v: SYNC_VERSION, ok: false });
+        this.welcome(false);
       }
     } else if (this.state !== LinkState.CONNECTED) {
       // Nothing else is accepted from a phone that has not been allowed.

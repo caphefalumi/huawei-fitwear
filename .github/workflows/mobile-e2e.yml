@@ -120,7 +120,7 @@ jobs:
           # Tracked mobile code and dependencies, excluding tests/docs.
           # The staging API URL is bundled into the APK, so include it.
           key="$({ git ls-files -s -z -- \
-            apps/mobile package.json bun.lock .github/workflows/mobile-e2e.yml .github/actions/setup/action.yml \
+            apps/mobile proto scripts/sync-proto.ts package.json bun.lock .github/workflows/mobile-e2e.yml .github/actions/setup/action.yml \
             ':(exclude)apps/mobile/e2e/**' \
             ':(exclude)apps/mobile/e2e.config.ts' \
             ':(exclude)apps/mobile/docs/**' \

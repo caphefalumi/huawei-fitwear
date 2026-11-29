@@ -46,8 +46,10 @@ const SUPERSET: WorkoutPlan = {
  * than 32 bits.
  */
 const AT: number = 1764320000000;
-const HELLO_HEX: string = '0a170807120270311a0fc49069e1bb876e2074686fe1baa169';
-const WELCOME_HEX: string = '1208080710011a026b31';
+const HELLO_HEX: string = '0a170808120270311a0fc49069e1bb876e2074686fe1baa169';
+const WELCOME_HEX: string = '120c080810011a026b3122027731';
+/** Version 8, not accepted, watch 'w1', paired with another phone. */
+const REFUSED_HEX: string = '12080808220277312801';
 const PLAN_HEX: string =
   '1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c';
 const SESSION_HEX: string = '221d0a036f6e6510021a045075736820012880f0aacdac3338014a03000008';
@@ -286,8 +288,16 @@ export default function workoutSessionTest() {
         manual: true,
       };
       const proto = (message: SyncMessage, id: number): string => encodeFrames(message, 180, id)[0];
-      const welcome: SyncMessage = { t: 'welcome', v: 7, ok: true, key: 'k1' };
+      const welcome: SyncMessage = { t: 'welcome', v: 8, ok: true, key: 'k1', watch: 'w1' };
       expect(proto(welcome, 1)).assertEqual(frame(WELCOME_HEX));
+      const refused: SyncMessage = {
+        t: 'welcome',
+        v: 8,
+        ok: false,
+        watch: 'w1',
+        refused: 'paired-elsewhere',
+      };
+      expect(proto(refused, 2)).assertEqual(frame(REFUSED_HEX, 2));
       expect(proto({ t: 'session', session: session }, 9)).assertEqual(frame(SESSION_HEX, 9));
       expect(proto({ t: 'food', logs: [log] }, 11)).assertEqual(frame(FOOD_HEX, 11));
       expect(proto({ t: 'reps', live: live }, 12)).assertEqual(frame(REPS_HEX, 12));
@@ -296,7 +306,7 @@ export default function workoutSessionTest() {
 
     it('reads the protobuf the phone writes, and rejects broken bytes', 0, () => {
       const hello = new FrameAssembler().push(frame(HELLO_HEX), MAX_HELLO_CHARS);
-      expect(hello?.v).assertEqual(7);
+      expect(hello?.v).assertEqual(8);
       expect(hello?.phone).assertEqual('p1');
       expect(hello?.name).assertEqual('Điện thoại');
       const plan = new FrameAssembler().push(frame(PLAN_HEX));
