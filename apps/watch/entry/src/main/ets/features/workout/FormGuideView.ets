@@ -33,13 +33,14 @@ export struct FormGuideView {
   build() {
     Column({ space: 8 }) {
       Text(this.exerciseName)
-        .width('70%')
+        .width('60%')
         .fontSize(Type.HEADLINE)
         .fontWeight(FontWeight.Bold)
         .fontColor(Palette.TEXT)
         .textAlign(TextAlign.Center)
         .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textOverflow({ overflow: TextOverflow.MARQUEE })
+        .marqueeOptions({ start: true, delay: 1500, fadeout: true })
       if (mediaId(this.exerciseKey) === '') {
         Text('No animation for this exercise')
           .width('70%')
