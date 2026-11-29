@@ -55,7 +55,8 @@ docs/superpowers/
 
 # Test artifacts
 test-results/
-
+coverage/
+build-profile.json5
 # Crawl result
 tool/crawl/pipeline/work/*
 

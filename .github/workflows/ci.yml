@@ -38,12 +38,14 @@ jobs:
           filters: |
             backend:
               - 'apps/backend/**'
+              - '.github/scripts/coverage-summary.ts'
               - 'package.json'
               - 'bun.lock'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
             mobile:
               - 'apps/mobile/**'
+              - '.github/scripts/coverage-summary.ts'
               - 'proto/**'
               - 'scripts/sync-proto.ts'
               - 'package.json'
@@ -118,7 +120,10 @@ jobs:
       - name: Typecheck
         run: bun run backend:typecheck
       - name: Unit and integration tests
-        run: bun run --cwd apps/backend test:all
+        run: bun run --cwd apps/backend test:all --coverage --coverage-reporter=lcov
+      - name: Coverage summary
+        working-directory: apps/backend
+        run: bun ../../.github/scripts/coverage-summary.ts Backend coverage/lcov.info
       - name: Build deployment bundle
         run: bun run backend:build
 
@@ -141,7 +146,10 @@ jobs:
       - name: Typecheck
         run: bun run mobile:typecheck
       - name: Jest unit tests
-        run: bun run mobile:test
+        run: bun run --cwd apps/mobile test --coverage --coverageReporters=lcovonly
+      - name: Coverage summary
+        working-directory: apps/mobile
+        run: bun ../../.github/scripts/coverage-summary.ts Mobile coverage/lcov.info
 
   # The only check to mark as required in branch protection.
   # Skipped jobs (unchanged paths) pass; failed or cancelled jobs fail it.
