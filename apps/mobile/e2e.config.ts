@@ -10,7 +10,7 @@ export default {
       name: "android",
       engine: mobile({ platform: "android", device: process.env.E2E_ANDROID_DEVICE }),
       // CI installs the release APK with adb before the run.
-      app: { bundleId: "com.fitwear.mobile", environment: "staging" },
+      app: { bundleId: "com.voochealth.mobile", environment: "staging" },
       // Set on the target, so a run that cannot record fails instead of
       // silently skipping the video. Every test gets its own recording.
       video: "on",

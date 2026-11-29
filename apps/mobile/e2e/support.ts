@@ -91,7 +91,7 @@ export async function scrollTo(screen: Screen, locator: Locator, direction: "up"
   await screen.scrollUntilVisible(locator, { direction, timeout: 10000 })
 }
 
-const APP_ID = "com.fitwear.mobile"
+const APP_ID = "com.voochealth.mobile"
 
 /**
  * Taps the control that closes a modal sheet and waits for the sheet to go.
