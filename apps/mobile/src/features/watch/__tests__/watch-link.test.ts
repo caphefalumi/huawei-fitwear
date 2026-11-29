@@ -7,6 +7,7 @@ import { usePairing } from "../pairing.store"
 import {
   compactPlan,
   encodeFrames,
+  FrameAssembler,
   PHONE_VERSION,
   planKey,
   type SharedSession,
@@ -124,14 +125,14 @@ test("keeps the watch's live count while connected and drops it with the link", 
       mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
     }
   }
-  const live = { id: "s1", pos: 0, reps: 4, auto: true }
+  const live = { id: "s1", pos: 0, reps: 4, auto: true, counted: 3, edits: 1, manual: true }
 
   // Nothing is taken from a watch that has not been welcomed yet.
   mockClient.listener.onStatus("connected")
   deliver({ t: "reps", live }, 1)
   expect(useWatchStore.getState().live).toBeNull()
 
-  deliver({ t: "welcome", v: 1, ok: true }, 2)
+  deliver({ t: "welcome", v: 6, ok: true }, 2)
   deliver({ t: "reps", live }, 3)
   expect(useWatchStore.getState().live).toEqual(live)
 
@@ -413,5 +414,51 @@ test("writes protobuf to a watch that reads it, and reads what it sends back", a
 
   fromWatch({ t: "session", session: { ...session, rev: session.rev + 1, pos: 1 } }, 2, "protobuf")
   expect(useWatchStore.getState().session?.pos).toBe(1)
+  link.destroy()
+})
+
+/** The hand edits of the count the phone sent, oldest first. */
+const editsSent = () => {
+  const assembler = new FrameAssembler()
+  return mockClient.sendFrame.mock.calls
+    .map(([frame]) => assembler.push(frame))
+    .flatMap((message) => (message?.t === "reps" ? [message.live] : []))
+}
+
+test("sends a count edited here to a watch that takes it, and again after a reconnect", async () => {
+  const link = await connected({ v: 6 })
+  const edit = { id: "s1", pos: 0, reps: 7, auto: false, counted: 0, edits: 1, manual: true }
+  useWatchStore.setState({ edit })
+  await jest.advanceTimersByTimeAsync(0)
+  expect(editsSent()).toEqual([edit])
+
+  mockClient.listener.onStatus("disconnected")
+  await jest.advanceTimersByTimeAsync(1000)
+  mockClient.sendFrame.mockClear()
+  mockClient.listener.onStatus("connected")
+  fromWatch({ t: "welcome", ok: true, v: 6 }, 2)
+  await jest.advanceTimersByTimeAsync(0)
+  expect(editsSent()).toEqual([edit])
+  link.destroy()
+})
+
+test("keeps edits from an older watch, and reads its count as what its wrist counted", async () => {
+  const link = await connected({ v: 5 })
+  useWatchStore.setState({
+    edit: { id: "s1", pos: 0, reps: 7, auto: false, counted: 0, edits: 1, manual: true },
+  })
+  await jest.advanceTimersByTimeAsync(0)
+  expect(editsSent()).toEqual([])
+
+  fromWatch({ t: "reps", live: { id: "s1", pos: 0, reps: 5, auto: true } as never }, 2, "protobuf")
+  expect(useWatchStore.getState().live).toEqual({
+    id: "s1",
+    pos: 0,
+    reps: 5,
+    auto: true,
+    counted: 5,
+    edits: 0,
+    manual: false,
+  })
   link.destroy()
 })

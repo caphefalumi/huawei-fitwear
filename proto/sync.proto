@@ -45,11 +45,19 @@ message Session {
   repeated uint32 skip = 10;
 }
 
+// The set on the watch's screen, and from version 6 the phone's hand edits of it.
 message Reps {
   string id = 1;
   uint32 pos = 2;
+  // The count Done set records.
   uint32 reps = 3;
   bool auto = 4;
+  // From version 6: what the wrist counted in this set, whatever the count was edited to.
+  uint32 counted = 5;
+  // From version 6: hand edits of this set on either device so far; more is newer.
+  uint32 edits = 6;
+  // From version 6: `reps` was set by hand, so the wrist no longer moves it.
+  bool manual = 7;
 }
 
 message Macros {

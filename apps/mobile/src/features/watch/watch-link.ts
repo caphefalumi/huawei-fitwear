@@ -12,6 +12,7 @@ import {
   planKey,
   PROTOCOL_VERSION,
   PROTOBUF_VERSION,
+  REPS_EDIT_VERSION,
   ROW_VERSION,
   type SyncMessage,
   type WireDay,
@@ -104,6 +105,7 @@ export class WatchLink {
     this.unsubscribe = useWatchStore.subscribe((state, previous) => {
       if (state.outbox !== previous.outbox) this.sendSession()
       else if (state.routine !== previous.routine) this.sendPlan()
+      if (state.edit !== previous.edit) this.sendEdit()
     })
     useWatchStore.setState({ status: "searching", error: null })
     void this.client.connect()
@@ -236,6 +238,7 @@ export class WatchLink {
         if (message.key) this.sentPlan = message.key
         usePairing.getState().remember()
         this.sendSession()
+        this.sendEdit()
         void this.sendDay()
       }
     } else if (useWatchStore.getState().status !== "connected") {
@@ -246,7 +249,14 @@ export class WatchLink {
       this.ack()
       useWatchStore.getState().receive(message.session)
     } else if (message.t === "reps") {
-      useWatchStore.setState({ live: message.live })
+      const live = message.live
+      // An older watch's count is what its wrist and buttons counted together.
+      useWatchStore.setState({
+        live:
+          this.watchVersion >= REPS_EDIT_VERSION
+            ? live
+            : { ...live, counted: live.reps, edits: 0, manual: false },
+      })
     } else if (message.t === "food") {
       this.ack()
       this.saveFood(message.logs)
@@ -387,6 +397,17 @@ export class WatchLink {
     if (session && status === "connected") this.send({ t: "session", session })
   }
 
+  /**
+   * Sends the latest hand edit here of the count, after the session. The watch ignores one it
+   * has already seen or that is for another set, so it is safe to send again.
+   */
+  private sendEdit() {
+    const { edit, status } = useWatchStore.getState()
+    if (edit && status === "connected" && this.watchVersion >= REPS_EDIT_VERSION) {
+      this.send({ t: "reps", live: edit })
+    }
+  }
+
   private send(message: SyncMessage) {
     const id = ++this.messageId
     const queuedAt = Date.now()
@@ -427,6 +448,7 @@ export class WatchLink {
     this.sentDay = ""
     this.sentFavorites = ""
     this.sendSession()
+    this.sendEdit()
     void this.sendDay()
   }
 

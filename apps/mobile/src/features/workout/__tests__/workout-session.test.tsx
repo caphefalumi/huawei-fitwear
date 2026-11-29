@@ -537,9 +537,9 @@ test("offers to continue or restart a cycle trained on the watch", async () => {
   queryClient.clear()
 })
 
-test("follows the reps the watch counts, and keeps a count changed here", async () => {
+/** Opens the workout the watch started, connected to it. */
+async function openWatchWorkout() {
   const routine = routineOn(planNow(), input)
-  const first = routine.exercises[0]!
   usePairing.setState({ enabled: true, name: "HUAWEI WATCH 5" })
   useWatchStore.setState({ routine, status: "connected" })
   useWatchStore.getState().receive({
@@ -561,9 +561,21 @@ test("follows the reps the watch counts, and keeps a count changed here", async 
       <SessionScreen />
     </QueryClientProvider>,
   )
+  const first = routine.exercises[0]!
   await screen.findByRole("header", { name: first.name })
+  const close = async () => {
+    await screen.unmount()
+    queryClient.clear()
+  }
+  return { screen, first, close }
+}
+
+const watchLive = { id: "from-watch", pos: 0, reps: 0, auto: true, counted: 0, edits: 0 }
+
+test("follows the reps the watch counts, and keeps a count changed here", async () => {
+  const { screen, first, close } = await openWatchWorkout()
   expect(screen.getByText("HUAWEI WATCH 5")).toBeTruthy()
-  const live = { id: "from-watch", pos: 0, reps: 0, auto: true }
+  const live = { ...watchLive, manual: false }
 
   // Every set starts at 0 on the watch: the target stays unless it counts from the wrist.
   await act(async () => useWatchStore.setState({ live: { ...live, auto: false } }))
@@ -574,23 +586,67 @@ test("follows the reps the watch counts, and keeps a count changed here", async 
   expect(screen.getByText("Live from watch")).toBeTruthy()
   expect(screen.getByText("Start moving. Your watch counts each rep.")).toBeTruthy()
 
-  await act(async () => useWatchStore.setState({ live: { ...live, reps: 3 } }))
+  await act(async () => useWatchStore.setState({ live: { ...live, reps: 3, counted: 3 } }))
   expect(screen.getByLabelText("3 reps")).toBeTruthy()
   expect(screen.getByText("Counted from your wrist")).toBeTruthy()
 
-  // A count changed here is not overwritten; the watch's is offered instead.
+  // A count changed here is what is logged, on the watch too; the wrist's count is offered.
   await fireEvent.press(screen.getByLabelText("More reps"))
-  await act(async () => useWatchStore.setState({ live: { ...live, reps: 5 } }))
+  expect(useWatchStore.getState().edit).toMatchObject({ pos: 0, reps: 4, edits: 1, manual: true })
+  await act(async () => useWatchStore.setState({ live: { ...live, reps: 5, counted: 5 } }))
   expect(screen.getByLabelText("4 reps")).toBeTruthy()
-  await fireEvent.press(screen.getByLabelText("Use the watch's count, 5 reps"))
-  expect(screen.getByLabelText("5 reps")).toBeTruthy()
+  // The watch took the edit, and its wrist counts on beside it.
+  await act(async () =>
+    useWatchStore.setState({ live: { ...live, reps: 4, counted: 6, edits: 1, manual: true } }),
+  )
+  expect(screen.getByLabelText("4 reps")).toBeTruthy()
+  expect(screen.queryByText("Live from watch")).toBeNull()
+  await fireEvent.press(screen.getByLabelText("Use the count from your wrist, 6 reps"))
+  expect(screen.getByLabelText("6 reps")).toBeTruthy()
+  expect(useWatchStore.getState().edit).toMatchObject({ reps: 6, edits: 2, manual: false })
+  // Back on the wrist's count, each counted rep shows again.
+  await act(async () => useWatchStore.setState({ live: { ...live, reps: 7, counted: 7 } }))
+  expect(screen.getByLabelText("7 reps")).toBeTruthy()
 
   // A count for another set is not this one's.
-  await act(async () => useWatchStore.setState({ live: { ...live, pos: 3, reps: 9 } }))
-  expect(screen.getByLabelText("5 reps")).toBeTruthy()
+  await act(async () => useWatchStore.setState({ live: { ...live, pos: 3, reps: 9, counted: 9 } }))
+  expect(screen.getByLabelText("7 reps")).toBeTruthy()
 
   await fireEvent.press(screen.getByText("Done set"))
-  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 5]])
-  await screen.unmount()
-  queryClient.clear()
+  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 7]])
+  await close()
+})
+
+test("takes a count changed on the watch, and the latest edit on either device wins", async () => {
+  const { screen, close } = await openWatchWorkout()
+  const live = { ...watchLive, auto: true, manual: true }
+
+  await act(async () =>
+    useWatchStore.setState({ live: { ...live, reps: 8, counted: 6, edits: 1 } }),
+  )
+  expect(screen.getByLabelText("8 reps")).toBeTruthy()
+  expect(screen.getByText("Use wrist count - 6")).toBeTruthy()
+  // The wrist counting on does not move a count set by hand.
+  await act(async () =>
+    useWatchStore.setState({ live: { ...live, reps: 8, counted: 8, edits: 1 } }),
+  )
+  expect(screen.getByLabelText("8 reps")).toBeTruthy()
+  expect(screen.getByText("Changed on your watch")).toBeTruthy()
+
+  // An edit here after the watch's goes to the watch, and holds until the watch has it.
+  await fireEvent.press(screen.getByLabelText("Fewer reps"))
+  expect(useWatchStore.getState().edit).toMatchObject({ reps: 7, edits: 2, manual: true })
+  await act(async () =>
+    useWatchStore.setState({ live: { ...live, reps: 8, counted: 9, edits: 1 } }),
+  )
+  expect(screen.getByLabelText("7 reps")).toBeTruthy()
+  // A later edit on the watch wins again.
+  await act(async () =>
+    useWatchStore.setState({ live: { ...live, reps: 10, counted: 9, edits: 3 } }),
+  )
+  expect(screen.getByLabelText("10 reps")).toBeTruthy()
+
+  await fireEvent.press(screen.getByText("Done set"))
+  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 10]])
+  await close()
 })

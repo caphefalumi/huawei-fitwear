@@ -24,8 +24,10 @@ export const PROTOCOL_VERSION: number = 1;
  * 3: acks plan, session and day messages, and keeps its favorites when a day leaves them out.
  * 4: reads every message but the handshake as a row; see toRow.
  * 5: reads every message but the handshake as protobuf; see proto/sync.proto.
+ * 6: takes the phone's hand edits of the count as 'reps', and sends what the wrist counted beside
+ *    the count it records.
  */
-export const WATCH_VERSION: number = 5;
+export const WATCH_VERSION: number = 6;
 /** The `app` in a hello from which the phone acks session and food messages too. */
 export const ACK_VERSION: number = 3;
 /** The `app` in a hello from which the phone reads rows. */
@@ -94,18 +96,27 @@ export interface SharedSession {
 }
 
 /**
- * The set on screen while it is counted, sent on every change.
- * Watch to phone only, and never merged into the session: it is gone once the set is done.
+ * The set on screen while it is counted, sent on every change, and from phone apps of version 6
+ * on each hand edit there. Never merged into the session: it is gone once the set is done.
+ *
+ * A hand edit on either device is the count Done set records: the wrist's count moves it only
+ * until then. The edit with more `edits` wins, and the watch wins a tie.
  */
 export interface LiveReps {
   /** The session the set belongs to. */
   id: string;
   /** The set's position in sessionSlots(plan). */
   pos: number;
-  /** Reps so far, or seconds for timed holds. */
+  /** The count Done set records: reps, or seconds for timed holds. */
   reps: number;
-  /** Counted from the wrist, not with the buttons or the crown. */
+  /** Counted from the wrist, not with the buttons or the crown. From the phone, always false. */
   auto: boolean;
+  /** What the wrist counted in this set. */
+  counted: number;
+  /** Hand edits of this set on either device so far. */
+  edits: number;
+  /** `reps` was set by hand, so the wrist's count no longer moves it. */
+  manual: boolean;
 }
 
 export interface Macros {
@@ -150,7 +161,7 @@ export interface FoodLog {
 }
 
 export interface SyncMessage {
-  /** 'hello', 'plan', 'day' (phone), 'welcome', 'food', 'reps' (watch) or 'session' (both). */
+  /** 'hello', 'plan', 'day' (phone), 'welcome', 'food' (watch), 'reps' or 'session' (both). */
   t: string;
   v?: number;
   phone?: string;
@@ -169,7 +180,7 @@ export interface SyncMessage {
    */
   key?: string;
   session?: SharedSession;
-  /** With 'reps'. Older phone apps ignore the message. */
+  /** With 'reps'. Older phone apps ignore the message, and send none. */
   live?: LiveReps;
   day?: DayInfo;
   logs?: FoodLog[];
@@ -407,6 +418,9 @@ function toEnvelope(message: SyncMessage): IEnvelope | undefined {
       pos: count(live.pos),
       reps: count(live.reps),
       auto: live.auto ? true : undefined,
+      counted: count(live.counted),
+      edits: count(live.edits),
+      manual: live.manual ? true : undefined,
     };
     const envelope: IEnvelope = { reps: reps };
     return envelope;
@@ -547,6 +561,20 @@ function fromProto(bytes: string): SyncMessage | undefined {
       });
     }
     const message: SyncMessage = { t: 'day', day: read };
+    return message;
+  }
+  const reps = envelope.reps;
+  if (reps) {
+    const live: LiveReps = {
+      id: reps.id ?? '',
+      pos: reps.pos ?? 0,
+      reps: reps.reps ?? 0,
+      auto: reps.auto ?? false,
+      counted: reps.counted ?? 0,
+      edits: reps.edits ?? 0,
+      manual: reps.manual ?? false,
+    };
+    const message: SyncMessage = { t: 'reps', live: live };
     return message;
   }
   const ack = envelope.ack;
@@ -722,6 +750,19 @@ function isSession(session: SharedSession): boolean {
   );
 }
 
+function isLive(live: LiveReps): boolean {
+  return (
+    isText(live.id, 64) &&
+    live.id !== '' &&
+    isCount(live.pos, MAX_EXERCISES * MAX_SETS) &&
+    isCount(live.reps, 10000) &&
+    typeof live.auto === 'boolean' &&
+    isCount(live.counted, 10000) &&
+    isCount(live.edits, 1000000) &&
+    typeof live.manual === 'boolean'
+  );
+}
+
 function isMacros(macros: Macros): boolean {
   return (
     isCount(macros.protein, MAX_NUTRIENT) &&
@@ -805,6 +846,9 @@ function checkMessage(message: SyncMessage): SyncMessage | undefined {
   }
   if (message.t === 'session') {
     return isSession(message.session as SharedSession) ? message : undefined;
+  }
+  if (message.t === 'reps') {
+    return isLive(message.live as LiveReps) ? message : undefined;
   }
   if (message.t === 'day') {
     return isDay(message.day as DayInfo) ? message : undefined;

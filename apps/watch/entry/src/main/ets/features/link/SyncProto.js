@@ -907,6 +907,9 @@ export const Reps = $root.Reps = (() => {
      * @property {number|null} [pos] Reps pos
      * @property {number|null} [reps] Reps reps
      * @property {boolean|null} [auto] Reps auto
+     * @property {number|null} [counted] Reps counted
+     * @property {number|null} [edits] Reps edits
+     * @property {boolean|null} [manual] Reps manual
      */
 
     /**
@@ -957,6 +960,30 @@ export const Reps = $root.Reps = (() => {
     Reps.prototype.auto = false;
 
     /**
+     * Reps counted.
+     * @member {number} counted
+     * @memberof Reps
+     * @instance
+     */
+    Reps.prototype.counted = 0;
+
+    /**
+     * Reps edits.
+     * @member {number} edits
+     * @memberof Reps
+     * @instance
+     */
+    Reps.prototype.edits = 0;
+
+    /**
+     * Reps manual.
+     * @member {boolean} manual
+     * @memberof Reps
+     * @instance
+     */
+    Reps.prototype.manual = false;
+
+    /**
      * Encodes the specified Reps message. Does not implicitly {@link Reps.verify|verify} messages.
      * @function encode
      * @memberof Reps
@@ -980,6 +1007,12 @@ export const Reps = $root.Reps = (() => {
             writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.reps);
         if (message.auto != null && Object.hasOwnProperty.call(message, "auto"))
             writer.uint32(/* id 4, wireType 0 =*/32).bool(message.auto);
+        if (message.counted != null && Object.hasOwnProperty.call(message, "counted"))
+            writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.counted);
+        if (message.edits != null && Object.hasOwnProperty.call(message, "edits"))
+            writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.edits);
+        if (message.manual != null && Object.hasOwnProperty.call(message, "manual"))
+            writer.uint32(/* id 7, wireType 0 =*/56).bool(message.manual);
         return writer;
     };
 
@@ -1031,6 +1064,18 @@ export const Reps = $root.Reps = (() => {
                 }
             case 4: {
                     message.auto = reader.bool();
+                    break;
+                }
+            case 5: {
+                    message.counted = reader.uint32();
+                    break;
+                }
+            case 6: {
+                    message.edits = reader.uint32();
+                    break;
+                }
+            case 7: {
+                    message.manual = reader.bool();
                     break;
                 }
             default:

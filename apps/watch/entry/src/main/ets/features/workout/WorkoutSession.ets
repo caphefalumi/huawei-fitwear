@@ -2,7 +2,14 @@
  * Workout state for W1b–W4. Time is passed in so the logic stays testable.
  * Set order, supersets and skipping follow the phone so both can run one workout.
  */
-import { PlanExercise, SharedSession, sessionSlots, Slot, WorkoutPlan } from '../link/SyncProtocol';
+import {
+  LiveReps,
+  PlanExercise,
+  SharedSession,
+  sessionSlots,
+  Slot,
+  WorkoutPlan,
+} from '../link/SyncProtocol';
 
 export const REST_EXTENSION_MS: number = 15000;
 export const IDLE_PROMPT_MS: number = 10 * 60 * 1000;
@@ -48,6 +55,10 @@ export interface SessionSnapshot {
   paused: boolean;
   position: number;
   reps: number;
+  /** Left out by builds before hand edits were kept apart from the wrist's count. */
+  counted?: number;
+  edits?: number;
+  manual?: boolean;
   restLeftMs: number;
   restEndsAt: number;
   activeMs: number;
@@ -69,7 +80,14 @@ export class WorkoutSession {
   @Trace paused: boolean = false;
   @Trace askingStillTraining: boolean = false;
   @Trace position: number = 0;
+  /** The count Done set records: the wrist's count until it is edited by hand. */
   @Trace reps: number = 0;
+  /** What the wrist counted in this set, shown beside a count set by hand. */
+  @Trace counted: number = 0;
+  /** Hand edits of this set here or on the phone; a phone edit counts only if it has seen more. */
+  @Trace edits: number = 0;
+  /** The count was set by hand, here or on the phone, so the wrist no longer moves it. */
+  @Trace manual: boolean = false;
   @Trace restLeftMs: number = 0;
   @Trace records: SetRecord[] = [];
   @Trace skipped: number[] = [];
@@ -153,15 +171,47 @@ export class WorkoutSession {
     }
   }
 
-  /** Returns true on the change that first reaches the target, for a single vibration. */
+  /**
+   * A hand edit with the buttons or the crown, which the wrist's count no longer moves.
+   * Returns true on the change that first reaches the target, for a single vibration.
+   */
   changeReps(delta: number, now: number): boolean {
     if (!this.isCounting()) {
       return false;
     }
     this.lastActivityAt = now;
-    const before = this.reps;
-    this.reps = Math.max(0, before + delta);
-    return before < this.exercise.reps && this.reps >= this.exercise.reps;
+    this.edits++;
+    this.manual = true;
+    return this.setReps(Math.max(0, this.reps + delta));
+  }
+
+  /** Reps counted from the wrist. They move the count until it is edited by hand. */
+  addCounted(delta: number, now: number): boolean {
+    if (!this.isCounting()) {
+      return false;
+    }
+    this.lastActivityAt = now;
+    this.counted = Math.max(0, this.counted + delta);
+    return this.manual ? false : this.setReps(this.counted);
+  }
+
+  /** Takes the phone's hand edit of the set on screen, if it has seen every edit made here. */
+  applyLive(live: LiveReps, now: number): boolean {
+    if (
+      this.status !== WorkoutStatus.ACTIVE ||
+      this.phase !== WorkoutPhase.SET ||
+      live.id !== this.id ||
+      live.pos !== this.position ||
+      live.edits <= this.edits
+    ) {
+      return false;
+    }
+    this.lastActivityAt = now;
+    this.edits = live.edits;
+    this.manual = live.manual;
+    // Going back to the wrist's count takes the latest one here, not the phone's copy.
+    this.reps = live.manual ? live.reps : this.counted;
+    return true;
   }
 
   doneSet(now: number): void {
@@ -319,7 +369,7 @@ export class WorkoutSession {
     this.skipped = shared.skip;
     this.position = shared.pos;
     if (moved) {
-      this.reps = 0;
+      this.resetCount();
     }
     this.lastActivityAt = now;
     this.askingStillTraining = false;
@@ -360,6 +410,9 @@ export class WorkoutSession {
       paused: this.paused,
       position: this.position,
       reps: this.reps,
+      counted: this.counted,
+      edits: this.edits,
+      manual: this.manual,
       // A running rest is described by its end time, so the snapshot stays still between taps.
       restLeftMs: this.paused ? this.restLeftMs : 0,
       restEndsAt: this.restEndsAt,
@@ -392,6 +445,10 @@ export class WorkoutSession {
     this.paused = saved.paused;
     this.position = saved.position;
     this.reps = saved.reps;
+    // A count from an older build may hold edits, so it is kept as it was.
+    this.counted = saved.counted ?? saved.reps;
+    this.edits = saved.edits ?? 0;
+    this.manual = saved.manual ?? false;
     this.restEndsAt = saved.restEndsAt;
     if (saved.phase !== WorkoutPhase.REST) {
       this.restLeftMs = 0;
@@ -460,9 +517,23 @@ export class WorkoutSession {
   /** Shows the set at this slot, ready to count. */
   private moveTo(position: number): void {
     this.position = position;
-    this.reps = 0;
+    this.resetCount();
     this.restLeftMs = 0;
     this.phase = WorkoutPhase.SET;
+  }
+
+  private resetCount(): void {
+    this.reps = 0;
+    this.counted = 0;
+    this.edits = 0;
+    this.manual = false;
+  }
+
+  /** Returns true on the change that first reaches the target. */
+  private setReps(value: number): boolean {
+    const before = this.reps;
+    this.reps = value;
+    return before < this.exercise.reps && value >= this.exercise.reps;
   }
 
   private nextSlot(accept: (slot: Slot) => boolean): number {

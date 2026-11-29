@@ -42,6 +42,28 @@ export struct SetView {
     return this.session.exercise.unit === 'seconds';
   }
 
+  /** The count was set by hand and the wrist counted something else, so both are shown. */
+  private showsCounted(): boolean {
+    return this.session.manual && this.autoCounting && this.session.counted !== this.session.reps;
+  }
+
+  private caption(): string {
+    const target = `of ${this.session.exercise.reps}${this.isTimed() ? ' s' : ' reps'}`;
+    if (this.showsCounted()) {
+      return `${target} · auto ${this.session.counted}`;
+    }
+    return this.autoCounting ? `${target} · auto` : target;
+  }
+
+  private spokenCount(): string {
+    const unit = this.isTimed() ? 'seconds' : 'reps';
+    const count = `${this.session.reps} of ${this.session.exercise.reps} ${unit}`;
+    if (this.showsCounted()) {
+      return `${count}, set by hand. Your wrist counted ${this.session.counted}`;
+    }
+    return this.autoCounting ? `${count}, counted from your wrist` : count;
+  }
+
   /** Finished sets filled, the current one outlined in accent. */
   @Builder
   setDots() {
@@ -94,19 +116,14 @@ export struct SetView {
             .fontFeature(TABULAR)
             .fontColor(Palette.TEXT)
             .lineHeight(Type.HERO + 2)
-          Text(
-            `of ${this.session.exercise.reps}${this.isTimed() ? ' s' : ' reps'}${this.autoCounting ? ' · auto' : ''}`,
-          )
+          Text(this.caption())
             .fontSize(Type.CAPTION)
             .fontFeature(TABULAR)
             .fontColor(Palette.MUTED)
         }
         .constraintSize({ minWidth: 76 })
         .accessibilityGroup(true)
-        .accessibilityText(
-          `${this.session.reps} of ${this.session.exercise.reps} ${this.isTimed() ? 'seconds' : 'reps'}` +
-            (this.autoCounting ? ', counted from your wrist' : ''),
-        )
+        .accessibilityText(this.spokenCount())
         IconButton({
           icon: $r('sys.symbol.plus'),
           label: this.isTimed() ? 'Plus 5 seconds' : 'One more rep',

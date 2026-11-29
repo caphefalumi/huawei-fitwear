@@ -19,8 +19,13 @@ export const ACK_VERSION = 3
 export const ROW_VERSION = 4
 /** The version from which an app reads every message but the handshake as protobuf. */
 export const PROTOBUF_VERSION = 5
+/**
+ * The welcome version from which the watch takes the phone's hand edits of the count, as `reps`
+ * messages, and sends what the wrist counted beside the count it records.
+ */
+export const REPS_EDIT_VERSION = 6
 /** What this phone app does, sent as `app` in the hello. */
-export const PHONE_VERSION = 5
+export const PHONE_VERSION = 6
 const MAX_MESSAGE_CHARS = 16000
 const MAX_EXERCISES = 30
 const MAX_SETS = 20
@@ -81,18 +86,27 @@ export type SharedSession = {
 }
 
 /**
- * The set on the watch's screen while it is counted, sent on every change.
- * Watch to phone only, and never merged into the session: it is gone once the set is done.
+ * The set on the watch's screen while it is counted, sent by the watch on every change, and by
+ * the phone on each hand edit there. Never merged into the session: it is gone once the set is done.
+ *
+ * A hand edit on either device is the count Done set records: the wrist's count moves it only
+ * until then. The edit with more `edits` wins, and the watch wins a tie.
  */
 export type LiveReps = {
   /** The session the set belongs to. */
   id: string
   /** The set's position in the set-by-set order. */
   pos: number
-  /** Reps so far, or seconds for timed holds. */
+  /** The count Done set records: reps, or seconds for timed holds. */
   reps: number
-  /** Counted from the wrist, not with the watch's buttons. */
+  /** Counted from the wrist, not with the watch's buttons. From the phone, always false. */
   auto: boolean
+  /** What the wrist counted in this set; `reps` from watches before REPS_EDIT_VERSION. */
+  counted: number
+  /** Hand edits of this set on either device so far. */
+  edits: number
+  /** `reps` was set by hand, so the wrist's count no longer moves it. */
+  manual: boolean
 }
 
 export type WireMacros = { protein: number; carbs: number; fat: number }
@@ -127,7 +141,7 @@ export type SyncMessage =
   /** `key` is the plan's ID from `planKey`, which the watch names in its next welcome. */
   | { t: "plan"; plan: WirePlan | CompactPlan; key?: string }
   | { t: "session"; session: SharedSession }
-  /** Older watch apps never send it; older phone apps ignore it. */
+  /** Older apps never send it or ignore it. Phone to watch too from REPS_EDIT_VERSION. */
   | { t: "reps"; live: LiveReps }
   /** From ACK_VERSION on, favorites are left out while they are unchanged. */
   | { t: "day"; day: WireDay | Omit<WireDay, "favorites"> }
@@ -251,10 +265,19 @@ function fromRow(row: unknown[]): unknown {
       return { t: "session", session: { ...session, status: STATUSES[status as 0 | 1 | 2] } }
     }
     case "r": {
+      // Only watches before REPS_EDIT_VERSION write rows, so the count is what the wrist counted.
       const [, id, pos, reps, auto] = row
       return {
         t: "reps",
-        live: { id, pos, reps, auto: auto === 1 ? true : auto === 0 ? false : auto },
+        live: {
+          id,
+          pos,
+          reps,
+          auto: auto === 1 ? true : auto === 0 ? false : auto,
+          counted: reps,
+          edits: 0,
+          manual: false,
+        },
       }
     }
     case "f": {
@@ -345,8 +368,10 @@ function fromProto(bytes: string): unknown {
     return { t: "session", session: { ...named, skip: [...skip] } }
   }
   const reps = envelope.reps as Reps | null
-  if (reps)
-    return { t: "reps", live: { id: reps.id, pos: reps.pos, reps: reps.reps, auto: reps.auto } }
+  if (reps) {
+    const { id, pos, auto, counted, edits, manual } = reps
+    return { t: "reps", live: { id, pos, reps: reps.reps, auto, counted, edits, manual } }
+  }
   const food = envelope.food as Food | null
   if (food) {
     return { t: "food", logs: food.logs.map(({ id, ref, owner, at }) => ({ id, ref, owner, at })) }
@@ -466,7 +491,10 @@ const isLive = (live: LiveReps | undefined) =>
   live.id !== "" &&
   isCount(live.pos, MAX_EXERCISES * MAX_SETS) &&
   isCount(live.reps, 10000) &&
-  typeof live.auto === "boolean"
+  typeof live.auto === "boolean" &&
+  isCount(live.counted, 10000) &&
+  isCount(live.edits, 1_000_000) &&
+  typeof live.manual === "boolean"
 
 const isFoodLog = (log: WireFoodLog | undefined) =>
   !!log &&

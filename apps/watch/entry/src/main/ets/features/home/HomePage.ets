@@ -100,8 +100,8 @@ struct HomePage {
     this.publish();
   }
 
-  /** Shows each rep on the phone as it is counted, after the session that places it. */
-  @Monitor('session.reps')
+  /** Shows each rep on the phone as it is counted or edited, after the session that places it. */
+  @Monitor('session.reps', 'session.counted', 'session.edits', 'session.manual')
   onRepsChange(): void {
     this.publish();
     this.publishReps();
@@ -237,6 +237,9 @@ struct HomePage {
       planKey: () => this.phonePlanKey,
       onPlan: (plan: WorkoutPlan, key: string) => this.receivePlan(plan, key),
       onSession: (session: SharedSession) => this.receiveSession(session),
+      onReps: (live: LiveReps) => {
+        this.session.applyLive(live, Date.now());
+      },
       onDay: (info: DayInfo) => {
         this.day.apply(info);
         this.save();
@@ -340,8 +343,11 @@ struct HomePage {
       pos: session.position,
       reps: session.reps,
       auto: this.autoReps.counting,
+      counted: session.counted,
+      edits: session.edits,
+      manual: session.manual,
     };
-    const key = `${live.id}:${live.pos}:${live.reps}:${live.auto}`;
+    const key = JSON.stringify(live);
     if (key !== this.sentReps) {
       this.sentReps = key;
       this.link.sendReps(live).then((sent: boolean) => {

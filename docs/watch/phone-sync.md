@@ -38,10 +38,12 @@ apps from before protobuf, which decode frames as UTF-8, still read them.
 | `welcome` | watch | In reply to `hello`: accepted or waiting for the wearer.  |
 | `plan`    | phone | When the routine changes. Skipped if the watch holds it.  |
 | `session` | both  | On every change to the workout.                           |
-| `reps`    | watch | On every counted rep during a set.                        |
+| `reps`    | both  | Watch: on every counted or edited rep during a set. Phone: on each hand edit of the count, to version 6 watches. |
 | `day`     | phone | When today's meals or targets change.                     |
 | `food`    | watch | Quick logs past their 5 s undo window.                    |
 | `ack`     | both  | For each plan, session, day and food message.             |
+
+How the two apps agree on a set's count is in [Rep counts](#rep-counts).
 
 `hello` and `welcome` are named JSON objects, such as
 `{"t":"hello","v":1,"phone":"…","name":"Pixel 9","app":4}`. They stay that way because every
@@ -61,7 +63,7 @@ named form. `toRow` in `protocol.ts` and `SyncProtocol.ets` holds the row layout
 | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `["p", key, name, minutes, exercises]`                                                        | Each exercise `[key, name, sets, reps, unit, rest, superset]`; unit 1 = seconds, 0 = reps. |
 | `["s", id, rev, plan, status, at, end, pos, rest, log, skip]`                                 | Status 0 active, 1 done, 2 closed; log is flat `[exercise, set, reps, …]`. |
-| `["r", id, pos, reps, auto]`                                                                  | Auto 1 when counted from the wrist.                         |
+| `["r", id, pos, reps, auto]`                                                                  | Auto 1 when counted from the wrist. Only watches before version 6 write it, so the phone reads `reps` as what the wrist counted. |
 | `["d", date, owner, kcalTarget, [p, c, f], kcalEaten, [p, c, f], applied, favorites?]`        | Favorites `[ref, name, kcal, p, c, f]`, left out while unchanged. |
 | `["f", logs]`                                                                                 | Each log `[id, ref, owner, at]`.                            |
 | `["a", id]`                                                                                   | The frame ID of the message that arrived.                   |
@@ -80,9 +82,10 @@ on either side works with an older one, without the newer features.
 | 3       | Acks plan, session and day; keeps the favorites a day leaves out.     | Acks session and food.              |
 | 4       | Reads and writes rows.                                                | Reads and writes rows.              |
 | 5       | Reads and writes protobuf.                                            | Reads and writes protobuf.          |
+| 6       | Takes the phone's hand edits of the count; sends `counted`, `edits` and `manual` in `reps`. | Sends its hand edits of the count. |
 
-The constants are `COMPACT_PLAN_VERSION`, `ACK_VERSION`, `ROW_VERSION`, `PROTOBUF_VERSION` and
-`PHONE_VERSION` in `protocol.ts`, and `WATCH_VERSION`, `ACK_VERSION`, `ROW_VERSION` and
+The constants are `COMPACT_PLAN_VERSION`, `ACK_VERSION`, `ROW_VERSION`, `PROTOBUF_VERSION`,
+`REPS_EDIT_VERSION` and `PHONE_VERSION` in `protocol.ts`, and `WATCH_VERSION`, `ACK_VERSION`, `ROW_VERSION` and
 `PROTOBUF_VERSION` in `SyncProtocol.ets`.
 
 ### Changing the schema
@@ -95,6 +98,30 @@ The constants are `COMPACT_PLAN_VERSION`, `ACK_VERSION`, `ROW_VERSION`, `PROTOBU
 - Run `bun run proto:sync`, then change the mapping in both protocol files and the `PROTO_*`
   fixtures in both tests.
 
+## Rep counts
+
+The watch counts reps from the wrist with IMU-RepNet, which can miscount, so a tap counts for
+more than the model:
+
+- Until the count is edited by hand, it follows what the wrist counts.
+- A hand edit on either device (−/+ or the crown on the watch, −/+ on the phone) is the count
+  Done set records, on both devices. The wrist's count no longer moves it, and both apps show
+  the wrist's count beside it: the watch as `auto 9` under the count, the phone as
+  "Use wrist count - 9". Tapping that on the phone goes back to the wrist's count, which then
+  follows each counted rep again.
+- The latest edit wins, wherever it was made. Each edit raises `edits` above every edit its app
+  has seen, and an app takes the other's count only when it carries more edits. The watch wins
+  a tie, and the phone takes whatever the watch sends once it has seen the phone's edits, so
+  both end on the same count.
+- The next set starts again from the wrist's count.
+
+The watch sends `reps` with `counted` (what the wrist counted), `edits` and `manual` (the count
+was set by hand) on every change. The phone sends its latest edit as a `reps` message with
+`auto` false and `counted` 0. Edits are not acked: the phone sends its latest one again after
+each welcome and each failed send, and the watch ignores one for another set or one it has
+seen. A watch before version 6 counts the buttons and the wrist together and never takes the
+phone's edits, so the phone keeps an edit made there and offers the watch's count, as before.
+
 ## Speed
 
 Sizes measured for typical messages with real IDs and timestamps. The frame counts assume a
@@ -105,7 +132,7 @@ Sizes measured for typical messages with real IDs and timestamps. The frame coun
 | Session at workout start | 181 B, 2 frames | 88 B, 1 frame   | 62 B, 1 frame   |
 | Session after 15 sets    | 321 B, 2 frames | 198 B, 2 frames | 115 B, 1 frame  |
 | Session after 30 sets    | 456 B, 3 frames | 303 B, 2 frames | 161 B, 1 frame  |
-| Rep count                | 94 B, 1 frame   | 50 B, 1 frame   | 46 B, 1 frame   |
+| Rep count                | 94 B, 1 frame   | 50 B, 1 frame   | 46 B, 1 frame (52 B edited, v6) |
 | Day, totals only         | 224 B, 2 frames | 95 B, 1 frame   | 77 B, 1 frame   |
 | Day with 5 favorites     | 830 B, 5 frames | 469 B, 3 frames | 423 B, 3 frames |
 | Plan, 7 exercises        | 422 B, 3 frames | 379 B, 3 frames | 311 B, 2 frames |
@@ -191,14 +218,15 @@ got the MTU event.
 | 2  | Start one on the watch, with the phone app open.                   | The phone opens the session screen within 1 s.                      |
 | 3  | Finish sets on each device in turn.                                | Both show the same sets and position; no set is lost.               |
 | 4  | Count reps on the watch during a set.                              | The phone's count follows within about 1 s.                         |
-| 5  | Add, edit and delete a meal on the phone.                          | The watch's calories and macro bars match within 2 s (a delete waits for its 5 s undo). |
-| 6  | Quick log a favorite on the watch, then wait 10 s.                 | It appears on the phone once, and the watch's total counts it once. |
-| 7  | Walk out of range for more than 2 minutes, then come back.         | It reconnects by itself within about 10 s, and changes made meanwhile sync. |
-| 8  | Turn Bluetooth off and on on the phone.                            | It reconnects, with no duplicate sets or meals.                     |
-| 9  | Lock the phone during a workout and train 5 minutes on the watch.  | Sets reach the phone while it is locked.                            |
-| 10 | Kill the phone app mid-workout and reopen it.                      | The session resumes with the watch's sets.                          |
-| 11 | Leave the watch app after a set, then return.                      | It is paused and asks whether to continue; the phone stays in step. |
-| 12 | Run an old watch build with the new phone, and the other way round. Try a version 4 build (rows) and an older one. | They connect and sync, without the newer features. |
+| 5  | During a set, change the count on the phone, keep moving, then tap Done set on the watch. Then change it on the watch and tap Done set on the phone. | Each edit shows on the other device within 1 s and the wrist does not move it; the wrist's count shows beside it; the set is logged with the edited count. |
+| 6  | Add, edit and delete a meal on the phone.                          | The watch's calories and macro bars match within 2 s (a delete waits for its 5 s undo). |
+| 7  | Quick log a favorite on the watch, then wait 10 s.                 | It appears on the phone once, and the watch's total counts it once. |
+| 8  | Walk out of range for more than 2 minutes, then come back.         | It reconnects by itself within about 10 s, and changes made meanwhile sync. |
+| 9  | Turn Bluetooth off and on on the phone.                            | It reconnects, with no duplicate sets or meals.                     |
+| 10 | Lock the phone during a workout and train 5 minutes on the watch.  | Sets reach the phone while it is locked.                            |
+| 11 | Kill the phone app mid-workout and reopen it.                      | The session resumes with the watch's sets.                          |
+| 12 | Leave the watch app after a set, then return.                      | It is paused and asks whether to continue; the phone stays in step. |
+| 13 | Run an old watch build with the new phone, and the other way round. Try a version 5 build, a version 4 build (rows) and an older one. | They connect and sync, without the newer features. |
 
 After the tests, check that the `watch_sync_link_ended` events show `failed: 0` and
 `small_frames: 0`.

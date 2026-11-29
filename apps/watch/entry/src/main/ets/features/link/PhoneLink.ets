@@ -48,6 +48,8 @@ export interface PhoneLinkHandlers {
   /** `key` is empty from phone apps that send none. */
   onPlan: (plan: WorkoutPlan, key: string) => void;
   onSession: (session: SharedSession) => void;
+  /** A hand edit of the count on the phone; not acked, the phone sends it again after a drop. */
+  onReps: (live: LiveReps) => void;
   onDay: (day: DayInfo) => void;
   /** The phone never acked the latest 'session' or 'food' message: send that kind again. */
   onUnconfirmed: (kind: string) => void;
@@ -212,6 +214,8 @@ export class PhoneLink {
     } else if (message.t === 'day') {
       this.ack();
       this.handlers.onDay(message.day as DayInfo);
+    } else if (message.t === 'reps') {
+      this.handlers.onReps(message.live as LiveReps);
     }
   }
 
