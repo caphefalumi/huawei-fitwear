@@ -86,7 +86,7 @@ jobs:
       - name: Lint mobile, backend and watch
         run: bun run lint
 
-  # The protobuf code is not committed: this checks the schema and that it still generates.
+  # The setup step's bun install generates the protobuf code, so this also fails if that does.
   proto:
     name: Protobuf schema
     needs: changes
@@ -103,9 +103,6 @@ jobs:
           node: "true"
       - name: Lint protobuf schema
         run: bun run proto:lint
-
-      - name: Generate protobuf code
-        run: bun run proto:sync
 
   backend:
     name: Backend
