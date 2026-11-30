@@ -75,6 +75,7 @@ export function WeightChart({
   return (
     <View style={styles.row}>
       <View
+        testID="weight-chart"
         style={styles.chart}
         onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       >
