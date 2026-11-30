@@ -124,6 +124,9 @@ export function userFacingPasswordResetError(error: unknown, phase: PasswordRese
   }
   const byCode = AUTH_ERRORS_BY_CODE[error.code]
   if (byCode) return byCode
+  if (phase === "request" && error.status === 503) {
+    return "Password reset is temporarily unavailable. Try again later."
+  }
   if (error.status >= 500) {
     return "Something went wrong on our end. Try again."
   }
@@ -138,9 +141,6 @@ export function userFacingPasswordResetError(error: unknown, phase: PasswordRese
   }
   if (phase === "complete" && error.status === 422) {
     return AUTH_ERRORS_BY_STATUS[422]
-  }
-  if (phase === "request" && error.status === 503) {
-    return "Password reset is temporarily unavailable. Try again later."
   }
   if (error.status === 400 || error.status === 422) {
     return AUTH_ERRORS_BY_STATUS[error.status]
