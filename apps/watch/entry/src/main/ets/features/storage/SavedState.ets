@@ -76,7 +76,7 @@ export function restoreState(
       summaryDismissed: kept && state.summaryDismissed,
     };
     return restored;
-  } catch (err) {
+  } catch {
     return fresh;
   }
 }

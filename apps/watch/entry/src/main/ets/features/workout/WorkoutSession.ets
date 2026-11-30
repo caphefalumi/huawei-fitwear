@@ -226,7 +226,7 @@ export class WorkoutSession {
     this.records = this.records
       .filter((old: SetRecord) => old.exercise !== slot.exercise || old.set !== slot.set)
       .concat([record]);
-    const next = this.nextSlot((candidate: Slot) => true);
+    const next = this.nextSlot((_candidate: Slot) => true);
     if (next < 0) {
       this.finish(WorkoutStatus.DONE, now);
       return;
