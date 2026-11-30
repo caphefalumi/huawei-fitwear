@@ -5,6 +5,8 @@ const UI_SAMPLE_STRIDE: number = 5;
 
 @Entry
 @ComponentV2
+// The entry point is loaded by route name ('features/imu/ImuPage'), so nothing references this class.
+// oxlint-disable-next-line no-unused-vars
 struct ImuPage {
   @Local running: boolean = false;
   @Local statusText: string = 'Idle';

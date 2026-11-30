@@ -330,7 +330,7 @@ function fromProto(bytes: string): SyncMessage | undefined {
   let envelope: voochealth.watch.v1.Envelope;
   try {
     envelope = voochealth.watch.v1.Envelope.decode(buffer);
-  } catch (err) {
+  } catch {
     return undefined;
   }
   // The watch only ever receives these. Decoded fields left out read as zero or empty.
@@ -619,7 +619,7 @@ function readMessage(bytes: string): SyncMessage | undefined {
   try {
     const read = fromProto(bytes);
     return read === undefined ? undefined : checkMessage(read);
-  } catch (err) {
+  } catch {
     return undefined;
   }
 }

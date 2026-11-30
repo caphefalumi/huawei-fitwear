@@ -113,7 +113,7 @@ export async function loadAnimation(context: common.Context, id: string): Promis
       fileIo.renameSync(part, path);
     }
     return fileUri.getUriFromPath(path);
-  } catch (err) {
+  } catch {
     hilog.warn(0x0000, 'ExerciseMedia', 'Animation %{public}s unavailable', id);
     return '';
   } finally {

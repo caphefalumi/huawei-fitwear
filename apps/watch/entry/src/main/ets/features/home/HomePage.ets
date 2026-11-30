@@ -67,6 +67,8 @@ function sampleDay(): DayInfo {
 /** The watch app's single screen: W1 normal and workout states, W2–W4 on top. */
 @Entry
 @ComponentV2
+// The entry point is loaded by route name ('features/home/HomePage'), so nothing references this class.
+// oxlint-disable-next-line no-unused-vars
 struct HomePage {
   private readonly store: WatchStore = new WatchStore();
   private readonly homePager: SwiperController = new SwiperController();
