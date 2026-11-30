@@ -35,6 +35,11 @@ updates:
       - dependency-name: "react-dom"
       - dependency-name: "react-native"
       - dependency-name: "react-native-*"
+      # The watch runs the generated code on @ohos/protobufjs, which has no v8 runtime.
+      - dependency-name: "protobufjs"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "protobufjs-cli"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directories: ["/", "/.github/actions/*"]
