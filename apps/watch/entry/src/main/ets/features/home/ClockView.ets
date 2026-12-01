@@ -1,5 +1,10 @@
-import { Palette, TABULAR, Type } from '../common/Ui';
+import { MIN_TARGET, Palette, TABULAR, Type } from '../common/Ui';
 import { FoodDay } from '../quicklog/FoodDay';
+
+/** The phone chip while it offers to connect: a full button to tap. */
+const CONNECT_HEIGHT: number = 38;
+/** The phone chip once it only reports the link. */
+const STATUS_HEIGHT: number = 28;
 
 const WEEKDAYS: string[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS: string[] = [
@@ -86,7 +91,22 @@ export struct ClockView {
   @Event onConnect: () => void = () => {};
   @Event onOpenDemos: () => void = () => {};
 
-  /** Phone link as a small capsule; tapping it connects, or offers to unpair. */
+  /**
+   * Never synced and not looking: connecting is the only thing to do here, so the chip reads as a
+   * button. Once the day's food is shown it stays a capsule, leaving that room to the figures.
+   */
+  private offersConnect(): boolean {
+    return !this.connected && !this.searching && !this.day.hasData;
+  }
+
+  private chipHeight(): number {
+    return this.offersConnect() ? CONNECT_HEIGHT : STATUS_HEIGHT;
+  }
+
+  /**
+   * The phone link. Before the first sync it is a button; otherwise it is a status capsule. Its width follows the screen, and a long phone
+   * name is cut short rather than pushing the capsule into the round edge.
+   */
   @Builder
   phoneChip() {
     Row({ space: 6 }) {
@@ -97,22 +117,28 @@ export struct ClockView {
           .color(Palette.MUTED);
       } else {
         SymbolGlyph($r('sys.symbol.bluetooth'))
-          .fontSize(13)
-          .fontColor([this.connected ? Palette.ACCENT : Palette.MUTED]);
+          .fontSize(this.offersConnect() ? 16 : 13)
+          .fontColor([this.offersConnect() || this.connected ? Palette.ACCENT : Palette.MUTED]);
       }
       Text(this.phoneLabel)
-        .constraintSize({ maxWidth: 104 })
+        .flexShrink(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .fontSize(Type.CAPTION)
+        .fontSize(this.offersConnect() ? Type.BODY : Type.CAPTION)
         .fontWeight(FontWeight.Medium)
-        .fontColor(this.connected ? Palette.TEXT : Palette.MUTED)
+        .fontColor(this.searching ? Palette.MUTED : Palette.TEXT)
     }
-    .height(28)
-    .padding({ left: 10, right: 12 })
-    .borderRadius(14)
+    .height(this.chipHeight())
+    .constraintSize({ maxWidth: '64%' })
+    .padding({ left: 12, right: 14 })
+    .borderRadius(this.chipHeight() / 2)
     .backgroundColor(Palette.SURFACE)
-    .responseRegion({ x: 0, y: -10, width: '100%', height: 48 })
+    .responseRegion({
+      x: 0,
+      y: (this.chipHeight() - MIN_TARGET) / 2,
+      width: '100%',
+      height: MIN_TARGET,
+    })
     .accessibilityGroup(true)
     .accessibilityText(`Phone, ${this.phoneLabel}`)
     .onClick(() => this.onConnect());
