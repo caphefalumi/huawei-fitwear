@@ -121,7 +121,7 @@ export default function workoutSessionTest() {
       expect(session.changeReps(1, 1000)).assertFalse();
     });
 
-    it('keeps a count set by hand while the wrist counts on', 0, () => {
+    it('adds wrist reps on top of a hand correction', 0, () => {
       const session = started();
       session.addCounted(2, 1000);
       expect(session.reps).assertEqual(2);
@@ -129,11 +129,13 @@ export default function workoutSessionTest() {
       session.changeReps(1, 1000);
       expect(session.reps).assertEqual(3);
       expect(session.edits).assertEqual(1);
-      expect(session.addCounted(2, 1000)).assertFalse();
-      expect(session.reps).assertEqual(3);
+      // The wrist keeps counting on top of the corrected number.
+      session.addCounted(2, 1000);
+      expect(session.reps).assertEqual(5);
       expect(session.counted).assertEqual(4);
+      expect(session.manual).assertTrue();
       session.doneSet(2000);
-      expect(session.records[0].reps).assertEqual(3);
+      expect(session.records[0].reps).assertEqual(5);
       // The next set counts from the wrist again.
       session.skipRest(2000);
       expect(session.manual).assertFalse();
@@ -157,7 +159,7 @@ export default function workoutSessionTest() {
       expect(session.applyLive(edit, 1000)).assertTrue();
       expect(session.reps).assertEqual(7);
       session.addCounted(1, 1000);
-      expect(session.reps).assertEqual(7);
+      expect(session.reps).assertEqual(8);
       // Sent again after a drop, or for another set: nothing changes.
       expect(session.applyLive(edit, 1000)).assertFalse();
       const otherSet: LiveReps = {
@@ -182,7 +184,7 @@ export default function workoutSessionTest() {
         manual: true,
       };
       expect(session.applyLive(tied, 1000)).assertFalse();
-      expect(session.reps).assertEqual(8);
+      expect(session.reps).assertEqual(9);
       // Back to the wrist's count, as counted here.
       const wrist: LiveReps = {
         id: 'one',

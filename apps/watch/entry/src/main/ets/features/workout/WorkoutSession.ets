@@ -80,13 +80,13 @@ export class WorkoutSession {
   @Trace paused: boolean = false;
   @Trace askingStillTraining: boolean = false;
   @Trace position: number = 0;
-  /** The count Done set records: the wrist's count until it is edited by hand. */
+  /** The count Done set records: the wrist's count, plus or minus the wearer's corrections. */
   @Trace reps: number = 0;
-  /** What the wrist counted in this set, shown beside a count set by hand. */
+  /** What the wrist counted in this set, before any correction. */
   @Trace counted: number = 0;
   /** Hand edits of this set here or on the phone; a phone edit counts only if it has seen more. */
   @Trace edits: number = 0;
-  /** The count was set by hand, here or on the phone, so the wrist no longer moves it. */
+  /** The count was corrected by hand, here or on the phone; the wrist's reps still add to it. */
   @Trace manual: boolean = false;
   @Trace restLeftMs: number = 0;
   @Trace records: SetRecord[] = [];
@@ -172,7 +172,7 @@ export class WorkoutSession {
   }
 
   /**
-   * A hand edit with the buttons or the crown, which the wrist's count no longer moves.
+   * A hand correction with the buttons or the crown, for when the wrist missed or added a rep.
    * Returns true on the change that first reaches the target, for a single vibration.
    */
   changeReps(delta: number, now: number): boolean {
@@ -185,14 +185,17 @@ export class WorkoutSession {
     return this.setReps(Math.max(0, this.reps + delta));
   }
 
-  /** Reps counted from the wrist. They move the count until it is edited by hand. */
+  /**
+   * Reps counted from the wrist by IMU-RepNet. They always move the count: after a hand
+   * correction they add to the corrected number, so fixing one miscount keeps the model counting.
+   */
   addCounted(delta: number, now: number): boolean {
     if (!this.isCounting()) {
       return false;
     }
     this.lastActivityAt = now;
     this.counted = Math.max(0, this.counted + delta);
-    return this.manual ? false : this.setReps(this.counted);
+    return this.setReps(this.manual ? Math.max(0, this.reps + delta) : this.counted);
   }
 
   /** Takes the phone's hand edit of the set on screen, if it has seen every edit made here. */
