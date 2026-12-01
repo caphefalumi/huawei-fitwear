@@ -66,8 +66,8 @@ export interface SharedSession {
  * The set on screen while it is counted, sent on every change, and by the phone on each hand
  * edit there. Never merged into the session: it is gone once the set is done.
  *
- * A hand edit on either device is the count Done set records: the wrist's count moves it only
- * until then. The edit with more `edits` wins, and the watch wins a tie.
+ * A hand edit on either device corrects the count, and the wrist's later reps add to the
+ * corrected number. The edit with more `edits` wins, and the watch wins a tie.
  */
 export interface LiveReps {
   /** The session the set belongs to. */
@@ -82,7 +82,7 @@ export interface LiveReps {
   counted: number;
   /** Hand edits of this set on either device so far. */
   edits: number;
-  /** `reps` was set by hand, so the wrist's count no longer moves it. */
+  /** `reps` was corrected by hand; the wrist's later reps add to it. */
   manual: boolean;
 }
 

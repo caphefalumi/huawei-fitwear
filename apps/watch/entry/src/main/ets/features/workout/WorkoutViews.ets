@@ -36,8 +36,6 @@ function range(count: number): number[] {
 @ComponentV2
 export struct SetView {
   @Require @Param session: WorkoutSession;
-  /** The watch is counting these reps from the wrist. */
-  @Param autoCounting: boolean = false;
   @Event onViewForm: () => void = () => {};
   /** Records the set; the screen that owns the rep counter adds its last rep first. */
   @Event onDoneSet: () => void = () => {};
@@ -46,26 +44,17 @@ export struct SetView {
     return this.session.exercise.unit === 'seconds';
   }
 
-  /** The count was set by hand and the wrist counted something else, so both are shown. */
-  private showsCounted(): boolean {
-    return this.session.manual && this.autoCounting && this.session.counted !== this.session.reps;
-  }
-
+  /**
+   * The wrist moves the count until the wearer taps + or −; from then on their number is the
+   * set's count. Either way the screen shows one number and no note of where it came from.
+   */
   private caption(): string {
-    const target = `of ${this.session.exercise.reps}${this.isTimed() ? ' s' : ' reps'}`;
-    if (this.showsCounted()) {
-      return `${target} · auto ${this.session.counted}`;
-    }
-    return this.autoCounting ? `${target} · auto` : target;
+    return `of ${this.session.exercise.reps}${this.isTimed() ? ' s' : ' reps'}`;
   }
 
   private spokenCount(): string {
     const unit = this.isTimed() ? 'seconds' : 'reps';
-    const count = `${this.session.reps} of ${this.session.exercise.reps} ${unit}`;
-    if (this.showsCounted()) {
-      return `${count}, set by hand. Your wrist counted ${this.session.counted}`;
-    }
-    return this.autoCounting ? `${count}, counted from your wrist` : count;
+    return `${this.session.reps} of ${this.session.exercise.reps} ${unit}`;
   }
 
   /** Finished sets filled, the current one outlined in accent. */

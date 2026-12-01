@@ -634,7 +634,6 @@ struct HomePage {
           } else {
             SetView({
               session: this.session,
-              autoCounting: this.autoReps.counting,
               onViewForm: () => this.openForm(),
               onDoneSet: () => this.doneSet(),
             });
