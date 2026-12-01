@@ -54,7 +54,6 @@ test("setItems accepts a value or an updater based on the current items", () => 
 
 test("clearDraft drops items and the photo but keeps the meal type and tutorial state", () => {
   useMealClientStore.getState().setMealType("snack")
-  useMealClientStore.getState().dismissTutorial()
   useMealClientStore.getState().setAnalysis([item("oats")], "file://oats.webp", {} as never)
 
   useMealClientStore.getState().clearDraft()
@@ -64,7 +63,6 @@ test("clearDraft drops items and the photo but keeps the meal type and tutorial 
   expect(state.draftImage).toBeNull()
   expect(state.draftImageData).toBeNull()
   expect(state.mealType).toBe("snack")
-  expect(state.tutorialSeen).toBe(true)
 })
 
 test("summary date and meal type can be changed directly", () => {

@@ -105,7 +105,6 @@ beforeEach(() => {
     mealType: "lunch",
     draftImage: null,
     draftImageData: null,
-    tutorialSeen: false,
     summaryDate: localDate(),
   })
   request.mockImplementation(async (path) =>

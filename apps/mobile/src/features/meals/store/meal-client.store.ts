@@ -8,7 +8,6 @@ type MealClientState = {
   mealType: MealType
   draftImage: string | null
   draftImageData: MealImage | null
-  tutorialSeen: boolean
   summaryDate: string
   setAccountId: (accountId: string | null, date: string) => void
   setItems: (update: MealItem[] | ((items: MealItem[]) => MealItem[])) => void
@@ -17,7 +16,6 @@ type MealClientState = {
   setAnalysis: (items: MealItem[], imageUri: string, image: MealImage) => void
   clearDraft: () => void
   setSummaryDate: (date: string) => void
-  dismissTutorial: () => void
 }
 
 export const useMealClientStore = create<MealClientState>((set) => ({
@@ -26,7 +24,6 @@ export const useMealClientStore = create<MealClientState>((set) => ({
   mealType: "lunch",
   draftImage: null,
   draftImageData: null,
-  tutorialSeen: false,
   summaryDate: "",
   setAccountId: (accountId, date) =>
     set((state) =>
@@ -50,5 +47,4 @@ export const useMealClientStore = create<MealClientState>((set) => ({
   setAnalysis: (items, draftImage, draftImageData) => set({ items, draftImage, draftImageData }),
   clearDraft: () => set({ items: [], draftImage: null, draftImageData: null }),
   setSummaryDate: (summaryDate) => set({ summaryDate }),
-  dismissTutorial: () => set({ tutorialSeen: true }),
 }))

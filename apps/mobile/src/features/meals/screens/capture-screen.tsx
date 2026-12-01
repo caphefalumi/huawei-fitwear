@@ -2,23 +2,34 @@ import { useMutation } from "@tanstack/react-query"
 import { Image } from "expo-image"
 import { router } from "expo-router"
 import { useIsFocused } from "expo-router/react-navigation"
+import { StatusBar } from "expo-status-bar"
+import { SymbolView, type SymbolViewProps } from "expo-symbols"
 import { useEffect, useRef, useState } from "react"
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native"
+import {
+  ActivityIndicator,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native"
 import { KeyboardAvoidingView } from "react-native-keyboard-controller"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { BackHeader, Button } from "@/components/ui"
+import { Button } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { Sheet } from "@/components/ui/sheet"
 import { pickImage, prepareMealImage, type PickedImage } from "@/features/camera"
 import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { captureException, posthog } from "@/lib/analytics/posthog"
 import { ApiError, apiErrorMessage } from "@/lib/api/client"
+import { useDeviceFlag } from "@/lib/storage/device-flags"
 import { Palette as C } from "@/theme"
 
 import { analyzeMeal, lookupBarcodeFood, uploadMealPhoto } from "../api/meals-api"
 import { BarcodeResultSheet, type BarcodeResult } from "../components/barcode-result-sheet"
-import { icons } from "../components/meals-ui"
 import { useMeals } from "../hooks/meals-hooks"
 import { useMealCamera } from "./meal-camera"
 import { scanMealPhoto } from "./scan-meal-photo"
@@ -38,10 +49,48 @@ function lookupCode(data: string, compressedUpc: boolean) {
   return `${system}${a}${b}${c}${d}${e}0000${last}${check}`
 }
 
+const ON_DARK = "#FFFFFF"
+
+/** A symbol over an optional short label, for the actions around the camera. */
+function CameraAction({
+  icon,
+  label,
+  caption,
+  onPress,
+  disabled,
+  selected,
+  style,
+}: {
+  icon: SymbolViewProps["name"]
+  label: string
+  caption?: string
+  onPress: () => void
+  disabled?: boolean
+  selected?: boolean
+  style?: StyleProp<ViewStyle>
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.action, disabled && styles.inactive, style]}
+    >
+      <View style={[styles.actionCircle, selected && styles.actionSelected]}>
+        <SymbolView name={icon} size={22} tintColor={selected ? "#000000" : ON_DARK} />
+      </View>
+      {caption ? <Text style={styles.actionCaption}>{caption}</Text> : null}
+    </Pressable>
+  )
+}
+
 export function MealCaptureScreen() {
   const insets = useSafeAreaInsets()
   const focused = useIsFocused()
-  const { tutorialSeen, dismissTutorial, setAnalysis, setDraftPhoto, items } = useMeals()
+  const { setAnalysis, setDraftPhoto, items } = useMeals()
+  // null until the saved flag is read, so the tips never flash for someone who has seen them.
+  const [tipsSeen, markTipsSeen] = useDeviceFlag("mealCaptureTipsSeen")
   const [description, setDescription] = useState("")
   const [image, setImage] = useState<PickedImage | null>(null)
   const [barcodePreview, setBarcodePreview] = useState<BarcodeResult | null>(null)
@@ -72,9 +121,12 @@ export function MealCaptureScreen() {
   const request = useRef(0)
   const uploadedPhoto = useRef<{ image: PickedImage; photoId: string } | null>(null)
   const [cameraFailed, setCameraFailed] = useState(false)
+  const [torch, setTorch] = useState(false)
+  const [tipsOpen, setTipsOpen] = useState(false)
   const camera = useMealCamera({
     active: focused && !image && !cameraFailed,
-    scan: focused && tutorialSeen && !image && !barcodeOpen && !cameraFailed,
+    scan: focused && tipsSeen === true && !tipsOpen && !image && !barcodeOpen && !cameraFailed,
+    torch,
     onBarcode: scanBarcode,
     onError: (cause) => {
       captureException(cause)
@@ -117,7 +169,7 @@ export function MealCaptureScreen() {
   async function scanBarcode(data: string, compressedUpc: boolean) {
     if (
       !focused ||
-      !tutorialSeen ||
+      !tipsSeen ||
       image ||
       barcodeOpen ||
       pickingPhoto.current ||
@@ -235,6 +287,19 @@ export function MealCaptureScreen() {
       pickingPhoto.current = false
     }
   }
+  function enterManually() {
+    dismissBarcode()
+    if (image) {
+      const photoId =
+        uploadedPhoto.current?.image === image ? uploadedPhoto.current.photoId : undefined
+      setDraftPhoto(image.uri, { photoId })
+    }
+    router.push("/meal")
+  }
+  function closeTips() {
+    if (!tipsSeen) markTipsSeen()
+    setTipsOpen(false)
+  }
   async function analyze() {
     if (!image || busy) return
     if (items.length) {
@@ -280,186 +345,162 @@ export function MealCaptureScreen() {
   }
 
   const cameraGranted = camera.cameraGranted && camera.cameraAvailable && !cameraFailed
+  const live = !image && cameraGranted && Platform.OS !== "web"
 
   return (
     <>
+      {focused ? <StatusBar style="light" /> : null}
       <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
         {/* Inset padding must not live on KeyboardAvoidingView; its padding behavior overwrites paddingBottom. */}
         <View
-          style={[
-            styles.screen,
-            { paddingTop: 12 + insets.top, paddingBottom: 16 + insets.bottom },
-          ]}
+          style={[styles.screen, { paddingTop: 8 + insets.top, paddingBottom: 12 + insets.bottom }]}
         >
-          <BackHeader label="Meals" onPress={() => router.back()} />
-
-          <View style={styles.heading}>
+          <View style={styles.topBar}>
+            <CameraAction
+              icon={{ ios: "xmark", android: "close", web: "close" }}
+              label="Close"
+              onPress={() => router.back()}
+            />
             <Text accessibilityRole="header" style={styles.title}>
               Capture Meal
             </Text>
-            <Text style={styles.subtitle}>Capture food or drinks.</Text>
+            <CameraAction
+              icon={{ ios: "questionmark", android: "question_mark", web: "question_mark" }}
+              label="Photo tips"
+              onPress={() => setTipsOpen(true)}
+            />
           </View>
 
-          <View style={styles.previewWrap}>
+          <View style={styles.preview}>
             {image ? (
+              <Image
+                accessible
+                accessibilityLabel="Selected meal photo"
+                source={{ uri: image.uri }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+              />
+            ) : live ? (
               <>
-                <Image
-                  accessible
-                  accessibilityLabel="Selected meal photo"
-                  source={{ uri: image.uri }}
-                  style={styles.preview}
-                  contentFit="cover"
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Retake photo"
-                  onPress={retakePhoto}
-                  style={styles.retake}
-                >
-                  <Image
-                    accessible={false}
-                    source={icons.switchCamera}
-                    style={styles.retakeIcon}
-                    contentFit="contain"
-                  />
-                </Pressable>
-              </>
-            ) : !cameraGranted || Platform.OS === "web" ? (
-              <View style={styles.preview}>
-                <View style={styles.circle}>
-                  <Image
-                    accessible={false}
-                    source={icons.utensils}
-                    style={styles.circleIcon}
-                    contentFit="contain"
-                  />
-                  <Text style={styles.circleTitle}>
-                    {Platform.OS === "web"
-                      ? "Take or choose a photo"
-                      : cameraFailed || !camera.cameraAvailable
-                        ? "Camera unavailable"
-                        : "Camera access needed"}
-                  </Text>
-                  <Text style={styles.circleNote}>
-                    You can also choose a photo from your library.
-                  </Text>
-                </View>
-                {camera.cameraAvailable && !cameraFailed && !camera.cameraGranted ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Allow camera access"
-                    onPress={camera.requestPermission}
-                    style={styles.permissionButton}
-                  >
-                    <Text style={styles.permissionLabel}>Allow camera access</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.preview}>
                 {camera.preview}
                 <View pointerEvents="none" style={styles.guide}>
-                  <View style={[styles.guideCorner, styles.guideTL]} />
-                  <View style={[styles.guideCorner, styles.guideTR]} />
-                  <View style={[styles.guideCorner, styles.guideBL]} />
-                  <View style={[styles.guideCorner, styles.guideBR]} />
-                  <View style={styles.guideCircle}>
-                    <Image
-                      accessible={false}
-                      source={icons.utensils}
-                      style={styles.circleIcon}
-                      contentFit="contain"
-                    />
-                    <Text style={styles.circleTitle}>Place food or drink here</Text>
-                    <Text style={styles.circleNote}>Take a photo or center a barcode</Text>
+                  <View style={styles.frame}>
+                    <View style={[styles.corner, styles.cornerTL]} />
+                    <View style={[styles.corner, styles.cornerTR]} />
+                    <View style={[styles.corner, styles.cornerBL]} />
+                    <View style={[styles.corner, styles.cornerBR]} />
                   </View>
-                  <View style={styles.guideRuler}>
-                    <Image
-                      accessible={false}
-                      source={icons.ruler}
-                      style={styles.guideRulerIcon}
-                      contentFit="contain"
-                    />
-                    <Text style={styles.guideRulerText}>Place 15 cm ruler beside plate or cup</Text>
-                  </View>
+                  <Text style={styles.hint}>Frame your meal or a barcode</Text>
                 </View>
+                <CameraAction
+                  icon={
+                    torch
+                      ? { ios: "bolt.fill", android: "flash_on", web: "flash_on" }
+                      : { ios: "bolt.slash.fill", android: "flash_off", web: "flash_off" }
+                  }
+                  label="Flashlight"
+                  selected={torch}
+                  onPress={() => setTorch((on) => !on)}
+                  style={styles.torch}
+                />
+              </>
+            ) : (
+              <View style={styles.empty}>
+                <SymbolView
+                  name={{ ios: "camera.fill", android: "photo_camera", web: "photo_camera" }}
+                  size={40}
+                  tintColor={ON_DARK}
+                />
+                <Text style={styles.emptyTitle}>
+                  {Platform.OS === "web"
+                    ? "Take or choose a photo"
+                    : cameraFailed || !camera.cameraAvailable
+                      ? "Camera unavailable"
+                      : "Camera access needed"}
+                </Text>
+                <Text style={styles.emptyNote}>You can also choose a photo from your library.</Text>
+                {camera.cameraAvailable && !cameraFailed && !camera.cameraGranted ? (
+                  <Button
+                    label="Allow camera access"
+                    onPress={() => void camera.requestPermission?.()}
+                  />
+                ) : null}
               </View>
             )}
-          </View>
-
-          <View style={styles.bottom}>
+            {busy ? (
+              <View accessibilityLiveRegion="polite" style={styles.analyzing}>
+                <ActivityIndicator size="large" color={ON_DARK} />
+                <Text style={styles.emptyTitle}>Analyzing your meal…</Text>
+              </View>
+            ) : null}
             {error ? (
-              <Text accessibilityRole="alert" numberOfLines={2} style={styles.error}>
+              <Text accessibilityRole="alert" style={styles.error}>
                 {error} Manual entry remains available.
               </Text>
             ) : null}
-            <View style={styles.shutterRow}>
-              <View style={styles.sideSlot} />
+          </View>
+
+          {image ? (
+            <View style={styles.review}>
+              <TextInput
+                accessibilityLabel="Optional meal description"
+                value={description}
+                onChangeText={setDescription}
+                editable={!busy}
+                placeholder="Add details (ingredients, size)"
+                placeholderTextColor="rgba(255,255,255,0.55)"
+                keyboardAppearance="dark"
+                maxLength={120}
+                returnKeyType="done"
+                style={styles.description}
+              />
+              <Button label="Analyze photo" disabled={busy} busy={busy} onPress={analyze} />
+              <View style={styles.links}>
+                <Pressable
+                  accessibilityLabel="Retake photo"
+                  disabled={busy}
+                  onPress={retakePhoto}
+                  style={[styles.link, busy && styles.inactive]}
+                >
+                  <Text style={styles.linkLabel}>Retake</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel="Enter meal manually"
+                  onPress={enterManually}
+                  style={styles.link}
+                >
+                  <Text style={styles.linkLabel}>Enter manually</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.footnote}>
+                Analyze sends this photo and your details to the cloud model. Review the estimates;
+                they are not medical measurements.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.controls}>
+              <CameraAction
+                icon={{ ios: "photo.on.rectangle", android: "photo_library", web: "photo_library" }}
+                label="Choose from library"
+                caption="Library"
+                onPress={selectLibrary}
+              />
               <Pressable
-                accessibilityRole="button"
                 accessibilityLabel="Take meal photo"
-                disabled={busy || (!image && !cameraGranted)}
-                style={styles.shutterRing}
-                onPress={image ? retakePhoto : takePhoto}
+                disabled={!cameraGranted}
+                style={[styles.shutterRing, !cameraGranted && styles.inactive]}
+                onPress={takePhoto}
               >
                 <View style={styles.shutter} />
               </Pressable>
-              <View style={[styles.sideSlot, styles.sideSlotRight]}>
-                <Pressable
-                  accessibilityLabel="Choose from library"
-                  disabled={busy}
-                  onPress={selectLibrary}
-                  style={styles.libraryIconButton}
-                  hitSlop={8}
-                >
-                  <Image
-                    accessible={false}
-                    source={icons.images}
-                    style={styles.libraryIcon}
-                    contentFit="contain"
-                  />
-                </Pressable>
-              </View>
+              <CameraAction
+                icon={{ ios: "square.and.pencil", android: "edit_square", web: "edit_square" }}
+                label="Enter meal manually"
+                caption="Manual"
+                onPress={enterManually}
+              />
             </View>
-            <TextInput
-              accessibilityLabel="Optional meal description"
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Add details (e.g. ingredients, size)."
-              placeholderTextColor={C.textMuted}
-              maxLength={120}
-              returnKeyType="done"
-              style={styles.description}
-            />
-            <Text numberOfLines={2} style={styles.footnote}>
-              Only when you tap Analyze, your selected photo and description are sent to the
-              configured cloud model. Estimates must be reviewed; no wearable or medical
-              measurements are inferred.
-            </Text>
-            <Button
-              label="Analyze photo"
-              disabled={!image || busy}
-              busy={busy}
-              onPress={analyze}
-              style={styles.compactButton}
-            />
-            <Button
-              variant="secondary"
-              label="Enter meal manually"
-              onPress={() => {
-                dismissBarcode()
-                if (image) {
-                  const photoId =
-                    uploadedPhoto.current?.image === image
-                      ? uploadedPhoto.current.photoId
-                      : undefined
-                  setDraftPhoto(image.uri, { photoId })
-                }
-                router.push("/meal")
-              }}
-              style={styles.compactButton}
-            />
-          </View>
+          )}
         </View>
       </KeyboardAvoidingView>
 
@@ -471,7 +512,7 @@ export function MealCaptureScreen() {
         onReview={openBarcodeItem}
       />
 
-      <Sheet visible={!tutorialSeen} title="Capture your meal" onClose={dismissTutorial}>
+      <Sheet visible={tipsSeen === false || tipsOpen} title="Capture your meal" onClose={closeTips}>
         <View style={styles.tutorialSteps}>
           {TUTORIAL_STEPS.map((step, index) => (
             <View key={step.title} style={styles.tutorialStep}>
@@ -485,233 +526,142 @@ export function MealCaptureScreen() {
             </View>
           ))}
         </View>
-        <Pressable style={styles.primary} onPress={dismissTutorial}>
-          <Text style={styles.primaryLabel}>Got it</Text>
-        </Pressable>
+        <Button label="Got it" onPress={closeTips} />
       </Sheet>
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  keyboard: {
-    flex: 1,
-    backgroundColor: C.background,
+  keyboard: { flex: 1, backgroundColor: "#000000" },
+  screen: { flex: 1, paddingHorizontal: 16, gap: 16 },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { fontSize: 17, fontWeight: "600", color: ON_DARK },
+  action: { minWidth: 64, alignItems: "center", gap: 6 },
+  actionCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  screen: {
-    flex: 1,
-    paddingHorizontal: 24,
-    gap: 10,
-  },
-  heading: {
-    gap: 2,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "400",
-    color: C.text,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: C.textMuted,
-  },
-  previewWrap: {
-    flex: 1,
-    minHeight: 200,
-  },
+  actionSelected: { backgroundColor: ON_DARK },
+  actionCaption: { fontSize: 12, fontWeight: "500", color: ON_DARK },
+  inactive: { opacity: 0.4 },
   preview: {
     flex: 1,
-    borderRadius: 18,
-    backgroundColor: "#2B2724",
-    alignItems: "center",
+    minHeight: 160,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: "#1C1B1A",
     justifyContent: "center",
-    gap: 12,
     overflow: "hidden",
   },
-  retake: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
+  guide: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: 20 },
+  frame: { width: "78%", aspectRatio: 1, maxHeight: "70%" },
+  corner: { position: "absolute", width: 36, height: 36, borderColor: ON_DARK },
+  cornerTL: {
+    top: 0,
+    left: 0,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderTopLeftRadius: 18,
   },
-  retakeIcon: {
-    width: 20,
-    height: 20,
+  cornerTR: {
+    top: 0,
+    right: 0,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
+    borderTopRightRadius: 18,
   },
-  circle: {
-    minWidth: 160,
-    minHeight: 160,
-    padding: 16,
-    borderRadius: 80,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "rgba(255,255,255,0.28)",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
+  cornerBL: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomLeftRadius: 18,
   },
-  circleIcon: {
-    width: 26,
-    height: 26,
+  cornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    borderBottomRightRadius: 18,
   },
-  circleTitle: {
-    fontSize: 12,
-    textAlign: "center",
-    fontWeight: "500",
-    color: "rgba(255,255,255,0.92)",
-  },
-  circleNote: {
-    fontSize: 10,
-    textAlign: "center",
-    color: "rgba(255,255,255,0.45)",
-  },
-  permissionButton: {
-    paddingVertical: 10,
+  hint: {
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: C.accent,
-  },
-  permissionLabel: {
+    paddingVertical: 8,
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: "rgba(0,0,0,0.55)",
     fontSize: 13,
-    fontWeight: "600",
-    color: C.onAccent,
+    fontWeight: "500",
+    color: ON_DARK,
   },
-  bottom: {
-    gap: 8,
+  torch: { position: "absolute", top: 8, right: 0 },
+  empty: { alignItems: "center", gap: 10, paddingHorizontal: 32 },
+  emptyTitle: { fontSize: 17, fontWeight: "600", textAlign: "center", color: ON_DARK },
+  emptyNote: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+    color: "rgba(255,255,255,0.65)",
   },
-  error: {
-    fontSize: 11,
-    lineHeight: 15,
-    color: C.accent,
-  },
-  shutterRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  sideSlot: {
-    width: 56,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sideSlotRight: {
-    alignItems: "flex-end",
-  },
-  libraryIconButton: {
-    padding: 10,
-  },
-  shutterRing: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1,
-    borderColor: "rgba(157,35,50,0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  shutter: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: C.accent,
-  },
-  libraryIcon: {
-    width: 22,
-    height: 22,
-  },
-  guide: {
+  analyzing: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.22)",
-    gap: 12,
+    gap: 14,
+    backgroundColor: "rgba(0,0,0,0.6)",
   },
-  guideCircle: {
-    minWidth: 192,
-    minHeight: 192,
-    padding: 16,
-    borderRadius: 96,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "rgba(255,255,255,0.6)",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
+  error: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    bottom: 12,
+    padding: 12,
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: C.surface,
+    fontSize: 13,
+    lineHeight: 18,
+    color: C.accent,
   },
-  guideRuler: {
+  controls: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "rgba(255,255,255,0.6)",
-    backgroundColor: "rgba(0,0,0,0.35)",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
   },
-  guideRulerIcon: {
-    width: 20,
-    height: 20,
+  shutterRing: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 4,
+    borderColor: ON_DARK,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  guideRulerText: {
-    fontSize: 11,
-    color: "rgba(255,255,255,0.85)",
-  },
-  guideCorner: {
-    position: "absolute",
-    width: 26,
-    height: 26,
-    borderColor: "rgba(255,255,255,0.55)",
-  },
-  guideTL: {
-    top: 14,
-    left: 14,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-  },
-  guideTR: {
-    top: 14,
-    right: 14,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
-  },
-  guideBL: {
-    bottom: 14,
-    left: 14,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
-  },
-  guideBR: {
-    bottom: 14,
-    right: 14,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-  },
+  shutter: { width: 60, height: 60, borderRadius: 30, backgroundColor: ON_DARK },
+  review: { gap: 10 },
   description: {
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: C.border,
-    backgroundColor: C.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
-    color: C.text,
-  },
-  footnote: {
-    fontSize: 10,
-    lineHeight: 14,
-    color: C.textMuted,
-  },
-  compactButton: {
-    minHeight: 46,
+    minHeight: 48,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 14,
     paddingVertical: 12,
+    fontSize: 15,
+    color: ON_DARK,
+  },
+  links: { flexDirection: "row", justifyContent: "space-between" },
+  link: { paddingHorizontal: 8, alignItems: "center" },
+  linkLabel: { fontSize: 15, fontWeight: "600", color: ON_DARK },
+  footnote: {
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: "center",
+    color: "rgba(255,255,255,0.55)",
   },
   tutorialSteps: {
     gap: 14,
@@ -747,19 +697,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: C.textMuted,
-  },
-  primary: {
-    minHeight: 52,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    backgroundColor: C.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: C.onAccent,
   },
 })
