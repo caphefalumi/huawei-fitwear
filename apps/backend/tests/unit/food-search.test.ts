@@ -51,6 +51,8 @@ describe("D1 food knowledge base", () => {
       fatPer100G: 2.5,
       servingSize: 600,
       densityGMl: 1,
+      imageUrl: null,
+      imageCredit: null,
     })
     // 42 kcal per 100 g at 1.04 g/ml, and a 390 g bottle.
     expect(await Foods.byId("kb-coca_cola", d1)).toMatchObject({
