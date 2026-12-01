@@ -4,7 +4,7 @@ import { ButtonKind, Palette, SymbolBadge, TABULAR, Type, WatchButton } from '..
 import { FavoriteMeal } from '../link/SyncProtocol';
 import { FoodDay, UNDO_WINDOW_MS } from './FoodDay';
 
-/** W1e: one favorite per page, tap to log, 5 seconds to undo. */
+/** W1e Log meal: the meals logged most often on the phone, one per page, 5 seconds to undo. */
 @ComponentV2
 export struct QuickLogView {
   @Require @Param day: FoodDay;
@@ -53,7 +53,7 @@ export struct QuickLogView {
   foodCard(food: FavoriteMeal) {
     Column({ space: 6 }) {
       Column({ space: 2 }) {
-        Text('Quick log')
+        Text('Log meal')
           .fontSize(Type.CAPTION)
           .fontWeight(FontWeight.Medium)
           .fontColor(Palette.ACCENT)
@@ -119,11 +119,11 @@ export struct QuickLogView {
       if (this.day.favorites.length === 0) {
         Column({ space: 8 }) {
           SymbolBadge({ icon: $r('sys.symbol.fork_knife') })
-          Text('No favorites yet')
+          Text('No meals yet')
             .fontSize(Type.HEADLINE)
             .fontWeight(FontWeight.Bold)
             .fontColor(Palette.TEXT)
-          Text(this.day.hasData ? 'Log a meal on your phone first' : 'Open the phone app')
+          Text(this.day.hasData ? 'Meals you log on your phone show up here' : 'Open the phone app')
             .width('70%')
             .fontSize(Type.CAPTION)
             .fontColor(Palette.MUTED)

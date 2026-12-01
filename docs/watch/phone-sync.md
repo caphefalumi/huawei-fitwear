@@ -219,7 +219,7 @@ got the MTU event.
 | 4  | Count reps on the watch during a set.                              | The phone's count follows within about 1 s.                         |
 | 5  | During a set, change the count on the phone, keep moving, then tap Done set on the watch. Then change it on the watch and tap Done set on the phone. | Each edit shows on the other device within 1 s and the wrist does not move it; the wrist's count shows beside it; the set is logged with the edited count. |
 | 6  | Add, edit and delete a meal on the phone.                          | The watch's calories and macro bars match within 2 s (a delete waits for its 5 s undo). |
-| 7  | Quick log a favorite on the watch, then wait 10 s.                 | It appears on the phone once, and the watch's total counts it once. |
+| 7  | Log a meal from **Log meal** on the watch, then wait 10 s.         | It appears on the phone once, and the watch's total counts it once. |
 | 8  | Walk out of range for more than 2 minutes, then come back.         | It reconnects by itself within about 10 s, and changes made meanwhile sync. |
 | 9  | Turn Bluetooth off and on on the phone.                            | It reconnects, with no duplicate sets or meals.                     |
 | 10 | Lock the phone during a workout and train 5 minutes on the watch.  | Sets reach the phone while it is locked.                            |

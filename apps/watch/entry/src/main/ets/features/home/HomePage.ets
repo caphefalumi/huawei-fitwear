@@ -3,7 +3,7 @@ import { BusinessError, power } from '@kit.BasicServicesKit';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import BuildProfile from 'BuildProfile';
-import { NO_PLAN, SAMPLE_DAY, SAMPLE_PLAN } from '../common/SampleData';
+import { NO_PLAN, SAMPLE_PLAN } from '../common/SampleData';
 import { LinkState, PhoneLink, PhoneLinkHandlers } from '../link/PhoneLink';
 import {
   DayInfo,
@@ -48,20 +48,6 @@ const FOOD_RETRY_MS: number = 60000;
 
 function initialPlan(): WorkoutPlan {
   return BuildProfile.DEBUG ? SAMPLE_PLAN : NO_PLAN;
-}
-
-/** Debug builds can be tried without a phone; release builds show only the phone's figures. */
-function sampleDay(): DayInfo {
-  return {
-    date: isoDay(Date.now()),
-    owner: SAMPLE_DAY.owner,
-    kcalTarget: SAMPLE_DAY.kcalTarget,
-    kcalEaten: SAMPLE_DAY.kcalEaten,
-    target: SAMPLE_DAY.target,
-    eaten: SAMPLE_DAY.eaten,
-    favorites: SAMPLE_DAY.favorites,
-    applied: [],
-  };
 }
 
 /** The watch app's single screen: W1 normal and workout states, W2–W4 on top. */
@@ -141,7 +127,6 @@ struct HomePage {
       this.interrupt();
       this.startLink();
     }
-    this.useSampleDay();
     this.startTicker();
   }
 
@@ -405,12 +390,6 @@ struct HomePage {
     }
   }
 
-  private useSampleDay(): void {
-    if (BuildProfile.DEBUG && !this.day.hasData) {
-      this.day.apply(sampleDay());
-    }
-  }
-
   private startTicker(): void {
     if (this.ticker === -1) {
       this.ticker = setInterval(() => this.tick(), TICK_MS);
@@ -433,7 +412,6 @@ struct HomePage {
     this.phonePlanKey = '';
     this.session = new WorkoutSession(initialPlan());
     this.day = new FoodDay();
-    this.useSampleDay();
     this.summaryDismissed = false;
     this.homePage = CLOCK_PAGE;
     this.consented = false;
@@ -482,7 +460,7 @@ struct HomePage {
       this.unpairing = '';
       return true;
     }
-    // On Quick log a left-to-right swipe means "previous food", never "exit".
+    // On Log meal a left-to-right swipe means "previous food", never "exit".
     return this.homePage === QUICK_LOG_PAGE;
   }
 

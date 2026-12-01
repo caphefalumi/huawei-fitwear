@@ -1,4 +1,4 @@
-import { DayInfo, WorkoutPlan } from '../link/SyncProtocol';
+import { WorkoutPlan } from '../link/SyncProtocol';
 
 /** Shown until the phone sends its plan. */
 export const NO_PLAN: WorkoutPlan = { name: '', minutes: 0, exercises: [] };
@@ -40,17 +40,3 @@ export const SAMPLE_PLAN: WorkoutPlan = {
   ],
 };
 
-/** Debug builds only, like SAMPLE_PLAN. The date is filled in when it is used. */
-export const SAMPLE_DAY: DayInfo = {
-  date: '',
-  owner: 'sample',
-  kcalTarget: 2000,
-  kcalEaten: 760,
-  target: { protein: 120, carbs: 220, fat: 65 },
-  eaten: { protein: 66, carbs: 154, fat: 23 },
-  favorites: [
-    { ref: 'sample-1', name: 'Chicken rice', kcal: 520, protein: 35, carbs: 60, fat: 12 },
-    { ref: 'sample-2', name: 'Beef pho', kcal: 450, protein: 30, carbs: 55, fat: 11 },
-  ],
-  applied: [],
-};
