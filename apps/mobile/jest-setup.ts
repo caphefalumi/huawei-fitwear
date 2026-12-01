@@ -17,3 +17,9 @@ jest.mock("react-native-gesture-handler", () => {
     useSimultaneousGestures: jest.fn(),
   }
 })
+
+// The 3D meal-scan scene needs a GL context Jest doesn't have; the copy around it is still tested.
+jest.mock("@/features/meals/components/meal-scan/meal-scan-scene", () => ({
+  __esModule: true,
+  default: () => null,
+}))
