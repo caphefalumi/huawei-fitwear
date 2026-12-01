@@ -39,4 +39,3 @@ export const SAMPLE_PLAN: WorkoutPlan = {
     { key: 'pec-deck', name: 'Pec deck', sets: 3, reps: 12, unit: 'reps', rest: 60, superset: '' },
   ],
 };
-
