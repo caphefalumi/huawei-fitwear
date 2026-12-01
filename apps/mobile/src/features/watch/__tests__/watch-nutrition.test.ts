@@ -88,6 +88,26 @@ const log = { id: "log-1", ref: "m1", owner: "user-1", at: Date.parse("2026-03-0
 
 const NONE = { protein: 0, carbs: 0, fat: 0 }
 
+describe("a new account with no meals logged", () => {
+  it("sends an empty meal list that stays a list over the radio", async () => {
+    jest.mocked(fetchMealSummary).mockResolvedValue({
+      targetDate: "2026-03-02",
+      targets: null,
+      consumed: { caloriesKcal: 0, proteinG: 0, carbsG: 0, fatG: 0 },
+    } as never)
+    const day = await nutrition().day()
+    expect(day).toMatchObject({ kcalTarget: 0, kcalEaten: 0, favorites: [] })
+
+    const [frame] = encodeFrames({ t: "day", day: day! }, 2000, 1)
+    const bytes = frame!.slice(frame!.indexOf("#", 1) + 1)
+    const { Envelope } = voochealth.watch.v1
+    const sent = Envelope.decode(Uint8Array.from(bytes, (char) => char.charCodeAt(0))).day
+    // A missing list means "unchanged", and the watch would keep the one it holds.
+    expect(sent?.favorites).toBeTruthy()
+    expect(sent?.favorites?.favorites).toEqual([])
+  })
+})
+
 /** A whole day, as nutrition.ts builds it, with what a test cares about. */
 const wireDay = (over: Partial<WireDay>): WireDay => ({
   date: "2026-03-02",
