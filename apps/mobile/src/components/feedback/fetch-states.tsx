@@ -1,18 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AccessibilityInfo, ActivityIndicator, StyleSheet, Text, View } from "react-native"
-import Animated, {
-  Easing,
-  FadeIn,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated"
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
-import { Motion } from "@/theme/motion"
 
 export function LoadingSkeleton({
   label = "Loading",
@@ -27,48 +17,20 @@ export function LoadingSkeleton({
     const timer = setTimeout(() => setVisible(true), 250)
     return () => clearTimeout(timer)
   }, [label, rows])
-  const reduced = useReducedMotion()
   if (!visible) return null
-  const lines = Array.from({ length: rows }, (_, index) => (
-    <View
-      key={index}
-      style={[
-        styles.skeletonLine,
-        index === 0 && styles.skeletonHeading,
-        { width: index === 1 ? "72%" : "100%" },
-      ]}
-    />
-  ))
-  // Under Reduce Motion the lines hold still.
-  return reduced ? (
-    <View accessibilityLabel={label} accessibilityLiveRegion="polite" style={styles.skeleton}>
-      {lines}
-    </View>
-  ) : (
-    <PulsingSkeleton label={label}>{lines}</PulsingSkeleton>
-  )
-}
-
-/** Placeholder lines that breathe while content loads, as iOS and Material skeletons do. */
-function PulsingSkeleton({ label, children }: { label: string; children: ReactNode }) {
-  const pulse = useSharedValue(1)
-  useEffect(() => {
-    pulse.value = withRepeat(
-      withTiming(0.45, { duration: 900, easing: Easing.inOut(Easing.quad) }),
-      -1,
-      true,
-    )
-  }, [pulse])
-  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }))
   return (
-    <Animated.View
-      entering={FadeIn.duration(Motion.duration.fast)}
-      accessibilityLabel={label}
-      accessibilityLiveRegion="polite"
-      style={[styles.skeleton, pulseStyle]}
-    >
-      {children}
-    </Animated.View>
+    <View accessibilityLabel={label} accessibilityLiveRegion="polite" style={styles.skeleton}>
+      {Array.from({ length: rows }, (_, index) => (
+        <View
+          key={index}
+          style={[
+            styles.skeletonLine,
+            index === 0 && styles.skeletonHeading,
+            { width: index === 1 ? "72%" : "100%" },
+          ]}
+        />
+      ))}
+    </View>
   )
 }
 
@@ -111,14 +73,9 @@ export function FetchErrorState({
   }
   if (recovered) {
     return (
-      <Animated.View
-        entering={FadeIn.duration(Motion.duration.base)}
-        accessibilityRole="summary"
-        accessibilityLiveRegion="polite"
-        style={styles.success}
-      >
+      <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={styles.success}>
         <Text style={styles.successTitle}>{retrySuccessMessage}</Text>
-      </Animated.View>
+      </View>
     )
   }
   return (
@@ -137,7 +94,6 @@ export function FetchErrorState({
           accessibilityState={{ disabled: busy || retrying, busy: busy || retrying }}
           disabled={busy || retrying}
           onPress={() => void runRetry()}
-          pressScale={Motion.pressScale}
           style={styles.retry}
         >
           {busy || retrying ? (

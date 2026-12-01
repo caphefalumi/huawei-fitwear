@@ -66,9 +66,6 @@ function AccountProviders({ children }: PropsWithChildren) {
   )
 }
 
-/** Task screens rise from the bottom, as modals do on iOS and Android, instead of pushing in. */
-const MODAL_OPTIONS = { animation: "slide_from_bottom" } as const
-
 function RootNavigator() {
   const { user, loading } = useAuth()
   if (loading) return null
@@ -86,7 +83,7 @@ function RootNavigator() {
           <Stack.Screen name="(settings)/developer-options" />
           <Stack.Screen name="(details)/nutrition" />
           <Stack.Screen name="(details)/progress" />
-          <Stack.Screen name="(modals)/capture" options={MODAL_OPTIONS} />
+          <Stack.Screen name="(modals)/capture" />
           <Stack.Screen name="(workout)/chest-plan" />
           <Stack.Screen name="(workout)/exercise-guide" />
           <Stack.Screen name="(workout)/exercise-preferences" />
@@ -100,9 +97,9 @@ function RootNavigator() {
           <Stack.Screen name="(details)/injuries" />
           <Stack.Screen name="(details)/meal" />
           <Stack.Screen name="(details)/meals-history" />
-          <Stack.Screen name="(modals)/add-item" options={MODAL_OPTIONS} />
-          <Stack.Screen name="(modals)/review-item" options={MODAL_OPTIONS} />
-          <Stack.Screen name="(modals)/replace-food" options={MODAL_OPTIONS} />
+          <Stack.Screen name="(modals)/add-item" />
+          <Stack.Screen name="(modals)/review-item" />
+          <Stack.Screen name="(modals)/replace-food" />
           <Stack.Screen name="(details)/watch" />
         </Stack.Protected>
         <Stack.Protected guard={!user} redirectTo={APP_ROUTES.home}>

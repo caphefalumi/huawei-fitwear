@@ -8,15 +8,12 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 import Animated, {
   Easing,
-  FadeIn,
-  FadeInDown,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -31,7 +28,6 @@ import { posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage, apiRequest } from "@/lib/api/client"
 import { planNow, usePlanNow } from "@/lib/time/demo-clock"
 import { Palette as C } from "@/theme"
-import { Motion } from "@/theme/motion"
 
 import { writeWorkout } from "../api/workout-api"
 import {
@@ -868,15 +864,9 @@ function ActiveSession({
           contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 36 }]}
         >
           <View style={styles.celebrate}>
-            {/* The finish badge pops in and the results follow it, like Apple Fitness and Hevy. */}
-            <Animated.View
-              entering={ZoomIn.springify()
-                .damping(Motion.spring.enter.damping)
-                .stiffness(Motion.spring.enter.stiffness)}
-              style={styles.doneBadge}
-            >
+            <View style={styles.doneBadge}>
               <SymbolView name={glyphs.check} size={30} tintColor={C.onAccent} />
-            </Animated.View>
+            </View>
             <Text style={styles.celebrateTitle} accessibilityRole="header">
               {totalSets ? "Great work!" : "Workout ended"}
             </Text>
@@ -885,15 +875,12 @@ function ActiveSession({
             </Text>
           </View>
 
-          <Animated.View
-            entering={FadeInDown.delay(Motion.stagger * 3).duration(Motion.duration.base)}
-            style={styles.stats}
-          >
+          <View style={styles.stats}>
             <Stat value={formatClock(((finishedAt ?? now) - startedAt) / 1000)} label="Time" />
             <Stat value={String(done.length)} label="Exercises" />
             <Stat value={String(totalSets)} label="Sets" />
             <Stat value={String(sum("reps"))} label="Reps" />
-          </Animated.View>
+          </View>
           {holds ? (
             <Text style={styles.summaryMeta}>Plus {formatClock(holds)} of holds</Text>
           ) : null}
@@ -1173,10 +1160,7 @@ function ActiveSession({
         <ExerciseProgress fills={fills} current={slot.index} />
       </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
-        {/* Set and rest cross-fade instead of cutting, keyed so each change replays it. */}
-        <Animated.View key={phase} entering={FadeIn.duration(Motion.duration.base)}>
-          {phase === "rest" ? restView : setView}
-        </Animated.View>
+        {phase === "rest" ? restView : setView}
       </ScrollView>
       <Footer>
         {phase === "rest" ? (
