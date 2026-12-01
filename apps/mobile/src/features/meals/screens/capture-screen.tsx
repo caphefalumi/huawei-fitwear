@@ -21,6 +21,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Button } from "@/components/ui"
+import { CloseButton } from "@/components/ui/close-button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pressable } from "@/components/ui/pressable"
 import { Sheet } from "@/components/ui/sheet"
@@ -38,8 +39,14 @@ import { useMealCamera } from "./meal-camera"
 import { scanMealPhoto } from "./scan-meal-photo"
 
 const TUTORIAL_STEPS = [
-  { title: "Add a ruler", detail: "If you have one, place a 15 cm ruler beside the plate or cup." },
-  { title: "Shoot from above", detail: "Keep the whole meal in frame and hold steady." },
+  {
+    title: "Add a ruler",
+    detail: "If you have one, place a 15 cm ruler beside the plate or cup.",
+  },
+  {
+    title: "Shoot from above",
+    detail: "Keep the whole meal in frame and hold steady.",
+  },
 ]
 
 function lookupCode(data: string, compressedUpc: boolean) {
@@ -54,7 +61,8 @@ function lookupCode(data: string, compressedUpc: boolean) {
 
 const ON_DARK = "#FFFFFF"
 
-/** A symbol over an optional short label, for the actions around the camera. */
+/** A symbol over an optional short label, for the actions around the camera.
+ * `onPreview` is for a button that sits on the camera image instead of the screen. */
 function CameraAction({
   icon,
   label,
@@ -62,6 +70,7 @@ function CameraAction({
   onPress,
   disabled,
   selected,
+  onPreview,
   style,
 }: {
   icon: SymbolViewProps["name"]
@@ -70,6 +79,7 @@ function CameraAction({
   onPress: () => void
   disabled?: boolean
   selected?: boolean
+  onPreview?: boolean
   style?: StyleProp<ViewStyle>
 }) {
   return (
@@ -80,8 +90,18 @@ function CameraAction({
       onPress={onPress}
       style={[styles.action, disabled && styles.inactive, style]}
     >
-      <View style={[styles.actionCircle, selected && styles.actionSelected]}>
-        <SymbolView name={icon} size={22} tintColor={selected ? "#000000" : ON_DARK} />
+      <View
+        style={[
+          styles.actionCircle,
+          onPreview && styles.actionOnPreview,
+          selected && styles.actionSelected,
+        ]}
+      >
+        <SymbolView
+          name={icon}
+          size={22}
+          tintColor={selected ? C.onAccent : onPreview ? ON_DARK : C.text}
+        />
       </View>
       {caption ? <Text style={styles.actionCaption}>{caption}</Text> : null}
     </Pressable>
@@ -384,23 +404,23 @@ export function MealCaptureScreen() {
 
   return (
     <>
-      {focused ? <StatusBar style="light" /> : null}
+      {focused ? <StatusBar style="dark" /> : null}
       <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
         {/* Inset padding must not live on KeyboardAvoidingView; its padding behavior overwrites paddingBottom. */}
         <View
           style={[styles.screen, { paddingTop: 8 + insets.top, paddingBottom: 12 + insets.bottom }]}
         >
           <View style={styles.topBar}>
-            <CameraAction
-              icon={{ ios: "xmark", android: "close", web: "close" }}
-              label="Close"
-              onPress={() => router.back()}
-            />
+            <CloseButton label="Close" size={44} onPress={() => router.back()} />
             <Text accessibilityRole="header" style={styles.title}>
               Capture Meal
             </Text>
             <CameraAction
-              icon={{ ios: "questionmark", android: "question_mark", web: "question_mark" }}
+              icon={{
+                ios: "questionmark",
+                android: "question_mark",
+                web: "question_mark",
+              }}
               label="Photo tips"
               onPress={() => setTipsOpen(true)}
             />
@@ -450,10 +470,19 @@ export function MealCaptureScreen() {
                 <CameraAction
                   icon={
                     torch
-                      ? { ios: "bolt.fill", android: "flash_on", web: "flash_on" }
-                      : { ios: "bolt.slash.fill", android: "flash_off", web: "flash_off" }
+                      ? {
+                          ios: "bolt.fill",
+                          android: "flash_on",
+                          web: "flash_on",
+                        }
+                      : {
+                          ios: "bolt.slash.fill",
+                          android: "flash_off",
+                          web: "flash_off",
+                        }
                   }
                   label="Flashlight"
+                  onPreview
                   selected={torch}
                   onPress={() => setTorch((on) => !on)}
                   style={styles.torch}
@@ -462,7 +491,11 @@ export function MealCaptureScreen() {
             ) : (
               <View style={styles.empty}>
                 <SymbolView
-                  name={{ ios: "camera.fill", android: "photo_camera", web: "photo_camera" }}
+                  name={{
+                    ios: "camera.fill",
+                    android: "photo_camera",
+                    web: "photo_camera",
+                  }}
                   size={40}
                   tintColor={ON_DARK}
                 />
@@ -508,8 +541,7 @@ export function MealCaptureScreen() {
                 onChangeText={setDescription}
                 editable={!busy}
                 placeholder="Add details (ingredients, size)"
-                placeholderTextColor="rgba(255,255,255,0.55)"
-                keyboardAppearance="dark"
+                placeholderTextColor={C.textMuted}
                 maxLength={120}
                 returnKeyType="done"
                 style={styles.description}
@@ -545,7 +577,11 @@ export function MealCaptureScreen() {
           ) : (
             <View style={styles.controls}>
               <CameraAction
-                icon={{ ios: "photo.on.rectangle", android: "photo_library", web: "photo_library" }}
+                icon={{
+                  ios: "photo.on.rectangle",
+                  android: "photo_library",
+                  web: "photo_library",
+                }}
                 label="Choose from library"
                 caption="Library"
                 disabled={Boolean(pending)}
@@ -564,7 +600,11 @@ export function MealCaptureScreen() {
                 <View style={styles.shutter} />
               </Pressable>
               <CameraAction
-                icon={{ ios: "square.and.pencil", android: "edit_square", web: "edit_square" }}
+                icon={{
+                  ios: "square.and.pencil",
+                  android: "edit_square",
+                  web: "edit_square",
+                }}
                 label="Enter meal manually"
                 caption="Manual"
                 disabled={Boolean(pending)}
@@ -617,21 +657,26 @@ export function MealCaptureScreen() {
 }
 
 const styles = StyleSheet.create({
-  keyboard: { flex: 1, backgroundColor: "#000000" },
+  keyboard: { flex: 1, backgroundColor: C.background },
   screen: { flex: 1, paddingHorizontal: 16, gap: 16 },
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 17, fontWeight: "600", color: ON_DARK },
-  action: { minWidth: 64, alignItems: "center", gap: 6 },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  title: { fontSize: 17, fontWeight: "600", color: C.text },
+  action: { minWidth: 44, alignItems: "center", gap: 6 },
   actionCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.16)",
+    backgroundColor: C.card,
     alignItems: "center",
     justifyContent: "center",
   },
-  actionSelected: { backgroundColor: ON_DARK },
-  actionCaption: { fontSize: 12, fontWeight: "500", color: ON_DARK },
+  actionOnPreview: { backgroundColor: "rgba(0,0,0,0.55)" },
+  actionSelected: { backgroundColor: C.accent },
+  actionCaption: { fontSize: 12, fontWeight: "500", color: C.textMuted },
   inactive: { opacity: 0.4 },
   draft: {
     flexDirection: "row",
@@ -641,21 +686,33 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 16,
     borderCurve: "continuous",
-    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
   },
   draftCopy: { flex: 1, gap: 2 },
-  draftTitle: { fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"], color: ON_DARK },
-  draftNote: { fontSize: 12, color: "rgba(255,255,255,0.65)" },
+  draftTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    color: C.text,
+  },
+  draftNote: { fontSize: 12, color: C.textMuted },
   preview: {
     flex: 1,
     minHeight: 160,
     borderRadius: 24,
     borderCurve: "continuous",
-    backgroundColor: "#1C1B1A",
+    backgroundColor: C.video,
     justifyContent: "center",
     overflow: "hidden",
   },
-  guide: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: 20 },
+  guide: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 20,
+  },
   frame: { width: "78%", aspectRatio: 1, maxHeight: "70%" },
   corner: { position: "absolute", width: 36, height: 36, borderColor: ON_DARK },
   cornerTL: {
@@ -696,9 +753,14 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: ON_DARK,
   },
-  torch: { position: "absolute", top: 8, right: 0 },
+  torch: { position: "absolute", top: 8, right: 8 },
   empty: { alignItems: "center", gap: 10, paddingHorizontal: 32 },
-  emptyTitle: { fontSize: 17, fontWeight: "600", textAlign: "center", color: ON_DARK },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+    textAlign: "center",
+    color: ON_DARK,
+  },
   emptyNote: {
     fontSize: 13,
     lineHeight: 18,
@@ -737,31 +799,38 @@ const styles = StyleSheet.create({
     height: 76,
     borderRadius: 38,
     borderWidth: 4,
-    borderColor: ON_DARK,
+    borderColor: C.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
   shutterPressed: { transform: [{ scale: 0.97 }] },
-  shutter: { width: 60, height: 60, borderRadius: 30, backgroundColor: ON_DARK },
+  shutter: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: C.accent,
+  },
   review: { gap: 10 },
   description: {
     minHeight: 48,
     borderRadius: 16,
     borderCurve: "continuous",
-    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: ON_DARK,
+    color: C.text,
   },
   links: { flexDirection: "row", justifyContent: "space-between" },
   link: { paddingHorizontal: 8, alignItems: "center" },
-  linkLabel: { fontSize: 15, fontWeight: "600", color: ON_DARK },
+  linkLabel: { fontSize: 15, fontWeight: "600", color: C.accent },
   footnote: {
     fontSize: 11,
     lineHeight: 15,
     textAlign: "center",
-    color: "rgba(255,255,255,0.55)",
+    color: C.textMuted,
   },
   tutorialSteps: {
     gap: 14,
