@@ -1,9 +1,8 @@
 # Watch rep counting
 
 During a set of reps, the watch counts them with IMU-RepNet, a model trained on wrist
-IMU data (checkpoint `repnet-seed43` of the `imu-repnet-v1` bundle). The set screen
-shows `· auto` while it counts. Timed sets, rest, pauses, the form screen and exercises
-whose reps the wrist cannot see do not count. Code:
+IMU data (checkpoint `repnet-seed43` of the `imu-repnet-v1` bundle). Timed sets, rest,
+pauses, the form screen and exercises whose reps the wrist cannot see do not count. Code:
 `apps/watch/entry/src/main/ets/features/reps/`.
 
 ## Pipeline
@@ -27,17 +26,30 @@ whose reps the wrist cannot see do not count. Code:
 The screen shows `count`, not `referenceCount`. The reference count scores any rhythm
 as reps: one small arm movement reaches a rep, and on MM-Fit it recorded false reps in
 97% of the rests between sets. It also goes up and down after the wrist stops, because
-every newer window re-scores the last seconds. `count` counts only inside stretches the
-bundle's set gate accepts, as the bundle's own continuous-session evaluation does:
+every newer window re-scores the last seconds. `count` counts only inside sets the model
+has found, so one or two arm movements never count. A set is found in one of two ways:
 
-- **Nothing counts until the gate opens.** The gate opens when the mean periodicity of a
-  window's newest 2 s reaches 0.8. Reps then count from 4 s before it opened.
-- **The stretch must last.** Its reps show once the gate has stayed open 2.5 s. A
-  stretch that closes sooner adds nothing, so one or two arm movements never count. A
-  set's first reps appear together.
-- When the gate closes (newest 2 s below 0.6), the stretch ends 1 s before the last
-  window that saw the set going on, and the count holds. If the set goes on, the next
-  stretch adds to it once it has lasted 2.5 s.
+- **The bundle's set gate.** The gate opens when the mean periodicity of a window's
+  newest 2 s reaches 0.8, as in the bundle's continuous-session evaluation. Its reps
+  show once it has stayed open 2.5 s; a gate that closes sooner adds nothing.
+- **Its reps.** With the gate shut, a set is found once the model has counted 2.5 reps in
+  the last 12.8 s, in 0.1 s steps whose averaged periodicity is at least 0.5 and where the
+  wrist moved. Its reps show at once. The gate reads only the newest 2 s of a window, less
+  than one slow rep, and a watch other than MM-Fit's can score it lower; on one real watch
+  the gate never opened during a whole set (see below).
+
+Then:
+
+- **Where a set starts.** It counts from where the averaged periodicity first reaches 0.5:
+  for the gate at least 4 s before it opened, and at most one window (12.8 s). A slow
+  set that the gate finds late keeps its first reps.
+- **Where a set ends.** A gate set ends when the newest 2 s fall below 0.5; a set found
+  by its reps also stays while 0.8 reps fall in the last 6 s. It ends 1 s before the
+  last window that found it going on (a set found by its reps, at its last step of
+  periodicity 0.5), and the count holds.
+- **A set that comes back goes on.** Found again within 10 s of ending, it carries on
+  from its start and its reps show at once. Slow reps dip the gate between them; this
+  keeps them from being dropped or delayed.
 - It leaves out the newest 1 s, which is still being re-scored.
 - It never goes down.
 - A 0.1 s step adds nothing unless the wrist moved like the exercise's reps in the 2 s
@@ -64,8 +76,7 @@ counts if either reaches its threshold.
   Presses, push-ups and lunges move the wrist too little for a higher floor. MM-Fit's
   curls alternate arms, so the watch arm rests half the set, and any floor above Base
   dropped reps. Exercises with no close MM-Fit match also get Base.
-- Not counted from the wrist, so reps stay on −/+ and the crown, and the set screen
-  shows no `· auto`:
+- Not counted from the wrist, so reps stay on −/+ and the crown:
   - Leg press, seated leg curl, leg extension, hip abduction machine and cable glute
     kickback: the machine holds the hands still.
   - Calf raises and hanging leg raises: the reps barely move the wrist.
@@ -77,8 +88,8 @@ counts if either reaches its threshold.
 
 **Done set** records `finalCount()`, so a tap right after the last rep keeps it:
 
-- While a stretch the gate has kept open 2.5 s is going on, it records the count
-  without only the newest 0.5 s, never less than the screen shows.
+- While a set that counts is going on, it records the count without only the newest
+  0.5 s, never less than the screen shows.
 - Otherwise it records what the screen shows.
 
 ## On the phone
@@ -116,10 +127,14 @@ the device test's expected counts hop for hop. Two kinds of scenario:
   and handle weights there. Any rep **Done set** would record is a false rep.
 
 The thresholds and the confirmation time were chosen on MM-Fit's train and validation
-workouts. The table is from the test and unseen-subject workouts, which played no part
+workouts. The tables are from the test and unseen-subject workouts, which played no part
 in choosing them.
 
-| Measure (test + unseen workouts) | Previous rules | Now |
+### The set gate first (PR #245)
+
+The first rules counted only inside the gate. Against the rules before them:
+
+| Measure (test + unseen workouts) | Previous rules | Gate only |
 |---|---|---|
 | Rests where Done set would record a false rep (440) | 97.3% | 5.9% |
 | False reps per minute of rest | 2.27 | 0.24 |
@@ -154,6 +169,59 @@ profiles):
   the accelerometer and the gyroscope thresholds cut rests with a false rep by at most
   1.2 points, but raised the set count error to 0.22–0.40.
 
+### Sets the gate misses
+
+On a real watch (NIZ-AL00, 2026-12-02), the gate-only rules showed 0 for a whole set:
+the reference count rose one per rep, about every 3 s, to 15. On MM-Fit the gate's
+signal peaks above 0.99 in 99% of sets and above 0.8 in all, so MM-Fit never tested it.
+Two things can keep
+it shut on a real wrist, and both were replayed:
+
+- **Slow reps.** MM-Fit sets were slowed down 1.5× and 2× (the wrist turns that much
+  slower and accelerates that much less) and run through the model again. At 1.5×,
+  about 3.5 s a rep, the gate still opens, but it closes mid-set in 37% of sets, and a
+  gate found late lost first reps the 4 s backfill missed in 15%.
+- **A weaker gate signal**, as from another watch or another way of wearing it: the
+  gate's signal was scaled to 70%, leaving the counts' periodicity and rate as they
+  were. The gate-only rules then count nothing at all.
+
+Finding sets by their reps, reaching back to periodicity 0.5, ending the gate at 0.5
+and resuming within 10 s fix most of both. Test and unseen workouts:
+
+| Set count error (Done 0.5, 2 or 5 s after the set) | Gate only | Now |
+|---|---|---|
+| MM-Fit pace | 0.204 | 0.208 |
+| Gate signal at 70% | 9.56 (counts nothing) | 0.246 |
+| Reps 1.5× slower | 0.703 | 0.559 |
+| Reps 1.5× slower, gate signal at 70% | 9.56 | 0.664 |
+| Reps 2× slower (4–5 s a rep) | 2.22 | 2.07 |
+
+| Rests with a false rep | Gate only | Now |
+|---|---|---|
+| MM-Fit pace | 6.6% | 8.2% |
+| Gate signal at 70% | 0% | 6.1% |
+
+- Slow reps are undercounted by the model itself. Inside the labelled sets it finds 8.9
+  reps on average at 1.5× and 7.9 at 2×, where the labels say 9.5, so no rule recovers
+  them.
+- 2.5 reps, chosen on the tuning workouts, trades the two: 3 reps missed the first
+  reps of slow sets with a weak gate (count error 1.8 against 0.6), and 2.5 raised rests
+  with a false rep from 6.8% to 9.0%. Counting evidence only from steps of periodicity
+  0.5 brought that back to 6.7% at no cost to sets.
+- One or two arm movements, through the real model, still count 0: the evidence stays
+  under 2.5 reps.
+
+### Logs from a real watch
+
+Debug builds log what is needed to replay a set offline
+(`hdc shell "hilog -x -T RepTrace"`, and `-T AutoReps`):
+
+- `RepTrace start <exercise key> <minAcc> <minGyr>` when a set starts counting.
+- `RepTrace <first sample> <v,v,v,...>` after each run: the 20 Hz model input since the
+  last line, six values a sample (acc x, y, z in m/s², gyro x, y, z in rad/s).
+- `AutoReps Reps <count> (reference <count>, <real>) gate <signal> [set]`: the gate's
+  signal, and `set` while a set counts.
+
 ## Model file
 
 The `.ms` file (SHA-256 `5cdb429c…83dc`) is the bundle's `imu_repnet.onnx` (SHA-256
@@ -177,15 +245,17 @@ cp imu_repnet.ms <repo>/apps/watch/entry/src/main/resources/rawfile/repnet/
 A retrained model brings new constants (`theta`, `offset`, floors, `gate`) in its
 `imu_repnet.json`. Copy them into `RepCounter.ets`, and copy its test vectors into
 `apps/watch/entry/src/ohosTest/resources/rawfile/repnet/`. Its periodicity may open
-the gate differently, so replay MM-Fit again before keeping the 2.5 s confirmation and
-the profiles.
+the gate differently, so replay MM-Fit again, at its pace and slowed down, before keeping
+the 2.5 s confirmation, the 2.5 reps that find a set and the profiles.
 
 ## Tests
 
 - **Local unit tests** (`apps/watch/entry/src/test/RepCounter.test.ets`) compare
   preprocessing and counting with values from the reference algorithm. They also test
-  the gate, its confirmation and backfill, the motion thresholds, the Done set count,
-  which exercises have a profile, and the resampler.
+  the gate, its confirmation and backfill, sets found by their reps, a weak rhythm that
+  must count nothing, a set that resumes within 10 s and one that must confirm again
+  after 12 s, the motion thresholds, the Done set count, which exercises have a profile,
+  and the resampler.
 - **Device test** (`apps/watch/entry/src/ohosTest/ets/test/RepNet.test.ets`): runs the
   shipped model on MindSpore Lite.
   - It checks the bundle's 4 test windows, within 1e-4.
@@ -209,14 +279,17 @@ the profiles.
   - It was trained only on MM-Fit (10 exercises, mostly 10-rep sets), so accuracy on
     other exercises is unmeasured.
   - Alternating-arm exercises count only the watch arm's reps.
+- **Slow reps:** replays find the model itself undercounts reps that take 3.5 s or more
+  (see above).
 - **From the display rules:**
-  - A set's first reps show together, once the gate has been open 2.5 s. After that,
-    each rep shows about 0.5 s after it ends, though **Done set** records it sooner.
-  - A set too short or uneven to keep the gate open 2.5 s counts nothing; −/+ and the
-    crown still set it.
+  - A set's first reps show together, once it is found: 2.5 s after the gate opens, or
+    once 2.5 reps are in. After that, each rep shows about 0.5 s after it ends, though
+    **Done set** records it sooner.
+  - A set of one or two reps counts nothing; −/+ and the crown still set it.
   - Rhythmic movement that is not a set, such as walking or several fidgets in a row,
-    can still count once it has gone on 2.5 s, most often for Base exercises. On MM-Fit,
-    5.9% of rests would still record a false rep.
-- **Untested:** the profiles of exercises with no MM-Fit match, counts per exercise on
-  this watch, counting with the screen off, and battery use at 100 Hz all need a
-  physical watch.
+    can still count, most often for Base exercises. On MM-Fit, 8.2% of rests would
+    record a false rep.
+- **Untested:** the new rules on the real watch whose set counted 0 (they were chosen
+  from replays, not from its sensor data; the logs above are for that), the profiles of
+  exercises with no MM-Fit match, counting with the screen off, and battery use at
+  100 Hz.

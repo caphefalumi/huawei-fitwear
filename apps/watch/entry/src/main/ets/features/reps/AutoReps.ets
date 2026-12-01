@@ -49,6 +49,8 @@ export class AutoReps {
   /** The counter's reps already added to the set. */
   private applied: number = 0;
   private rowsSinceRun: number = 0;
+  /** Input samples of the counter already written to the RepTrace log. */
+  private traced: number = 0;
   private busy: boolean = false;
   /** A run was skipped while the model was busy or loading. */
   private due: boolean = false;
@@ -132,6 +134,29 @@ export class AutoReps {
     this.applied = 0;
     this.rowsSinceRun = 0;
     this.due = false;
+    this.traced = 0;
+    hilog.debug(
+      0x0000,
+      'RepTrace',
+      'start %{public}s %{public}s %{public}s',
+      this.session?.exercise.key ?? '',
+      profile.minAcc.toFixed(2),
+      profile.minGyr.toFixed(2),
+    );
+  }
+
+  /**
+   * Logs the 20 Hz input the model has seen since the last trace, so a set on a real watch can
+   * be replayed offline (debug builds only): `<first sample> <ax,ay,az,gx,gy,gz,...>`.
+   */
+  private trace(counter: RepCounter): void {
+    const values = counter.samplesFrom(this.traced);
+    if (values.length === 0) {
+      return;
+    }
+    const text = values.map((value: number) => value.toFixed(4)).join(',');
+    hilog.debug(0x0000, 'RepTrace', '%{public}d %{public}s', this.traced, text);
+    this.traced = counter.sampleCount();
   }
 
   private feed(continuous: boolean): void {
@@ -174,11 +199,14 @@ export class AutoReps {
           hilog.debug(
             0x0000,
             'AutoReps',
-            'Reps %{public}d (reference %{public}d, %{public}s)',
+            'Reps %{public}d (reference %{public}d, %{public}s) gate %{public}s%{public}s',
             count,
             counter.referenceCount,
             counter.realCount().toFixed(3),
+            counter.gateSignal.toFixed(3),
+            counter.inSet() ? ' set' : '',
           );
+          this.trace(counter);
           this.apply(count);
         }
         if (this.due) {
