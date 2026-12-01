@@ -38,15 +38,9 @@ const ADV_TIMEOUT_MS: number = 120_000;
  */
 const SLOW_ADV_INTERVAL_SLOTS: number = 1636;
 
-/**
- * How long a connected client has to subscribe before it is dropped. Subscribing needs an
- * encrypted link, so a first connection includes pairing, which Bluetooth allows 30 s.
- */
-const HANDSHAKE_TIMEOUT_MS: number = 40_000;
-
 export interface BleGattServerListener {
   onStatus: (text: string) => void;
-  /** Non-empty deviceId when connected; empty string when disconnected. */
+  /** Non-empty deviceId once a phone uses the service; empty string when disconnected. */
   onConnection: (deviceId: string) => void;
   onReceived: (text: string) => void;
 }
@@ -71,7 +65,10 @@ function frameText(buffer: ArrayBuffer): string {
 
 /**
  * Production BLE GATT peripheral for Fitwear.
- * Private service, dynamic fast advertising, ATT watchdog, and UTF-8 notify/write.
+ * Private service, dynamic fast advertising, and UTF-8 notify/write.
+ *
+ * A Bluetooth connection alone says nothing: the phone may already hold one for another app, such
+ * as Huawei Health. A device counts as the phone once it subscribes or writes to our service.
  * Caller must hold ohos.permission.ACCESS_BLUETOOTH before start().
  */
 export class BleGattServerService {
@@ -79,7 +76,6 @@ export class BleGattServerService {
   private context: common.UIAbilityContext | undefined = undefined;
   private gattServer: ble.GattServer | undefined = undefined;
   private advHandle: number = 0xff;
-  private advActive: boolean = false;
   /** Raised for every advertising start, so a late answer to an older one is stopped. */
   private advRequest: number = 0;
   private serverRunning: boolean = false;
@@ -96,8 +92,6 @@ export class BleGattServerService {
 
   /** Battery-saving advertising timeout timer ID. */
   private advTimeoutTimer: number = -1;
-  /** Errant connection / handshake watchdog timer ID. */
-  private handshakeTimer: number = -1;
 
   constructor(listener: BleGattServerListener) {
     this.listener = listener;
@@ -143,7 +137,7 @@ export class BleGattServerService {
     if (!this.serverRunning) {
       return;
     }
-    this.clearAllTimers();
+    this.clearAdvTimeout();
     this.releaseResources();
     this.listener.onStatus('BLE Stopped');
   }
@@ -298,13 +292,9 @@ export class BleGattServerService {
           return;
         }
         this.advHandle = outAdvHandle;
-        this.advActive = true;
-        // A phone connected while this was starting.
-        if (this.connectedDeviceId.length > 0) {
-          this.pauseAdvertising();
-          return;
+        if (this.connectedDeviceId.length === 0) {
+          this.listener.onStatus('Advertising...');
         }
-        this.listener.onStatus('Advertising...');
         if (interval === ADV_INTERVAL_SLOTS) {
           this.startAdvTimeout();
         }
@@ -323,7 +313,6 @@ export class BleGattServerService {
     }
     const handle = this.advHandle;
     this.advHandle = 0xff;
-    this.advActive = false;
     try {
       ble.stopAdvertising(handle);
     } catch (err) {
@@ -353,7 +342,6 @@ export class BleGattServerService {
       const e = err as BusinessError;
       hilog.error(DOMAIN, TAG, 'release err: %{public}d %{public}s', e.code, e.message);
     }
-    this.advActive = false;
     this.serverRunning = false;
     this.connectedDeviceId = '';
     this.negotiatedMtu = 23;
@@ -368,19 +356,13 @@ export class BleGattServerService {
   }
 
   private onConnectionStateChange = (stateInfo: ble.BLEConnectionChangeState): void => {
-    if (stateInfo.state === constant.ProfileConnectionState.STATE_CONNECTED) {
-      this.connectedDeviceId = stateInfo.deviceId;
-      this.clearAdvTimeout();
-      this.listener.onConnection(stateInfo.deviceId);
-      this.listener.onStatus('Connected');
-      this.pauseAdvertising();
-
-      // Drops the link if the client never subscribes or writes
-      this.startHandshakeWatchdog();
-    } else if (stateInfo.state === constant.ProfileConnectionState.STATE_DISCONNECTED) {
+    // Only the phone's own link ending matters; a new connection may be anything.
+    if (
+      stateInfo.state === constant.ProfileConnectionState.STATE_DISCONNECTED &&
+      stateInfo.deviceId === this.connectedDeviceId
+    ) {
       this.connectedDeviceId = '';
       this.negotiatedMtu = 23;
-      this.clearHandshakeWatchdog();
       this.listener.onConnection('');
       // Reset CCC; next client must re-subscribe.
       const cccView = new Uint8Array(this.cccBuffer);
@@ -397,6 +379,21 @@ export class BleGattServerService {
       }
     }
   };
+
+  /**
+   * Takes `deviceId` as the phone. Advertising goes on, slowly: a link another app holds stays up
+   * when ours is closed, with no event, and the phone must still be able to find the watch.
+   */
+  private claim(deviceId: string): void {
+    if (!deviceId || deviceId === this.connectedDeviceId) {
+      return;
+    }
+    this.connectedDeviceId = deviceId;
+    this.clearAdvTimeout();
+    this.listener.onConnection(deviceId);
+    this.listener.onStatus('Connected');
+    this.advertise(SLOW_ADV_INTERVAL_SLOTS);
+  }
 
   private onMtuChange = (mtu: number): void => {
     this.negotiatedMtu = mtu;
@@ -427,9 +424,7 @@ export class BleGattServerService {
   };
 
   private onCharacteristicWrite = (req: ble.CharacteristicWriteRequest): void => {
-    this.connectedDeviceId = req.deviceId;
-    this.clearHandshakeWatchdog();
-    this.listener.onConnection(req.deviceId);
+    this.claim(req.deviceId);
 
     const size = req.value.byteLength;
     if (size > MAX_MESSAGE_BYTES) {
@@ -495,11 +490,7 @@ export class BleGattServerService {
   };
 
   private onDescriptorWrite = (req: ble.DescriptorWriteRequest): void => {
-    if (req.deviceId && this.connectedDeviceId.length === 0) {
-      this.connectedDeviceId = req.deviceId;
-      this.listener.onConnection(req.deviceId);
-    }
-    this.clearHandshakeWatchdog();
+    this.claim(req.deviceId);
     this.cccBuffer = req.value;
     if (!req.needRsp) {
       return;
@@ -537,49 +528,6 @@ export class BleGattServerService {
     }
   }
 
-  private startHandshakeWatchdog(): void {
-    this.clearHandshakeWatchdog();
-    this.handshakeTimer = setTimeout(() => {
-      const cccView = new Uint8Array(this.cccBuffer);
-      // The client never subscribed: drop the link
-      if (this.connectedDeviceId.length > 0 && cccView[0] !== 1) {
-        hilog.warn(
-          DOMAIN,
-          TAG,
-          'Watchdog expired: unauthenticated connection from %{private}s',
-          this.connectedDeviceId,
-        );
-        this.listener.onStatus('Errant conn dropped');
-        this.resetServerAndReadvertise();
-      }
-    }, HANDSHAKE_TIMEOUT_MS);
-  }
-
-  private clearHandshakeWatchdog(): void {
-    if (this.handshakeTimer !== -1) {
-      clearTimeout(this.handshakeTimer);
-      this.handshakeTimer = -1;
-    }
-  }
-
-  private clearAllTimers(): void {
-    this.clearAdvTimeout();
-    this.clearHandshakeWatchdog();
-  }
-
-  /**
-   * Drops current unauthenticated connection by cycling the server instance, then resumes advertising.
-   */
-  private resetServerAndReadvertise(): void {
-    if (!this.serverRunning || !this.context) {
-      return;
-    }
-    this.clearAllTimers();
-    this.releaseResources();
-    this.serverRunning = true;
-    this.setupGattServerAndAdvertise();
-  }
-
   private setKeepScreen(on: boolean): void {
     if (!this.context) {
       return;
@@ -605,30 +553,6 @@ export class BleGattServerService {
     } catch (err) {
       const e = err as BusinessError;
       hilog.error(DOMAIN, TAG, 'setKeepScreen err: %{public}d %{public}s', e.code, e.message);
-    }
-  }
-
-  private pauseAdvertising(): void {
-    if (this.advHandle === 0xff || !this.advActive) {
-      return;
-    }
-    this.advActive = false;
-    const params: ble.AdvertisingDisableParams = { advertisingId: this.advHandle };
-    try {
-      ble.disableAdvertising(params, (err: BusinessError) => {
-        if (err) {
-          hilog.error(
-            DOMAIN,
-            TAG,
-            'disableAdvertising err: %{public}d %{public}s',
-            err.code,
-            err.message,
-          );
-        }
-      });
-    } catch (err) {
-      const e = err as BusinessError;
-      hilog.error(DOMAIN, TAG, 'pauseAdvertising err: %{public}d %{public}s', e.code, e.message);
     }
   }
 }

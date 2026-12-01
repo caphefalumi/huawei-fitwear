@@ -85,7 +85,7 @@ Starting a workout on either device opens it on the other, and finished sets,
 rest, skips and the end stay in step. The phone saves finished workouts.
 
 The phone also sends today's calories and macros, the targets, and up to five of the
-most frequently logged meals. **Log meal** records one of those meals; once the 5 s
+most frequently logged meals that have a photo. **Log meal** records one of those meals; once the 2 s
 undo window passes, the watch sends its ID and the phone copies that meal into the
 diary. A log stays on the watch until the phone's totals include it.
 

@@ -2,7 +2,7 @@
 import { DayInfo, FavoriteMeal, FoodLog, Macros, MAX_FOOD_LOGS } from '../link/SyncProtocol';
 
 /** A quick log is held this long, so that it can still be undone. */
-export const UNDO_WINDOW_MS: number = 5000;
+export const UNDO_WINDOW_MS: number = 2000;
 
 export interface PendingLog {
   id: string;

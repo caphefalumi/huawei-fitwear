@@ -12,6 +12,7 @@ import { captureException } from "@/lib/analytics/posthog"
 import { useBackgroundLink } from "./background"
 import { createWatchNutrition } from "./nutrition"
 import { phoneId, usePairing } from "./pairing.store"
+import { showPendingMeal } from "./pending-meal"
 import { resetWatchSession, useWatchStore } from "./store"
 import { WatchLink } from "./watch-link"
 
@@ -81,6 +82,7 @@ export function WatchBridge() {
                     throw error
                   }
                 },
+                onPending: (meal, source) => showPendingMeal(queryClient, owner, meal, source),
                 onSaved: () =>
                   void queryClient.invalidateQueries({ queryKey: mealsQueryKeys.all(owner) }),
               })
@@ -123,9 +125,20 @@ export function WatchBridge() {
     if (idle) useWatchStore.setState({ routine: latest.current })
   }, [routineKey, idle])
 
+  const opened = useRef("")
+
+  // A workout the watch brings back after a lost link is shown again, to be saved or carried on.
+  // Declared first, so the effect below does not open the screen a second time.
+  const recovered = useWatchStore((state) => state.recovered)
+  useEffect(() => {
+    const { sessionOpen, routine, session: shared } = useWatchStore.getState()
+    if (!recovered || shared?.id !== recovered) return
+    opened.current = recovered
+    if (!sessionOpen && routine?.name === shared.plan) router.push("/session?watch=1")
+  }, [recovered])
+
   // A workout started or finished on the watch brings up the workout screen here.
   const remoteSeq = useWatchStore((state) => state.remoteSeq)
-  const opened = useRef("")
   useEffect(() => {
     const { session: shared, sessionOpen, routine } = useWatchStore.getState()
     if (!remoteSeq || !shared || shared.status === "closed" || shared.id === opened.current) return

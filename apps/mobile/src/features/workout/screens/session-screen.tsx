@@ -525,6 +525,9 @@ function ActiveSession({
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
 
+  /** The watch came back with this workout after the link was lost. */
+  const recovered = useWatchStore((state) => state.recovered)
+
   // --- Live reps from the watch ---
   const live = useWatchStore((state) => state.live)
   const setKey = `${saveId}:${position}`
@@ -955,6 +958,22 @@ function ActiveSession({
     )
   }
 
+  const answerRecovered = () => useWatchStore.setState({ recovered: "" })
+  const saveDialog = (
+    <ConfirmDialog
+      visible={recovered === saveId && loggedCount > 0}
+      title="Save watch workout?"
+      message={`Your watch reconnected with ${loggedCount} finished ${loggedCount === 1 ? "set" : "sets"} of ${routine.name}.`}
+      cancelLabel="Keep going"
+      confirmLabel="Save"
+      onCancel={answerRecovered}
+      onConfirm={() => {
+        answerRecovered()
+        finish()
+      }}
+    />
+  )
+
   const seconds = exercise.unit === "seconds"
   const loadable = catalog !== undefined && catalog.equipment !== "bodyweight"
   const openGuide = () => router.push(`/exercise-guide?name=${exercise.key}`)
@@ -1174,6 +1193,7 @@ function ActiveSession({
         )}
       </Footer>
       {exitDialog}
+      {saveDialog}
     </View>
   )
 }

@@ -650,3 +650,20 @@ test("takes a count changed on the watch, and the latest edit on either device w
   expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 10]])
   await close()
 })
+
+test("asks whether to save a workout the watch brings back", async () => {
+  const { screen, close } = await openWatchWorkout()
+  await fireEvent.press(screen.getByText("Done set"))
+  expect(screen.queryByText("Save watch workout?")).toBeNull()
+
+  await act(async () => useWatchStore.setState({ recovered: "from-watch" }))
+  expect(screen.getByText("Save watch workout?")).toBeTruthy()
+  await fireEvent.press(screen.getByText("Keep going"))
+  expect(screen.queryByText("Save watch workout?")).toBeNull()
+
+  await act(async () => useWatchStore.setState({ recovered: "from-watch" }))
+  await fireEvent.press(screen.getByText("Save"))
+  await fireEvent.press(screen.getByText("Save workout"))
+  expect(writeWorkout).toHaveBeenCalledTimes(1)
+  await close()
+})

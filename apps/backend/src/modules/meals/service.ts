@@ -13,7 +13,12 @@ import type {
   MealListQuery,
   MealUpdateBody,
 } from "./index"
-import { attachDraftMealPhoto, deleteMealImage, saveMealImage } from "./photo-storage"
+import {
+  attachDraftMealPhoto,
+  copyMealPhoto,
+  deleteMealImage,
+  saveMealImage,
+} from "./photo-storage"
 
 const DEFAULT_LIMIT = 20
 // Allow for small clock differences between the device and the server.
@@ -84,6 +89,8 @@ export abstract class Meals {
     if (body.image) mealLog.imageUrl = await saveMealImage(userId, mealLog.id, body.image)
     else if (body.photoId)
       mealLog.imageUrl = await attachDraftMealPhoto(userId, mealLog.id, body.photoId)
+    else if (body.copyPhotoFrom)
+      mealLog.imageUrl = await copyMealPhoto(userId, body.copyPhotoFrom, mealLog.id)
 
     const itemRows = body.items.map((item) => buildItemRow(mealLog.id, item, now))
 
@@ -93,7 +100,7 @@ export abstract class Meals {
         db.insert(mealItemsTable).values(itemRows),
       ])
     } catch (error) {
-      if (body.image || body.photoId) {
+      if (body.image || body.photoId || body.copyPhotoFrom) {
         try {
           await deleteMealImage(userId, mealLog.id)
         } catch (cleanupError) {
@@ -182,7 +189,7 @@ export abstract class Meals {
     const db = getDb(d1)
     const existing = await Meals.byId(userId, mealId, d1)
 
-    const { loggedAt: loggedAtInput, ...fields } = body
+    const { loggedAt: loggedAtInput, photoId, ...fields } = body
     const changes: Partial<MealLogRecord> = { ...fields }
     if (loggedAtInput !== undefined) {
       const loggedAt = new Date(loggedAtInput)
@@ -205,6 +212,9 @@ export abstract class Meals {
       )
         throw status(400, { success: false, message: "targetDate must match loggedAt" })
     }
+
+    // After the checks above, so a refused change leaves the old photo.
+    if (photoId) changes.imageUrl = await attachDraftMealPhoto(userId, mealId, photoId)
 
     if (Object.keys(changes).length)
       await db.update(mealLogsTable).set(changes).where(eq(mealLogsTable.id, mealId)).run()

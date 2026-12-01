@@ -34,6 +34,10 @@ type WatchState = {
   live: LiveReps | null
   /** The latest hand edit here of the count of the set on screen, which the watch takes too. */
   edit: LiveReps | null
+  /** ID of the workout under way when the link to the watch was lost; empty otherwise. */
+  lost: string
+  /** ID of a workout the watch brought back after that, until the wearer says what to do. */
+  recovered: string
   publish: (session: LocalSession, routine: Routine) => void
   close: (id: string) => void
   receive: (remote: SharedSession) => void
@@ -53,6 +57,8 @@ export const useWatchStore = create<WatchState>((set, get) => ({
   sessionOpen: false,
   live: null,
   edit: null,
+  lost: "",
+  recovered: "",
 
   publish: (local, routine) => {
     const { session, restEndsAt, outbox } = get()
@@ -85,7 +91,9 @@ export const useWatchStore = create<WatchState>((set, get) => ({
 
   close: (id) => {
     closedIds.add(id)
-    const { session, outbox } = get()
+    const { session, outbox, lost, recovered } = get()
+    if (lost === id) set({ lost: "" })
+    if (recovered === id) set({ recovered: "" })
     if (session?.id !== id) return
     set({
       session: { ...session, status: "closed", rev: session.rev + 1, rest: 0 },
@@ -106,7 +114,11 @@ export const useWatchStore = create<WatchState>((set, get) => ({
       return
     }
     const result = mergeSessions(session, remote, false)
+    const { lost } = get()
+    const back = remote.id === lost && remote.status !== "closed" && result.session.log.length > 0
     set({
+      // The screen follows the workout the watch has touched, even if it brought nothing new.
+      ...(back ? { lost: "", recovered: remote.id, watchSessionId: remote.id } : null),
       ...(result.changed
         ? {
             session: result.session,
@@ -130,6 +142,8 @@ export function resetWatchSession() {
     watchSessionId: "",
     live: null,
     edit: null,
+    lost: "",
+    recovered: "",
   })
 }
 

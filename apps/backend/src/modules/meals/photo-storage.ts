@@ -137,6 +137,23 @@ export async function saveMealImage(
   return `/meals/${mealId}/photo`
 }
 
+/**
+ * Gives a meal its own copy of another meal's photo, so deleting either keeps the other's. The
+ * key holds the user ID, so only the user's own photos are found. Null without a photo to copy:
+ * the meal is still worth logging.
+ */
+export async function copyMealPhoto(
+  userId: string,
+  sourceMealId: string,
+  mealId: string,
+): Promise<string | null> {
+  const bucket = getMealImages()
+  const object = await bucket?.get(`${userId}/${sourceMealId}`)
+  if (!bucket || !object) return null
+  await bucket.put(`${userId}/${mealId}`, object.body, { httpMetadata: object.httpMetadata })
+  return `/meals/${mealId}/photo`
+}
+
 export async function deleteMealImage(userId: string, mealId: string): Promise<void> {
   const bucket = getMealImages()
   if (bucket) await bucket.delete(`${userId}/${mealId}`)

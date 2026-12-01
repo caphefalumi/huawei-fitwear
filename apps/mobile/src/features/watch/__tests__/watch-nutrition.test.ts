@@ -39,6 +39,9 @@ jest.mock("expo-secure-store", () => ({
 jest.mock("@/features/meals", () => ({
   fetchMeal: jest.fn(),
   fetchMealSummary: jest.fn(),
+  fromApiMeal: (value: unknown) => value,
+  mealTypeLabel: (type: string) => type,
+  toApiItem: (item: unknown) => item,
   writeMeal: jest.fn(async () => ({})),
   localDate: () => "2026-03-02",
   mealTitle: (meal: { items: { name: string }[] }) => meal.items[0].name,
@@ -48,6 +51,7 @@ const meal = (id: string, name: string, loggedAt: string) =>
   ({
     id,
     loggedAt,
+    imageUrl: `/meals/${id}/photo`,
     mealType: "lunch",
     items: [{ name, kcal: 500 }],
     kcal: 500.4,
@@ -56,17 +60,8 @@ const meal = (id: string, name: string, loggedAt: string) =>
 
 const source = {
   id: "m1",
-  items: [
-    {
-      foodName: "Rice",
-      estimatedWeightG: 200,
-      correctedWeightG: 250,
-      caloriesKcal: 325,
-      proteinG: 6,
-      carbsG: 70,
-      fatG: 1,
-    },
-  ],
+  imageUrl: "/meals/m1/photo",
+  items: [{ foodName: "Rice", estimatedWeightG: 250, caloriesKcal: 325 }],
 }
 
 let stored: string | null = null
@@ -149,6 +144,7 @@ test("logs a copy of the meal once, however often the watch asks", async () => {
       mealType: "lunch",
       targetDate: "2026-03-02",
       items: [{ foodName: "Rice", estimatedWeightG: 250, caloriesKcal: 325 }],
+      copyPhotoFrom: "m1",
     },
   })
   expect(onSaved).toHaveBeenCalledTimes(1)
@@ -278,4 +274,42 @@ test("sends the day on connecting, saves the watch's logs, then sends the new to
   expect(sync.save).toHaveBeenCalledWith([log])
   expect(days()).toEqual([100, 425])
   link.destroy()
+})
+
+test("shows a meal before it is saved, from the meal the app already holds", async () => {
+  const settle = jest.fn()
+  const onPending = jest.fn((_meal: MealLog, _source: MealLog) => settle)
+  const sync = createWatchNutrition({
+    owner: "user-1",
+    history: () => [source as unknown as MealLog],
+    onPending,
+    onSaved: jest.fn(),
+  })
+
+  jest.mocked(writeMeal).mockRejectedValueOnce(new Error("offline"))
+  await sync.save([log])
+  expect(onPending.mock.calls[0][0]).toMatchObject({ id: "watch-pending-log-1", imageUrl: null })
+  expect(settle).toHaveBeenLastCalledWith()
+
+  jest.mocked(writeMeal).mockResolvedValueOnce({ id: "m2" } as never)
+  await sync.save([log])
+  expect(settle).toHaveBeenLastCalledWith({ id: "m2" })
+  expect(fetchMeal).not.toHaveBeenCalled()
+})
+
+test("offers only meals with a photo, from the latest copy that has one", () => {
+  const bare = (id: string, name: string, day: string) => ({
+    ...meal(id, name, `${day}T08:00:00Z`),
+    imageUrl: null,
+  })
+  const favorites = favoritesFrom([
+    meal("a", "Rice", "2026-02-27T08:00:00Z"),
+    bare("b", "Rice", "2026-02-28"),
+    bare("c", "Toast", "2026-03-01"),
+    {
+      ...meal("d", "Egg", "2026-02-20T08:00:00Z"),
+      imageUrl: "https://food-media.tm-project.id.vn/egg.webp",
+    },
+  ])
+  expect(favorites.map((item) => item.ref)).toEqual(["a", "d"])
 })

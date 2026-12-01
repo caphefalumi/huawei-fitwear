@@ -40,6 +40,8 @@ export type MealItem = {
   macros: Macros
   glyph: MealGlyph
   aiConfidence?: number
+  /** The catalogue food's photo, kept until the meal is logged. */
+  image?: string
 }
 const EMPTY_MEAL_ITEMS: MealItem[] = []
 export type FoodEntry = {
@@ -173,7 +175,7 @@ export function fromApiMeal(meal: ApiMeal): MealLog {
     macros,
   }
 }
-const toApiItem = (item: MealItem) => ({
+export const toApiItem = (item: MealItem) => ({
   foodName: item.name,
   estimatedWeightG: splitDetail(item.detail).amount,
   servingUnit: splitDetail(item.detail).unit,
@@ -226,6 +228,8 @@ type MealsContextValue = {
   /** Hides the meal at once and deletes it after the Undo window closes. */
   deleteLogWithUndo: (id: string) => void
   updateMealType: (id: string, type: MealType) => Promise<void>
+  /** Uploads a photo and puts it on a logged meal, in place of any it had. */
+  updateMealPhoto: (id: string, imageUri: string) => Promise<void>
   /** Moves a logged meal to another time; its day follows the device's local date. */
   updateMealTime: (id: string, loggedAt: Date) => Promise<void>
 }
@@ -321,6 +325,14 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         ? [queryClient.invalidateQueries({ queryKey: mealsQueryKeys.detail(userId, mealId) })]
         : []),
     ])
+    // The new photo is at the same address, so the copies of the old one have to go.
+    const { body } = variables as { body?: unknown }
+    if (mealId && variables.method === "PATCH" && body && typeof body === "object") {
+      if ("photoId" in body) {
+        await removeCachedMealPhoto(userId, mealId).catch(() => undefined)
+        await queryClient.resetQueries({ queryKey: mealsQueryKeys.photo(userId, mealId) })
+      }
+    }
     if (deletingMeal && mealId) {
       queryClient.removeQueries({ queryKey: mealsQueryKeys.detail(userId, mealId) })
       await queryClient.cancelQueries({ queryKey: mealsQueryKeys.photo(userId, mealId) })
@@ -470,6 +482,8 @@ export function MealsProvider({ children }: { children: ReactNode }) {
       photoId = await uploadMealPhoto(draftImage)
       setDraftPhoto(draftImage, { photoId })
     }
+    // Without a photo of its own, the meal takes the first food's catalogue photo.
+    const imageUrl = photoId ? undefined : items.find((item) => item.image)?.image
     const saved = await runWrite<ApiMeal>(
       "/meals",
       "POST",
@@ -480,6 +494,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         scaleReferenceType: "none",
         items: items.map(toApiItem),
         ...(photoId ? { photoId } : {}),
+        ...(imageUrl ? { imageUrl } : {}),
       },
       deleteMeal,
     )
@@ -533,6 +548,10 @@ export function MealsProvider({ children }: { children: ReactNode }) {
       targetDate: localDate(loggedAt),
     })
   }
+  const updateMealPhoto = async (id: string, imageUri: string) => {
+    const photoId = await uploadMealPhoto(imageUri)
+    await runWrite(`/meals/${id}`, "PATCH", { photoId })
+  }
   const updateMealType = async (id: string, type: MealType) => {
     await runWrite(`/meals/${id}`, "PATCH", { mealType: type })
   }
@@ -575,6 +594,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         deleteLog,
         deleteLogWithUndo,
         updateMealType,
+        updateMealPhoto,
         updateMealTime,
       }}
     >

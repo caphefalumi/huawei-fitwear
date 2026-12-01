@@ -112,6 +112,17 @@ async function applyPriority(device: Device, foreground: boolean): Promise<void>
   }
 }
 
+/** The message plus the Bluetooth stack's own codes, which say why it failed. */
+function describeError(err: BleError): string {
+  const codes = [
+    err.attErrorCode != null && `ATT ${err.attErrorCode}`,
+    err.iosErrorCode != null && `iOS ${err.iosErrorCode}`,
+    err.androidErrorCode != null && `Android ${err.androidErrorCode}`,
+    err.reason,
+  ].filter(Boolean)
+  return codes.length ? `${err.message} (${codes.join(", ")})` : err.message
+}
+
 /**
  * Production BLE central for the Huawei Watch GATT peripheral.
  *
@@ -296,7 +307,7 @@ export class WatchBleClient {
               if (err) {
                 // Common when tearing down; ignore cancellation noise.
                 if (!/cancel|disconnect/i.test(err.message)) {
-                  this.listener.onError(`Notify failed: ${err.message}`)
+                  void this.dropLink(`Notify failed: ${describeError(err)}`)
                 }
                 return
               }
@@ -320,6 +331,8 @@ export class WatchBleClient {
           } catch {
             // Keep the notify subscription.
           }
+          // The subscription may have failed while the read was waiting.
+          if (session !== this.session) return
 
           // The advertised name is the freshest; the system's cached one can be missing.
           this.listener.onDeviceName(
@@ -438,6 +451,21 @@ export class WatchBleClient {
     // The manager is shared for the process lifetime; only per-client listeners go.
     this.manager = null
     this.status = "disconnected"
+  }
+
+  /**
+   * Ends a link the watch cannot answer over, so that connecting again starts afresh. The error
+   * goes first: the listener decides how soon to retry before it hears of the disconnect.
+   */
+  private async dropLink(error: string): Promise<void> {
+    this.session++
+    this.cleanupSubscriptions({ keepStateListener: true })
+    const device = this.connectedDevice
+    this.connectedDevice = null
+    this.listener.onError(error)
+    if (device) await this.safeCancel(device)
+    this.listener.onDeviceName("None")
+    this.setStatus("disconnected")
   }
 
   private setStatus(status: WatchBleStatus): void {

@@ -4,7 +4,7 @@ import { ButtonKind, Palette, SymbolBadge, TABULAR, Type, WatchButton } from '..
 import { FavoriteMeal } from '../link/SyncProtocol';
 import { FoodDay, UNDO_WINDOW_MS } from './FoodDay';
 
-/** W1e Log meal: the meals logged most often on the phone, one per page, 5 seconds to undo. */
+/** W1e Log meal: the phone's most logged meals with a photo, one per page, 2 seconds to undo. */
 @ComponentV2
 export struct QuickLogView {
   @Require @Param day: FoodDay;
@@ -123,7 +123,7 @@ export struct QuickLogView {
             .fontSize(Type.HEADLINE)
             .fontWeight(FontWeight.Bold)
             .fontColor(Palette.TEXT)
-          Text(this.day.hasData ? 'Meals you log on your phone show up here' : 'Open the phone app')
+          Text(this.day.hasData ? 'Meals with a photo on your phone show up here' : 'Open the phone app')
             .width('70%')
             .fontSize(Type.CAPTION)
             .fontColor(Palette.MUTED)
