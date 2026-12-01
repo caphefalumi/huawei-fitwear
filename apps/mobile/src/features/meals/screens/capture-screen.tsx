@@ -33,6 +33,7 @@ import { Palette as C } from "@/theme"
 
 import { analyzeMeal, lookupBarcodeFood, uploadMealPhoto } from "../api/meals-api"
 import { BarcodeResultSheet, type BarcodeResult } from "../components/barcode-result-sheet"
+import { MealScanAnimation } from "../components/meal-scan/meal-scan-animation"
 import { useMeals } from "../hooks/meals-hooks"
 import { useMealCamera } from "./meal-camera"
 import { scanMealPhoto } from "./scan-meal-photo"
@@ -489,8 +490,14 @@ export function MealCaptureScreen() {
                 exiting={FadeOut.duration(100)}
                 style={styles.analyzing}
               >
-                <ActivityIndicator size="large" color={ON_DARK} />
-                <Text style={styles.emptyTitle}>{waiting}</Text>
+                {busy ? (
+                  <MealScanAnimation />
+                ) : (
+                  <>
+                    <ActivityIndicator size="large" color={ON_DARK} />
+                    <Text style={styles.emptyTitle}>{waiting}</Text>
+                  </>
+                )}
               </Animated.View>
             ) : null}
             {error ? (

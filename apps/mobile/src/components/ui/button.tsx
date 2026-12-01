@@ -10,6 +10,7 @@ import {
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { Motion } from "@/theme/motion"
 
 /** Filled (primary) or outlined (secondary) action button with a busy state. */
 export function Button({
@@ -42,6 +43,7 @@ export function Button({
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}
       onPress={onPress}
+      pressScale={Motion.pressScale}
       style={[
         styles.base,
         primary ? styles.primary : styles.secondary,
