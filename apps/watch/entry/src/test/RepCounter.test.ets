@@ -311,16 +311,66 @@ export default function repCounterTest() {
 
     it('counts nothing while the model never finds a set going on', 0, async () => {
       const model = new ScriptedModel();
-      // Below the gate's 0.8: rhythm, but not enough for a set.
-      model.periodicity = 0.7;
+      // Periodicity 0.4: a rhythm too weak for the gate and for evidence of reps.
+      model.periodicity = 0.4;
       const counter = new RepCounter(model.model(), ANY_MOTION);
-      for (let hop = 0; hop < 10; hop++) {
+      for (let hop = 0; hop < 30; hop++) {
         counter.push(rows(hop * 50, hop * 50 + 50));
         await counter.update();
         expect(counter.count).assertEqual(0);
         expect(counter.finalCount()).assertEqual(0);
       }
+      expect(counter.referenceCount).assertEqual(6);
+    });
+
+    it('counts a set the gate misses once the model has found 2.5 reps', 0, async () => {
+      const model = new ScriptedModel();
+      // Periodicity 0.7 never opens the 0.8 gate, as on a watch that scores it lower.
+      model.periodicity = 0.7;
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      const shown: number[] = [];
+      const recorded: number[] = [];
+      for (let hop = 0; hop < 10; hop++) {
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        shown.push(await counter.update());
+        recorded.push(counter.finalCount());
+      }
+      expect(JSON.stringify(shown)).assertEqual(JSON.stringify([0, 0, 0, 0, 0, 0, 0, 2, 3, 3]));
+      expect(JSON.stringify(recorded)).assertEqual(JSON.stringify([0, 0, 0, 0, 0, 0, 0, 3, 3, 3]));
       expect(counter.referenceCount).assertEqual(4);
+    });
+
+    it('goes on at once when the set is found again within 10 s', 0, async () => {
+      const model = new ScriptedModel();
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      const shown: number[] = [];
+      // A set, a 1.5 s dip that closes the gate (a slow rep), then the set goes on.
+      const script: number[] = [1, 1, 1, 1, 1, 1, 1, 1, 0.3, 0.3, 0.3, 1, 1, 1, 1];
+      for (let hop = 0; hop < script.length; hop++) {
+        model.periodicity = script[hop];
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        shown.push(await counter.update());
+      }
+      // Without going on, the count would wait 2.5 s after the dip.
+      expect(JSON.stringify(shown)).assertEqual(
+        JSON.stringify([0, 0, 0, 0, 0, 2, 3, 3, 3, 3, 3, 4, 4, 5, 6]),
+      );
+    });
+
+    it('waits for a new set to confirm after more than 10 s', 0, async () => {
+      const model = new ScriptedModel();
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      const shown: number[] = [];
+      for (let hop = 0; hop < 40; hop++) {
+        const resting = hop >= 8 && hop < 32;
+        model.periodicity = resting ? 0.3 : 1;
+        model.rate = resting ? 0.05 : 1;
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        shown.push(await counter.update());
+      }
+      // 12 s of rest: the next set shows 2.5 s after its gate opens at hop 33.
+      expect(shown[36]).assertEqual(3);
+      expect(JSON.stringify(shown.slice(37))).assertEqual(JSON.stringify([4, 5, 6]));
     });
 
     it('drops a burst of rhythm that ends before 2.5 s', 0, async () => {
@@ -339,18 +389,21 @@ export default function repCounterTest() {
       expect(reference).assertEqual(2);
     });
 
-    it('counts reps from 4 s before the set gate opened', 0, async () => {
+    it('reaches back to where the set began when the gate finds it late', 0, async () => {
       const model = new ScriptedModel();
       const counter = new RepCounter(model.model(), ANY_MOTION);
-      // 10 s of weak rhythm, then a set: the gate opens at hop 21 and confirms at hop 26.
+      // 10 s of slow reps (periodicity 0.6, 0.25 reps/s: too few for evidence), then fast
+      // ones: the gate opens at hop 21 and confirms at hop 26.
       for (let hop = 0; hop < 26; hop++) {
-        model.periodicity = hop < 20 ? 0.7 : 1;
+        model.periodicity = hop < 20 ? 0.6 : 1;
+        model.rate = hop < 20 ? 0.25 : 1;
         counter.push(rows(hop * 50, hop * 50 + 50));
         await counter.update();
+        expect(counter.count).assertEqual(hop < 25 ? 0 : 7);
       }
-      // Tokens from 6.5 s (4 s before the gate opened) to 1 s ago: 5.1 reps. All tokens: 10.3.
-      expect(counter.count).assertEqual(5);
-      expect(counter.referenceCount).assertEqual(11);
+      // The set reaches back a whole window (12.8 s), not only 4 s, because every step in it is
+      // periodic: 7 of the reference's 8.
+      expect(counter.referenceCount).assertEqual(8);
     });
 
     it('ignores wrist motion smaller than the exercise reps', 0, async () => {

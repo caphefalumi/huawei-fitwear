@@ -4,16 +4,22 @@
  *
  * `referenceCount` is the model bundle's deploy/reference_counter.py, ported line by line.
  * It counts any rhythm, even one small arm movement, and it can go down: every newer window
- * re-scores the last seconds. `count`, the number to show, counts only inside stretches the
- * bundle's set gate accepts, as the bundle's continuous-session evaluation does:
- * - nothing counts until the gate opens (mean periodicity of a window's newest 2 s at least
- *   0.8); reps then count from 4 s before it opened;
- * - a stretch's reps show once the gate has stayed open 2.5 s; a stretch that closes sooner
- *   adds nothing, so one or two arm movements never count;
- * - when the gate closes, the stretch ends 1 s before the last window that found it going on;
+ * re-scores the last seconds. `count`, the number to show, counts only inside sets the model
+ * has found, so one or two arm movements never count. A set is found two ways:
+ * - the bundle's set gate opens (mean periodicity of a window's newest 2 s at least 0.8) and
+ *   stays open 2.5 s; a gate that closes sooner adds nothing;
+ * - or, with the gate shut, the model has counted 2.5 reps of moving wrist in the last 12.8 s,
+ *   in steps whose averaged periodicity is at least 0.5.
+ *   The gate reads only a window's newest 2 s, which holds less than one slow rep, and a watch
+ *   other than the training one can score it lower; reps still count then.
+ * A set counts from where the model's averaged periodicity first reaches 0.5, at least 4 s
+ * before the gate opened. It ends when the gate falls below 0.5 (a set found by its reps also
+ * stays while reps keep coming), 1 s before the last window that found it going on. If it is
+ * found again within 10 s, it goes on where it was: a slow rep that dips the gate loses nothing.
  * - it leaves out the newest second, which later windows still re-score;
  * - it never goes down;
  * - steps where the wrist moves less than the exercise's reps do add nothing (RepProfile).
+ * docs/watch/rep-counting.md has how these values were chosen.
  */
 import { RepProfile } from './RepProfiles';
 
@@ -34,17 +40,39 @@ const OFFSET: number = 0.7;
 // Set gate (imu_repnet.json "gate"): mean periodicity of a window's newest 2 s.
 const GATE_TOKENS: number = 20;
 const GATE_ON: number = 0.8;
-/** on_thresh − off_margin. */
-const GATE_OFF: number = 0.6;
-/** A stretch ends 1 s before the last window that still found it going on. */
+/**
+ * The gate closes below this. The bundle uses 0.6; 0.5 keeps slow sets, whose reps dip the
+ * gate between them, from closing mid-set.
+ */
+const GATE_OFF: number = 0.5;
+/** A set ends 1 s before the last window that still found it going on. */
 const GATE_TAIL_TOKENS: number = 10;
-/** A stretch starts 4 s before the window that opened the gate (imu_repnet.json backfill_s). */
+/** A set found by the gate starts at least 4 s before it opened (imu_repnet.json backfill_s). */
 const BACKFILL_TOKENS: number = 40;
 /**
- * A stretch counts once the gate has stayed open 2.5 s. Chosen on MM-Fit's tuning workouts:
- * shorter lets rest-time movement through, longer shows a set's first reps later.
+ * A set's edges: averaged periodicity at least this. A set found by the gate reaches back
+ * past 4 s while it holds, as far as one window, so a slow set the gate finds late keeps its
+ * first reps.
+ */
+const SET_PERIODICITY: number = 0.5;
+/** The furthest back a set reaches when it is found: one window, 12.8 s. */
+const LOOKBACK_TOKENS: number = 128;
+/**
+ * A set found by the gate counts once the gate has stayed open 2.5 s. Chosen on MM-Fit's
+ * tuning workouts: shorter lets rest-time movement through, longer shows a set's first reps
+ * later.
  */
 const CONFIRM_TOKENS: number = 25;
+/**
+ * With the gate shut, a set is found once the model counts this many reps in LOOKBACK_TOKENS,
+ * in steps whose averaged periodicity reaches SET_PERIODICITY.
+ */
+const FOUND_REPS: number = 2.5;
+/** A set found by its reps stays while this many reps fall in the last KEEP_TOKENS. */
+const KEEP_REPS: number = 0.8;
+const KEEP_TOKENS: number = 60;
+/** A set found again within 10 s of ending goes on where it was. */
+const RESUME_TOKENS: number = 100;
 /** The newest second is left out of the shown count. */
 const DISPLAY_LAG_TOKENS: number = 10;
 /**
@@ -86,17 +114,24 @@ export class RepCounter {
   private moving: boolean[] = [];
   /** The set's first 2 s have arrived, so its first tokens are judged for good. */
   private firstTokensJudged: boolean = false;
+  /** A set is open: found by the gate or by its reps, and not ended yet. */
   private gateOpen: boolean = false;
+  /** The open set was found by its reps, not by the gate. */
+  private foundByReps: boolean = false;
   /** End token of the last window that found the set going on. */
   private lastOn: number = 0;
-  /** Closed stretches that count, as [first token, end token). */
+  /** Ended sets that count, as [first token, end token). */
   private stretches: number[][] = [];
-  /** First token of the open stretch. */
+  /** First token of the open set. */
   private stretchStart: number = 0;
-  /** End token of the window that opened the gate. */
+  /** End token of the window that opened the set. */
   private openedAt: number = 0;
-  /** The open stretch has stayed open long enough to count. */
+  /** The open set counts: its gate stayed open long enough, or its reps found it. */
   private confirmed: boolean = false;
+  /** End token of the window that ended the last counted set; -1 before any. */
+  private endedAt: number = -1;
+  /** First token of the last counted set, where it goes on if found again soon. */
+  private endedStart: number = 0;
   /** End token of the last window. */
   private endToken: number = 0;
   /** Changes on reset, so a window still running from before is dropped. */
@@ -106,6 +141,8 @@ export class RepCounter {
   count: number = 0;
   /** The bundle's reference count, for checks and logs. */
   referenceCount: number = 0;
+  /** The value the set gate last decided on, for logs. */
+  gateSignal: number = 0;
 
   constructor(model: RepModel, profile: RepProfile) {
     this.model = model;
@@ -122,14 +159,18 @@ export class RepCounter {
     this.moving = [];
     this.firstTokensJudged = false;
     this.gateOpen = false;
+    this.foundByReps = false;
     this.lastOn = 0;
     this.stretches = [];
     this.stretchStart = 0;
     this.openedAt = 0;
     this.confirmed = false;
+    this.endedAt = -1;
+    this.endedStart = 0;
     this.endToken = 0;
     this.count = 0;
     this.referenceCount = 0;
+    this.gateSignal = 0;
     this.generation++;
     this.running = false;
   }
@@ -173,6 +214,25 @@ export class RepCounter {
     return this.count;
   }
 
+  /** 20 Hz input samples received so far. */
+  sampleCount(): number {
+    return this.inputLength;
+  }
+
+  /** Input samples from `from` on, six values each, for traces that replay the set offline. */
+  samplesFrom(from: number): number[] {
+    const values: number[] = [];
+    for (let i = Math.max(from, 0) * CHANNELS; i < this.inputLength * CHANNELS; i++) {
+      values.push(this.input[i]);
+    }
+    return values;
+  }
+
+  /** Whether a set is being counted now, for logs. */
+  inSet(): boolean {
+    return this.gateOpen && this.confirmed;
+  }
+
   /** The unrounded reference count, for logs: every token, as the bundle counts. */
   realCount(): number {
     let total = 0;
@@ -207,18 +267,14 @@ export class RepCounter {
       recent += periodicity[k];
     }
     recent /= GATE_TOKENS;
-    if (!this.gateOpen && recent >= GATE_ON) {
-      this.gateOpen = true;
-      this.stretchStart = Math.max(endToken - BACKFILL_TOKENS, 0);
-      this.openedAt = endToken;
-      this.confirmed = false;
-    } else if (this.gateOpen && recent < GATE_OFF) {
-      this.gateOpen = false;
-      if (this.confirmed) {
-        const stop = Math.max(this.lastOn - GATE_TAIL_TOKENS, this.stretchStart);
-        this.stretches.push([this.stretchStart, stop]);
-        this.raise(this.density(stop, false));
-      }
+    this.gateSignal = recent;
+    if (!this.gateOpen) {
+      this.find(endToken, recent);
+    } else if (
+      recent < GATE_OFF &&
+      !(this.foundByReps && this.repsIn(endToken - KEEP_TOKENS, endToken, THETA) >= KEEP_REPS)
+    ) {
+      this.endSet();
     }
     if (this.gateOpen) {
       this.lastOn = endToken;
@@ -229,6 +285,83 @@ export class RepCounter {
         this.raise(this.density(endToken - DISPLAY_LAG_TOKENS, true));
       }
     }
+  }
+
+  /** Opens a set if the gate or the reps of the last window find one. */
+  private find(endToken: number, recent: number): void {
+    // A set found again within 10 s of ending goes on where it was, and counts at once.
+    const resumes = this.endedAt >= 0 && endToken - this.endedAt <= RESUME_TOKENS;
+    // Tokens of the last counted set are not evidence of a new one.
+    const since = Math.max(this.endedAt, 0);
+    const from = Math.max(endToken - LOOKBACK_TOKENS, since);
+    let start: number;
+    if (recent >= GATE_ON) {
+      start = Math.max(endToken - BACKFILL_TOKENS, 0);
+      while (start > from && this.periodicityAt(start - 1) >= SET_PERIODICITY) {
+        start--;
+      }
+      this.foundByReps = false;
+      this.confirmed = resumes;
+    } else if (this.repsIn(from, endToken, SET_PERIODICITY) >= FOUND_REPS) {
+      start = from;
+      while (start < endToken && this.periodicityAt(start) < SET_PERIODICITY) {
+        start++;
+      }
+      if (start === endToken) {
+        start = from;
+      }
+      this.foundByReps = true;
+      this.confirmed = true;
+    } else {
+      return;
+    }
+    this.gateOpen = true;
+    this.openedAt = endToken;
+    this.stretchStart = resumes ? this.endedStart : start;
+  }
+
+  /** Ends the open set; a counted one keeps its reps up to 1 s before it was last found. */
+  private endSet(): void {
+    this.gateOpen = false;
+    if (!this.confirmed) {
+      return;
+    }
+    let stop = Math.max(this.lastOn - GATE_TAIL_TOKENS, this.stretchStart);
+    if (this.foundByReps) {
+      // Found by its reps, it stayed while they were within reach: end at its last periodic step.
+      while (stop > this.stretchStart && this.periodicityAt(stop - 1) < SET_PERIODICITY) {
+        stop--;
+      }
+    }
+    this.stretches.push([this.stretchStart, stop]);
+    this.raise(this.density(stop, false));
+    this.endedAt = this.endToken;
+    this.endedStart = this.stretchStart;
+  }
+
+  /** Periodicity of a token averaged over every window that covered it. */
+  private periodicityAt(token: number): number {
+    return this.sumP[token] / Math.max(this.seen[token], 1);
+  }
+
+  /**
+   * Reps the model counts in tokens [from, to) where the wrist moved like a rep and the
+   * averaged periodicity is at least minPeriodicity.
+   */
+  private repsIn(from: number, to: number, minPeriodicity: number): number {
+    let total = 0;
+    const end = Math.min(to, this.seen.length);
+    for (let token = Math.max(from, 0); token < end; token++) {
+      if (!this.moving[token]) {
+        continue;
+      }
+      const n = Math.max(this.seen[token], 1);
+      const p = this.sumP[token] / n;
+      if (p >= minPeriodicity) {
+        total += p * (this.sumRate[token] / n);
+      }
+    }
+    return total * TOKEN_SECONDS;
   }
 
   private raise(reps: number): void {
