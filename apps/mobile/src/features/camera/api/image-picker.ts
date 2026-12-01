@@ -1,29 +1,10 @@
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator"
 import * as ImagePicker from "expo-image-picker"
 import { Platform } from "react-native"
 
-export type PickedImage = {
-  uri: string
-  mimeType: "image/webp"
-}
+/** The original photo. The server resizes and converts it on upload. */
+export type PickedImage = { uri: string }
 
-// Pickers hand back HEIC, JPEG or PNG; storage and analysis take WebP only.
-export async function prepareMealImage(uri: string): Promise<PickedImage> {
-  const rendered = await ImageManipulator.manipulate(uri, { maxWidth: 1280 }).renderAsync()
-  const saved = await rendered.saveAsync({
-    compress: 0.8,
-    format: SaveFormat.WEBP,
-  })
-  return { uri: saved.uri, mimeType: "image/webp" }
-}
-
-export async function pickImage(
-  camera: boolean,
-  {
-    allowsEditing = true,
-    onPicked,
-  }: { allowsEditing?: boolean; onPicked?: (sourceUri: string) => void } = {},
-): Promise<(PickedImage & { sourceUri: string }) | null> {
+export async function pickImage(camera: boolean): Promise<PickedImage | null> {
   if (camera && Platform.OS !== "web") {
     const permission = await ImagePicker.requestCameraPermissionsAsync()
     if (!permission.granted) {
@@ -33,18 +14,10 @@ export async function pickImage(
     }
   }
 
-  const options: ImagePicker.ImagePickerOptions = {
-    mediaTypes: ["images"],
-    quality: 1,
-    allowsEditing,
-  }
+  // No cropping and full quality, so the file is handed over without being re-encoded.
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1 }
   const result = camera
     ? await ImagePicker.launchCameraAsync(options)
     : await ImagePicker.launchImageLibraryAsync(options)
-  if (result.canceled) return null
-
-  const sourceUri = result.assets[0].uri
-  // Lets the caller show the choice while the conversion below is still running.
-  onPicked?.(sourceUri)
-  return { ...(await prepareMealImage(sourceUri)), sourceUri }
+  return result.canceled ? null : { uri: result.assets[0].uri }
 }

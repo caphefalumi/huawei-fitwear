@@ -260,7 +260,13 @@ export function onSessionExpired(listener: () => void) {
 
 export async function apiRequest<T>(
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal; validateSession?: true } = {},
+  options: {
+    method?: string
+    body?: unknown
+    signal?: AbortSignal
+    validateSession?: true
+    timeoutMs?: number
+  } = {},
 ): Promise<T> {
   if (!path.startsWith("/") || path.startsWith("//")) {
     throw new ApiError("API paths must begin with a single slash.", 0, "INVALID_PATH")
@@ -281,6 +287,7 @@ export async function apiRequest<T>(
           : {}),
     },
     signal: options.signal,
+    ...(options.timeoutMs ? { timeout: options.timeoutMs } : {}),
   })
   return response.data
 }

@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
   fitwear_kv: KVNamespace
   MEAL_IMAGES: R2Bucket
+  IMAGES: ImagesBinding
   DB: D1Database
   EMAIL_QUEUE: Queue
   AI: Ai

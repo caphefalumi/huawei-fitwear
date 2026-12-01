@@ -49,23 +49,7 @@ jest.mock("expo-symbols", () => ({
 }))
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }))
 jest.mock("expo-router/react-navigation", () => ({ useIsFocused: () => true }))
-jest.mock("expo-image-manipulator", () => ({
-  SaveFormat: { WEBP: "webp" },
-  ImageManipulator: {
-    manipulate: () => ({
-      renderAsync: async () => ({
-        saveAsync: async () => ({
-          uri: "file://meal.webp",
-          base64: "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=",
-        }),
-      }),
-    }),
-  },
-}))
-jest.mock("@/features/camera", () => ({
-  pickImage: jest.fn(),
-  prepareMealImage: jest.requireActual("@/features/camera/api/image-picker").prepareMealImage,
-}))
+jest.mock("@/features/camera", () => ({ pickImage: jest.fn() }))
 jest.mock("@/lib/api/client", () => ({
   ...jest.requireActual("@/lib/api/client"),
   apiRequest: jest.fn(),
@@ -182,9 +166,7 @@ test("a dismissed result does not reopen for the same barcode, and another code 
 test("a known gallery barcode with no nutrition shows the product and opens label recovery", async () => {
   mockMeals(true)
   jest.mocked(pickImage).mockResolvedValueOnce({
-    uri: "file://meal.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
+    uri: "file://label.jpg",
   })
   mockScanMealPhoto.mockResolvedValueOnce({
     value: "8934609206834",
@@ -264,8 +246,6 @@ test("retaking a photo ignores a barcode that finishes decoding late", async () 
   mockMeals(true)
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
   })
   const { promise, resolve } = Promise.withResolvers<{ value: string; compressedUpc: boolean }>()
   mockScanMealPhoto.mockReturnValueOnce(promise)
@@ -285,8 +265,6 @@ test("a lookup error can retry the same barcode without scanning again", async (
   mockCameraGranted = false
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
   })
   mockScanMealPhoto.mockResolvedValueOnce({
     value: "8934609206834",
@@ -374,11 +352,9 @@ test("capture failure shows error and library path still works", async () => {
   expect(scanMealPhoto).not.toHaveBeenCalled()
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.jpg",
-    sourceUri: "file://meal.jpg",
-    mimeType: "image/webp",
   })
   await fireEvent.press(screen.getByLabelText("Choose from library"))
-  expect(jest.mocked(pickImage)).toHaveBeenLastCalledWith(false, expect.anything())
+  expect(jest.mocked(pickImage)).toHaveBeenLastCalledWith(false)
   await screen.findByLabelText("Selected meal photo")
   expect(screen.queryByText(/Barcode \d/)).toBeNull()
   expect(apiRequest).not.toHaveBeenCalled()
@@ -393,8 +369,6 @@ test("denied permission shows request button and library fallback", async () => 
   expect(mockRequestPermission).toHaveBeenCalled()
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.jpg",
-    sourceUri: "file://meal.jpg",
-    mimeType: "image/webp",
   })
   await fireEvent.press(screen.getByLabelText("Choose from library"))
   await screen.findByLabelText("Selected meal photo")
@@ -426,8 +400,6 @@ test.each([
   useDeveloperMode.setState({ enabled })
   jest.mocked(pickImage).mockResolvedValue({
     uri: "file://meal.webp",
-    mimeType: "image/webp",
-    sourceUri: "file://meal.jpg",
   })
   jest
     .mocked(apiRequest)
@@ -447,8 +419,6 @@ test("an unfinished meal is shown with a way in, and does not block a new analys
   jest.mocked(useMeals).mockReturnValue({ ...jest.mocked(useMeals)(), items: [{}] } as never)
   jest.mocked(pickImage).mockResolvedValue({
     uri: "file://meal.webp",
-    mimeType: "image/webp",
-    sourceUri: "file://meal.jpg",
   })
   jest
     .mocked(apiRequest)

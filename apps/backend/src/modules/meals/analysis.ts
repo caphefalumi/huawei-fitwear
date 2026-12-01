@@ -10,6 +10,7 @@ import { detectedMealItems, detectFoods, isConfident } from "./detector"
 import {
   decodeMealImage,
   draftMealPhotoDataUrl,
+  MAX_UPLOAD_BYTES,
   MEAL_PHOTO_ID,
   readMealImage,
   uploadDraftMealPhoto,
@@ -253,7 +254,7 @@ export const mealAnalysis = new Elysia({ prefix: "/meals", detail: { tags: ["Mea
   )
   .post("/photos", ({ user, body }) => uploadDraftMealPhoto(user.id, body.image), {
     auth: true,
-    body: t.Object({ image: t.File({ maxSize: 6_000_000 }) }),
+    body: t.Object({ image: t.File({ maxSize: MAX_UPLOAD_BYTES }) }),
     async beforeHandle({ user, set }) {
       const kv = getKv()
       if (!kv) return

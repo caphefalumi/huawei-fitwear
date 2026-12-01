@@ -24,7 +24,7 @@ import { Button } from "@/components/ui"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pressable } from "@/components/ui/pressable"
 import { Sheet } from "@/components/ui/sheet"
-import { pickImage, prepareMealImage, type PickedImage } from "@/features/camera"
+import { pickImage, type PickedImage } from "@/features/camera"
 import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { captureException, posthog } from "@/lib/analytics/posthog"
 import { ApiError, apiErrorMessage } from "@/lib/api/client"
@@ -127,8 +127,8 @@ export function MealCaptureScreen() {
   const [torch, setTorch] = useState(false)
   const [tipsOpen, setTipsOpen] = useState(false)
   const [confirmReplace, setConfirmReplace] = useState(false)
-  // A photo on its way from the camera or library; `uri` arrives before the converted image.
-  const [pending, setPending] = useState<{ label: string; uri?: string } | null>(null)
+  // What the screen says while a photo is on its way from the camera or library.
+  const [pending, setPending] = useState<string | null>(null)
   const camera = useMealCamera({
     active: focused && !image && !cameraFailed,
     scan: focused && tipsSeen === true && !tipsOpen && !image && !barcodeOpen && !cameraFailed,
@@ -251,16 +251,12 @@ export function MealCaptureScreen() {
     dismissBarcode()
     setError(null)
     // Set before the picker opens, so it is already showing when the picker closes.
-    setPending({ label: "Loading photo…" })
+    setPending("Loading photo…")
     try {
-      const picked = await pickImage(false, {
-        onPicked: (uri) => {
-          if (active.current) setPending({ label: "Loading photo…", uri })
-        },
-      })
+      const picked = await pickImage(false)
       if (!picked || !active.current) return
       setImage(picked)
-      void scanPhotoBarcode(picked.sourceUri)
+      void scanPhotoBarcode(picked.uri)
     } catch (cause) {
       captureException(cause)
       if (active.current) {
@@ -280,14 +276,12 @@ export function MealCaptureScreen() {
     dismissBarcode()
     setError(null)
     pickingPhoto.current = true
-    setPending({ label: "Hold still…" })
+    setPending("Hold still…")
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     try {
       const uri = await camera.takePhoto()
       if (!uri) return
-      if (active.current) setPending({ label: "Processing photo…", uri })
-      const prepared = await prepareMealImage(uri)
-      if (active.current) setImage(prepared)
+      if (active.current) setImage({ uri })
     } catch (cause) {
       captureException(cause)
       if (active.current) {
@@ -360,7 +354,7 @@ export function MealCaptureScreen() {
 
   const cameraGranted = camera.cameraGranted && camera.cameraAvailable && !cameraFailed
   const live = !image && cameraGranted && Platform.OS !== "web"
-  const waiting = busy ? "Analyzing your meal…" : pending?.label
+  const waiting = busy ? "Analyzing your meal…" : pending
 
   return (
     <>
@@ -462,14 +456,6 @@ export function MealCaptureScreen() {
                 ) : null}
               </View>
             )}
-            {pending?.uri && !image ? (
-              <Image
-                accessible={false}
-                source={{ uri: pending.uri }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-              />
-            ) : null}
             {waiting ? (
               <Animated.View
                 accessibilityLiveRegion="polite"
