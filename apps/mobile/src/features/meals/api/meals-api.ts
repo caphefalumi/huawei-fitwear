@@ -35,6 +35,7 @@ type ApiFood = {
   proteinPer100G: number
   carbsPer100G: number
   fatPer100G: number
+  servingSize?: number | null
 }
 
 type Nutrient = "kcal" | "protein" | "carbs" | "fat"
@@ -61,7 +62,15 @@ export type MealWriteInput = {
   body?: unknown
 }
 
-export type AnalyzeMealInput = { photoId: string; description?: string; portionVolumeMl?: number }
+export type AnalyzeMealInput = {
+  photoId: string
+  description?: string
+  portionVolumeMl?: number
+  /** Take the meal detector's answer as it is, without the Gemma fallback. */
+  developerMode?: boolean
+}
+
+export type MealAnalysis = { items: ApiMealItem[]; source?: "detector" | "gemma" }
 
 export async function uploadMealPhoto(uri: string): Promise<string> {
   const body = new FormData()
@@ -102,10 +111,8 @@ export async function fetchMealPhoto(id: string, signal?: AbortSignal): Promise<
   ).imageUrl
 }
 
-export async function analyzeMeal(input: AnalyzeMealInput): Promise<ApiMealItem[]> {
-  return (
-    await apiRequest<{ items: ApiMealItem[] }>("/meals/analyze", { method: "POST", body: input })
-  ).items
+export function analyzeMeal(input: AnalyzeMealInput): Promise<MealAnalysis> {
+  return apiRequest<MealAnalysis>("/meals/analyze", { method: "POST", body: input })
 }
 
 export function readNutritionLabel(photoId: string) {
@@ -125,6 +132,7 @@ export async function searchFoods(query: string, signal?: AbortSignal): Promise<
     serving: `Per 100 ${food.servingUnit}`,
     unit: food.servingUnit,
     glyph: food.glyph,
+    servingSize: food.servingSize ?? undefined,
     per100: {
       kcal: food.caloriesPer100,
       protein: food.proteinPer100G,

@@ -77,7 +77,7 @@ test("analyzing a meal posts the photo and returns the detected items", async ()
 
   await expect(
     analyzeMeal({ photoId: "photo-1", description: "half portion", portionVolumeMl: 250 }),
-  ).resolves.toEqual([{ foodName: "Rice" }])
+  ).resolves.toEqual({ items: [{ foodName: "Rice" }] })
   expect(request).toHaveBeenCalledWith("/meals/analyze", {
     method: "POST",
     body: { photoId: "photo-1", description: "half portion", portionVolumeMl: 250 },

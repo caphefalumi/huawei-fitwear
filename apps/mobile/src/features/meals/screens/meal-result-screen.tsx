@@ -8,6 +8,7 @@ import { FetchErrorState } from "@/components/feedback/fetch-states"
 import { showToast } from "@/components/feedback/toast"
 import { BackHeader, Button, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
+import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { captureException, posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
@@ -30,6 +31,7 @@ import { mealTitle } from "../utils/meal-journal"
 export function MealResultScreen({ log }: { log?: MealLog }) {
   const insets = useSafeAreaInsets()
   const meals = useMeals()
+  const developerMode = useDeveloperMode((state) => state.enabled)
   const { removeItem, updateItem, deleteMeal, logMeal, deleteLog } = meals
   const items = log?.items ?? meals.items
   // Named like its card in the journal: the largest foods, not the meal type.
@@ -247,6 +249,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
               <MealRow
                 key={item.id}
                 item={item}
+                showConfidence={developerMode}
                 last={index === items.length - 1}
                 onPress={() => openEditor(item)}
                 onEdit={() => openEditor(item)}
@@ -260,6 +263,14 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             ))
           )}
         </View>
+
+        {developerMode && !log && meals.analysisSource ? (
+          <Text style={styles.footnote}>
+            {meals.analysisSource === "detector"
+              ? "Analyzed by the meal detector."
+              : "Analyzed by Gemma."}
+          </Text>
+        ) : null}
 
         <Text style={styles.footnote}>
           Nutrition values are estimates. Review portions and label values as needed.

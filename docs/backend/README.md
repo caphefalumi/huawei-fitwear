@@ -189,7 +189,7 @@ flowchart LR
   - `checks`: Lint and formatting run in parallel. Release checks never autoformat or commit changes.
   - Mobile E2E remains nightly/manual in Mobile CI; it is not a release gate.
 - **Deployment**: After all gates succeed, `deploy` applies remote D1 migrations, then runs `bun run backend:deploy` (`wrangler deploy`). A failed migration prevents deployment.
-- **Staging**: `deploy-staging` runs after `ci`, alongside the production deployment. It applies the D1 migrations to `fitwear-d1-staging`, seeds the USDA catalog, deploys `fitwear-backend-staging` and checks `/swagger/json`. Mobile E2E runs against this backend. Neither deployment waits for the other.
+- **Staging**: `deploy-staging` runs after `ci`, alongside the production deployment. It applies the D1 migrations to `fitwear-d1-staging`, seeds the food knowledge base, deploys `fitwear-backend-staging` and checks `/swagger/json`. Mobile E2E runs against this backend. Neither deployment waits for the other.
 - **Rollback**: Worker rollback does not reverse D1 migrations; review schema changes for compatibility with the currently deployed Worker before merging.
 - **Secrets Management**:
   Secrets are provisioned using Wrangler and GitHub CLI (`gh`):
@@ -219,9 +219,9 @@ bun run typecheck       # TypeScript verification (tsc --noEmit)
 
 Production API: https://fitwear-backend.dangduytoan13l.workers.dev
 
-Bindings in `wrangler.json`: `DB` (D1), `fitwear_kv` (rate limits), `MEAL_IMAGES` (private R2 bucket `fitwear-meal-images`), `AI` (Workers AI), and `EMAIL_QUEUE` (`fitwear-email`). The image-analysis route uses `@cf/google/gemma-4-26b-a4b-it`; input and output are bounded and validated. Estimates are reviewed/edited before logging, never treated as measurements.
+Bindings in `wrangler.json`: `DB` (D1), `fitwear_kv` (rate limits), `MEAL_IMAGES` (private R2 bucket `fitwear-meal-images`), `AI` (Workers AI), and `EMAIL_QUEUE` (`fitwear-email`). Image analysis uses `@cf/google/gemma-4-26b-a4b-it`; input and output are bounded and validated. Meal photos try the self-hosted [meal detector](../meal-detector.md) first (`FOOD_API_URL` var, `FOOD_API_KEY` secret). Estimates are reviewed/edited before logging, never treated as measurements.
 
-Meal food search (`GET /foods`) queries the D1 catalog directly. The release workflow seeds the USDA catalog into D1; no external search index or search token is required.
+Meal food search (`GET /foods`) queries the D1 catalog directly. The release workflow seeds D1 from `data/food-knowledge-base.csv`, through `scripts/food_knowledge_base.sql` (regenerate it with `bun run foods:build` after editing the CSV). Searches match Vietnamese names, with or without accents, and English names. Photo analysis is described in [meal-detector.md](../meal-detector.md).
 
 Auth and meal-analysis rate limits run in route middleware after request validation. Meal analysis checks the authenticated user's quota before calling Workers AI; password reset checks both the IP limit and the email resend policy before requesting delivery.
 

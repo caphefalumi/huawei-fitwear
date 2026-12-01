@@ -57,7 +57,9 @@ export function AddItemScreen() {
     !selected && query.trim().length > 0 && !loading && !searchError && matches.length === 0
 
   function selectFood(food: FoodEntry) {
-    const estimate = estimatePortion(food, Number(amount) || 100)
+    const portion = food.servingSize ?? (Number(amount) || 100)
+    if (food.servingSize) setAmount(String(food.servingSize))
+    const estimate = estimatePortion(food, portion)
     setSelected(food)
     setDraft(toDraft(estimate))
   }

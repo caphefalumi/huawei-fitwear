@@ -1,0 +1,16 @@
+name: food-recognition-api
+
+services:
+  food-recognition-api:
+    build: .
+    image: food-recognition-api
+    container_name: food-recognition-api
+    restart: unless-stopped
+    environment:
+      FOOD_API_KEY: ${FOOD_API_KEY:?set FOOD_API_KEY in services/meal-detector/.env}
+    ports:
+      # Loopback only: cloudflared on this machine is the way in.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./food_model.onnx:/models/food_model.onnx:ro
+      - ./drink_model.onnx:/models/drink_model.onnx:ro

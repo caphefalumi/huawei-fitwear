@@ -6,6 +6,7 @@ import { pickImage } from "@/features/camera"
 import { useMeals } from "@/features/meals"
 import { MealCaptureScreen } from "@/features/meals/screens/capture-screen"
 import { scanMealPhoto } from "@/features/meals/screens/scan-meal-photo"
+import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { apiRequest } from "@/lib/api/client"
 
 const mockScanMealPhoto = jest.mocked(scanMealPhoto!)
@@ -385,4 +386,28 @@ test("shutter sits right under preview before description", async () => {
   expect(desc).toBeTruthy()
   const flat = JSON.stringify(screen.toJSON())
   expect(flat.indexOf("Take meal photo")).toBeLessThan(flat.indexOf("Optional meal description"))
+})
+
+test.each([
+  [false, { photoId: "photo-1" }],
+  [true, { photoId: "photo-1", developerMode: true }],
+])("developer mode %s decides whether analysis may fall back", async (enabled, body) => {
+  mockMeals(true)
+  useDeveloperMode.setState({ enabled })
+  jest.mocked(pickImage).mockResolvedValue({
+    uri: "file://meal.webp",
+    mimeType: "image/webp",
+    sourceUri: "file://meal.jpg",
+  })
+  jest
+    .mocked(apiRequest)
+    .mockResolvedValueOnce({ photoId: "photo-1" })
+    .mockResolvedValueOnce({ items: [{ foodName: "Rice" }], source: "detector" })
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  await fireEvent.press(screen.getByLabelText("Choose from library"))
+  await fireEvent.press(await screen.findByText("Analyze photo"))
+  await act(async () => {})
+  expect(apiRequest).toHaveBeenLastCalledWith("/meals/analyze", { method: "POST", body })
+  expect(router.push).toHaveBeenCalledWith("/meal")
+  useDeveloperMode.setState({ enabled: false })
 })

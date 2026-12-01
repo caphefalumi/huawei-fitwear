@@ -26,6 +26,7 @@ apps/watch/entry/src/main/ets/features/link/SyncProto.d.ets
 .env
 .env.*
 !.env.example
+.dev.vars
 
 # IDE & OS files
 .DS_Store

@@ -49,10 +49,12 @@ export type FoodEntry = {
   per100: Macros & { kcal: number }
   glyph: MealGlyph
   unit: "g" | "ml"
+  /** One usual portion, in `unit`. */
+  servingSize?: number
 }
 export type MealEstimate = Macros & { kcal: number }
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack"
-export type MealImage = { photoId?: string }
+export type MealImage = { photoId?: string; source?: "detector" | "gemma" }
 export type MealLog = {
   id: string
   name: string
@@ -195,6 +197,8 @@ type MealsContextValue = {
   totals: MealEstimate
   historyState: "ready" | "loading" | "offline" | "error"
   draftImage: string | null
+  /** Which analyzer produced the draft's items. */
+  analysisSource?: MealImage["source"]
   setAnalysis: (items: ApiMealItem[], imageUri: string, image: MealImage) => void
   setDraftPhoto: (imageUri: string, image: MealImage) => void
   loggedKcal: number
@@ -544,6 +548,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         items,
         totals,
         draftImage,
+        analysisSource: draftImageData?.source,
         setDraftPhoto,
         setAnalysis: (next, imageUri, image) => setAnalysis(next.map(fromApiItem), imageUri, image),
         history,
