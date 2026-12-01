@@ -1,5 +1,6 @@
 import { Platform } from "react-native"
 
+import { fitUploadLimit } from "@/features/camera/api/fit-upload-limit"
 import { apiRequest } from "@/lib/api/client"
 
 import type { FoodEntry, NutritionSummary } from "../hooks/meals-hooks"
@@ -81,8 +82,9 @@ const PHOTO_TYPES: Record<string, string> = {
 /** Originals are a few megabytes, too much for the usual request timeout on a slow network. */
 const UPLOAD_TIMEOUT_MS = 60_000
 
-/** Uploads the original photo; the server resizes it and converts it to WebP. */
-export async function uploadMealPhoto(uri: string): Promise<string> {
+/** Uploads the original photo, shrunk first only if over the limit; the server resizes it and converts it to WebP. */
+export async function uploadMealPhoto(original: string): Promise<string> {
+  const uri = await fitUploadLimit(original)
   const body = new FormData()
   if (Platform.OS === "web") {
     body.append("image", await (await fetch(uri)).blob(), "meal")
