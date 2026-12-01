@@ -50,6 +50,11 @@ jest.mock("expo-symbols", () => ({
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }))
 jest.mock("expo-router/react-navigation", () => ({ useIsFocused: () => true }))
 jest.mock("@/features/camera", () => ({ pickImage: jest.fn() }))
+const mockUpload = jest.fn()
+jest.mock("@/features/meals/api/meals-api", () => ({
+  ...jest.requireActual("@/features/meals/api/meals-api"),
+  uploadMealPhoto: (uri: string) => mockUpload(uri),
+}))
 jest.mock("@/lib/api/client", () => ({
   ...jest.requireActual("@/lib/api/client"),
   apiRequest: jest.fn(),
@@ -94,6 +99,7 @@ function mockMeals(seen: boolean) {
 beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(apiRequest).mockReset()
+  mockUpload.mockReset().mockResolvedValue("photo-1")
   mockScanMealPhoto.mockReset().mockResolvedValue(null)
   mockCameraGranted = true
 })
@@ -403,7 +409,6 @@ test.each([
   })
   jest
     .mocked(apiRequest)
-    .mockResolvedValueOnce({ photoId: "photo-1" })
     .mockResolvedValueOnce({ items: [{ foodName: "Rice" }], source: "detector" })
   const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
   await fireEvent.press(screen.getByLabelText("Choose from library"))
@@ -420,10 +425,7 @@ test("an unfinished meal is shown with a way in, and does not block a new analys
   jest.mocked(pickImage).mockResolvedValue({
     uri: "file://meal.webp",
   })
-  jest
-    .mocked(apiRequest)
-    .mockResolvedValueOnce({ photoId: "photo-1" })
-    .mockResolvedValueOnce({ items: [{ foodName: "Rice" }], source: "gemma" })
+  jest.mocked(apiRequest).mockResolvedValueOnce({ items: [{ foodName: "Rice" }], source: "gemma" })
   const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
   expect(screen.getByText("Unfinished meal · 1 item")).toBeTruthy()
   await fireEvent.press(screen.getByLabelText("Review unfinished meal"))
@@ -455,4 +457,35 @@ test("the shutter shows progress and locks until the photo is ready", async () =
   await press
   expect(await screen.findByLabelText("Selected meal photo")).toBeTruthy()
   expect(screen.queryByText("Hold still…")).toBeNull()
+})
+
+test("the photo starts uploading when chosen, and Analyze reuses that upload", async () => {
+  mockMeals(true)
+  jest.mocked(pickImage).mockResolvedValueOnce({ uri: "file://meal.jpg" })
+  jest.mocked(apiRequest).mockResolvedValueOnce({ items: [{ foodName: "Rice" }] })
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  await fireEvent.press(screen.getByLabelText("Choose from library"))
+  expect(mockUpload).toHaveBeenCalledWith("file://meal.jpg")
+  expect(apiRequest).not.toHaveBeenCalled()
+
+  await fireEvent.press(await screen.findByText("Analyze photo"))
+  await act(async () => {})
+  expect(mockUpload).toHaveBeenCalledTimes(1)
+  expect(router.push).toHaveBeenCalledWith("/meal")
+})
+
+test("a background upload that fails is retried by Analyze", async () => {
+  mockMeals(true)
+  mockUpload.mockRejectedValueOnce(new Error("offline"))
+  jest.mocked(pickImage).mockResolvedValueOnce({ uri: "file://meal.jpg" })
+  jest.mocked(apiRequest).mockResolvedValueOnce({ items: [{ foodName: "Rice" }] })
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  await fireEvent.press(screen.getByLabelText("Choose from library"))
+  await act(async () => {})
+  expect(screen.queryByRole("alert")).toBeNull()
+
+  await fireEvent.press(screen.getByText("Analyze photo"))
+  await act(async () => {})
+  expect(mockUpload).toHaveBeenCalledTimes(2)
+  expect(router.push).toHaveBeenCalledWith("/meal")
 })
