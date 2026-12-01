@@ -284,11 +284,30 @@ describe("Persistent feature APIs", () => {
     expect((await request("/meals", stranger, "POST", meal)).status).toBe(404)
     const saved = await request("/meals", owner, "POST", meal)
     expect(saved.status).toBe(200)
-    const { imageUrl } = await saved.json()
+    const { id, imageUrl } = await saved.json()
     const photo = await request(imageUrl, owner)
     expect(await photo.json()).toEqual({
       imageUrl: `data:image/webp;base64,${btoa("RIFF\0\0\0\0WEBPVP8 ")}`,
     })
+
+    // Logging the same food again copies the photo, but only the owner's.
+    const again = { mealType: "lunch", items: [foodItem], copyPhotoFrom: id }
+    const copy = await (await request("/meals", owner, "POST", again)).json()
+    expect(copy.imageUrl).toBe(`/meals/${copy.id}/photo`)
+    expect((await request(copy.imageUrl, owner)).status).toBe(200)
+    const theirs = await (await request("/meals", stranger, "POST", again)).json()
+    expect(theirs.imageUrl).toBeNull()
+
+    // A meal without a photo can be given one, by its owner only.
+    const bare = await (
+      await request("/meals", owner, "POST", { mealType: "lunch", items: [foodItem] })
+    ).json()
+    const next = await (await upload("another photo", "image/jpeg")).json()
+    const change = { photoId: next.photoId }
+    expect((await request(`/meals/${bare.id}`, stranger, "PATCH", change)).status).toBe(404)
+    const changed = await (await request(`/meals/${bare.id}`, owner, "PATCH", change)).json()
+    expect(changed.imageUrl).toBe(`/meals/${bare.id}/photo`)
+    expect((await request(changed.imageUrl, owner)).status).toBe(200)
   })
 
   it("applies actual migrations and serves the complete seeded catalogue with guides", async () => {

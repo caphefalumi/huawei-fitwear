@@ -20,6 +20,10 @@ const RECONNECT_MS = 1000
 /** After a watch that will not or must not pair, so it stays free for the phone it belongs to. */
 const REFUSED_RETRY_MS = 30_000
 const HELLO_MS = 1000
+/** After this long with nothing from the watch, the phone checks that it is still listening. */
+const QUIET_MS = 10_000
+/** How long the watch has to answer that check before the link is started again. */
+const ANSWER_MS = 5000
 /** Payload of the smallest ATT MTU, accepted by every link. */
 const MIN_PAYLOAD = 20
 /** After a send fails on a link that stays up, everything is sent again this much later. */
@@ -49,6 +53,11 @@ export class WatchLink {
   private retry: ReturnType<typeof setTimeout> | null = null
   private hello: ReturnType<typeof setInterval> | null = null
   private unsubscribe: (() => void) | null = null
+  private heartbeat: ReturnType<typeof setInterval> | null = null
+  /** When the watch was last heard from. */
+  private heardAt = 0
+  /** When the watch was asked whether it is still there; 0 once it has said anything. */
+  private askedAt = 0
   private queue: Promise<void> = Promise.resolve()
   private messageId = 0
   /** `planKey` of the plan the watch holds. */
@@ -72,7 +81,7 @@ export class WatchLink {
   /** A send failed on a link that stayed up. */
   private resyncDue = false
   private resync: ReturnType<typeof setTimeout> | null = null
-  /** No reconnecting before this time, after a refusal. */
+  /** No reconnecting before this time, after a refusal or failed notifications. */
   private refusedUntil = 0
   private stopped = true
 
@@ -134,6 +143,7 @@ export class WatchLink {
     } else if (this.state === "connected") {
       this.resendAll()
       this.checkAcks()
+      this.beat()
     }
   }
 
@@ -147,6 +157,9 @@ export class WatchLink {
     if (this.hello) clearInterval(this.hello)
     if (this.resync) clearTimeout(this.resync)
     if (this.ackTimer) clearTimeout(this.ackTimer)
+    if (this.heartbeat) clearInterval(this.heartbeat)
+    this.heartbeat = null
+    this.askedAt = 0
     this.retry = null
     this.hello = null
     this.resync = null
@@ -182,6 +195,12 @@ export class WatchLink {
       this.hello = setInterval(() => this.greet(), HELLO_MS)
       return
     }
+    if (dropped) {
+      const { session, status: link } = useWatchStore.getState()
+      if (link === "connected" && session?.status === "active") {
+        useWatchStore.setState({ lost: session.id })
+      }
+    }
     if (status === "connecting") this.connectingAt = Date.now()
     if (status === "disconnected") this.endLink("dropped")
     // A count from a watch that is gone would go stale on screen.
@@ -205,8 +224,28 @@ export class WatchLink {
     })
   }
 
+  /**
+   * The watch app can restart without the phone hearing of it: a link another app holds, such as
+   * Huawei Health, stays up. The watch then ignores everything until it gets a hello, so a quiet
+   * watch is sent one, and no answer means connecting again.
+   */
+  private beat() {
+    if (!this.heartbeat || this.state !== "connected") return
+    const now = Date.now()
+    if (this.askedAt) {
+      if (now - this.askedAt < ANSWER_MS) return
+      this.askedAt = 0
+      void this.client.disconnect()
+    } else if (now - this.heardAt >= QUIET_MS) {
+      this.askedAt = now
+      this.greet()
+    }
+  }
+
   private onError(error: string | null) {
     if (this.stopped || !error || error.startsWith("Warning")) return
+    // Not at once: a failed pairing would otherwise prompt again and again.
+    if (error.startsWith("Notify failed")) this.refusedUntil = Date.now() + RETRY_MS
     if (error.startsWith("Scan timed out")) {
       useWatchStore.setState({ error: "Watch not found. Open VoocHealth on the watch." })
     } else {
@@ -221,6 +260,8 @@ export class WatchLink {
   private onFrame(text: string) {
     const message = this.assembler.push(text)
     if (!message || this.stopped) return
+    this.heardAt = Date.now()
+    this.askedAt = 0
     if (message.t === "welcome") {
       if (this.hello) clearInterval(this.hello)
       this.hello = null
@@ -243,6 +284,9 @@ export class WatchLink {
         this.refuse("This watch is paired with another phone. Unpair it on the watch first.")
         return
       }
+      this.heartbeat ??= setInterval(() => this.beat(), HELLO_MS)
+      // The answer to a heartbeat: nothing has changed.
+      if (message.ok && useWatchStore.getState().status === "connected") return
       useWatchStore.setState({ status: message.ok ? "connected" : "approval", error: null })
       if (message.ok) {
         this.stats = new LinkStats()

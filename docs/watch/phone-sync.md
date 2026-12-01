@@ -32,13 +32,13 @@ unchanged.
 
 | Message   | From  | When                                                      |
 | --------- | ----- | --------------------------------------------------------- |
-| `hello`   | phone | Every second after connecting, until the watch welcomes it. |
+| `hello`   | phone | Every second after connecting until welcomed, then as a heartbeat. |
 | `welcome` | watch | In reply to `hello`: accepted, waiting for the wearer or refused. Also on unpairing. |
 | `plan`    | phone | When the routine changes. Skipped if the watch holds it.  |
 | `session` | both  | On every change to the workout.                           |
 | `reps`    | both  | Watch: on every counted or edited rep during a set. Phone: on each hand edit of the count. |
 | `day`     | phone | When today's meals or targets change.                     |
-| `food`    | watch | Quick logs past their 5 s undo window.                    |
+| `food`    | watch | Quick logs past their 2 s undo window.                    |
 | `ack`     | both  | For each plan, session, day and food message.             |
 
 How the two apps agree on a set's count is in [Rep counts](#rep-counts).
@@ -172,18 +172,29 @@ Other speed measures:
 - **Failed writes.** On the phone, a message that fails even in small frames resends
   everything 2 s later. On the watch, a session or rep count that fails goes again on the
   next tick, every 0.5 s.
+- **Heartbeat.** The watch app can restart while the phone's Bluetooth link stays up for
+  another app, so the phone gets no disconnect. After 10 s with nothing from the watch, the
+  phone sends `hello` again. With no answer within 5 s, it disconnects and connects anew.
+- **Recovered workouts.** If the link is lost during a workout and the watch brings the same
+  workout back with at least one set, the phone opens it and asks whether to save it or keep
+  going.
 - **Reconnects.** A new connection resends the plan (unless the watch holds it), the
   session and the day. A drop is retried after 1 s, other failures after 6 s. In the
   background, Android pauses JavaScript timers, so the native service's 6 s tick runs these
   checks instead.
 - **Advertising.** The watch advertises every 20 ms for 2 minutes. After that it advertises
   about once a second instead of stopping, so a phone that comes back finds it.
+  While a phone is connected it keeps advertising about once a second.
+- **Other links.** The phone may already be connected to the watch for another app, such as
+  Huawei Health. A connection alone changes nothing: a device counts as the phone once it
+  subscribes or writes to the app's characteristic.
 - **Untrusted input.** Each app validates every message it reads and ignores any that is
   malformed. From a phone not yet allowed, the watch reads at most 256 bytes, enough for a hello, because the watch's protobuf.js 7.2.4 has no limit
   on how deeply nested the input may be.
 - **Merges.** Sessions merge by revision, and finished sets from both sides are kept.
   Duplicate messages are harmless.
-- **Quick logs.** The phone saves a log at most once (by its ID). It lists the IDs its
+- **Quick logs.** The phone shows a meal as soon as the log arrives, then saves it. The new
+  meal gets its own copy of the original's photo (`copyPhotoFrom`). The phone saves a log at most once (by its ID). It lists the IDs its
   totals include, so the watch never counts a meal twice. The meals cache is invalidated
   after each saved meal and before its ID is stored, so totals read later include it.
 

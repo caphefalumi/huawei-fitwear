@@ -481,8 +481,8 @@ export default function workoutSessionTest() {
     it('sends a quick log only once it can no longer be undone', 0, () => {
       const day = loadedDay(noon);
       day.log(RICE, 'a', noon);
-      expect(day.due(noon + 4000).length).assertEqual(0);
-      const due = day.due(noon + 5000);
+      expect(day.due(noon + 1000).length).assertEqual(0);
+      const due = day.due(noon + 2000);
       expect(due.length).assertEqual(1);
       expect(due[0].ref).assertEqual('m1');
       expect(due[0].owner).assertEqual('u1');

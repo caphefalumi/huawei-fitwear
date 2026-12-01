@@ -4,8 +4,11 @@ import * as SecureStore from "expo-secure-store"
 import {
   fetchMeal,
   fetchMealSummary,
+  fromApiMeal,
   localDate,
   mealTitle,
+  mealTypeLabel,
+  toApiItem,
   writeMeal,
   type ApiMeal,
   type MealLog,
@@ -20,22 +23,36 @@ import type { WatchNutrition } from "./watch-link"
 const SAVED_KEY = "watch.saved-logs"
 /** Enough to cover every log the watch can have waiting, within SecureStore's size limit. */
 const SAVED_LIMIT = 40
+/** Marks a meal shown while it is still being saved; the server does not know this ID. */
+const PENDING_PREFIX = "watch-pending-"
 
-/** The meals logged most often, newest first among equals. */
+/** Where the food catalogue's photos are served from, out of R2. */
+const FOOD_PHOTOS = "https://food-media.tm-project.id.vn/"
+
+/** A photo kept in R2: the user's own, stored with the meal, or a catalogue food's. */
+const hasPhoto = ({ imageUrl }: MealLog) =>
+  Boolean(imageUrl?.startsWith("/meals/") || imageUrl?.startsWith(FOOD_PHOTOS))
+
+/**
+ * The meals with a photo that are logged most often, newest first among equals. Each points at its
+ * latest copy with a photo; copies without one still count towards how often it is eaten.
+ */
 export function favoritesFrom(history: MealLog[]) {
-  const byName = new Map<string, { meal: MealLog; count: number }>()
+  const byName = new Map<string, { meal?: MealLog; count: number }>()
   const newestFirst = [...history].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
   for (const meal of newestFirst) {
-    if (!meal.items.length) continue
+    if (!meal.items.length || meal.id.startsWith(PENDING_PREFIX)) continue
     const name = mealTitle(meal)
-    const entry = byName.get(name)
-    if (entry) entry.count++
-    else byName.set(name, { meal, count: 1 })
+    const entry = byName.get(name) ?? { count: 0 }
+    entry.count++
+    if (!entry.meal && hasPhoto(meal)) entry.meal = meal
+    byName.set(name, entry)
   }
   return [...byName.entries()]
-    .sort(([, a], [, b]) => b.count - a.count)
+    .flatMap(([name, { meal, count }]) => (meal ? [{ name, meal, count }] : []))
+    .sort((a, b) => b.count - a.count)
     .slice(0, MAX_FAVORITES)
-    .map(([name, { meal }]) => ({
+    .map(({ name, meal }) => ({
       ref: meal.id,
       name: name.slice(0, 60),
       kcal: Math.round(meal.kcal),
@@ -80,23 +97,19 @@ export function mealTypeAt(date: Date): MealType {
   return "snack"
 }
 
-/** A new meal with the same food as `source`, eaten at `at`. */
-export function copyMeal(source: ApiMeal, at: number) {
+/** A new meal with the same food and photo as `source`, eaten at `at`. */
+export function copyMeal(source: MealLog, at: number) {
   const loggedAt = new Date(Math.min(at, Date.now()))
+  // A photo of the user's own is stored per meal, so the server copies it; others are links.
+  const ownPhoto = source.imageUrl?.startsWith("/meals/")
   return {
     mealType: mealTypeAt(loggedAt),
     targetDate: localDate(loggedAt),
     loggedAt: loggedAt.toISOString(),
     scaleReferenceType: "none",
-    items: source.items.map((item) => ({
-      foodName: item.foodName,
-      estimatedWeightG: item.correctedWeightG ?? item.estimatedWeightG,
-      servingUnit: item.servingUnit ?? "g",
-      caloriesKcal: item.caloriesKcal,
-      proteinG: item.proteinG,
-      carbsG: item.carbsG,
-      fatG: item.fatG,
-    })),
+    items: source.items.map(toApiItem),
+    ...(ownPhoto ? { copyPhotoFrom: source.id } : {}),
+    ...(source.imageUrl && !ownPhoto ? { imageUrl: source.imageUrl } : {}),
   }
 }
 
@@ -122,6 +135,11 @@ export function createWatchNutrition(options: {
    * query, which joins a refetch already running. Fetched afresh when not given.
    */
   summary?: (date: string) => Promise<NutritionSummary>
+  /**
+   * Shows a meal before the server has it. The returned function is called with the saved meal,
+   * or with nothing if saving failed.
+   */
+  onPending?: (meal: MealLog, source: MealLog) => (saved?: ApiMeal) => void
   /** Called once a meal is added and before its log counts as saved, so totals refetch. */
   onSaved: () => void
 }): WatchNutrition {
@@ -140,12 +158,33 @@ export function createWatchNutrition(options: {
       const done = await savedIds()
       for (const log of logs) {
         if (done.includes(log.id) || log.owner !== owner) continue
+        let settle: ((saved?: ApiMeal) => void) | undefined
         try {
-          const source = await fetchMeal(log.ref)
-          await writeMeal({ path: "/meals", method: "POST", body: copyMeal(source, log.at) })
+          // The app usually holds the meal already, which saves a request.
+          const source =
+            options.history().find((meal) => meal.id === log.ref) ??
+            fromApiMeal(await fetchMeal(log.ref))
+          const body = copyMeal(source, log.at)
+          const { mealType, targetDate, loggedAt } = body
+          settle = options.onPending?.(
+            {
+              ...source,
+              id: `${PENDING_PREFIX}${log.id}`,
+              name: mealTypeLabel(mealType),
+              mealType,
+              targetDate,
+              loggedAt,
+              // Another meal's own photo cannot be read under this ID; `onPending` fills it in.
+              imageUrl: body.imageUrl ?? null,
+            },
+            source,
+          )
+          const saved = await writeMeal({ path: "/meals", method: "POST", body })
+          settle?.(saved as ApiMeal)
           // Before the ID is stored: any totals read once it is listed then include this meal.
           options.onSaved()
         } catch (error) {
+          settle?.()
           if (!isPermanent(error)) continue
           captureException(error)
         }

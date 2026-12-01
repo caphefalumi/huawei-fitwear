@@ -107,6 +107,7 @@ export function AddItemScreen() {
             fat: Number(draft.fat),
           },
           glyph: selected.glyph,
+          ...(selected.image ? { image: selected.image } : {}),
         },
         mealId,
       )

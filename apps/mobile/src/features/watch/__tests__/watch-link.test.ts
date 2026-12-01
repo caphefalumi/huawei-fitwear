@@ -89,6 +89,22 @@ test("remembers the watch only after a connection works, and reconnects after a 
   link.destroy()
 })
 
+test("failed notifications show why and wait before connecting again", async () => {
+  const link = new WatchLink("phone-1")
+  link.start()
+  mockClient.listener.onStatus("connected")
+
+  mockClient.listener.onError("Notify failed: no (ATT 15)")
+  mockClient.listener.onStatus("disconnected")
+  await jest.advanceTimersByTimeAsync(5000)
+  expect(mockClient.connect).toHaveBeenCalledTimes(1)
+  expect(useWatchStore.getState().error).toBe("Notify failed: no (ATT 15)")
+
+  await jest.advanceTimersByTimeAsync(1000)
+  expect(mockClient.connect).toHaveBeenCalledTimes(2)
+  link.destroy()
+})
+
 test("a tick reconnects at once, for when timers are paused", () => {
   const link = new WatchLink("phone-1")
   link.start()
@@ -487,5 +503,57 @@ test("forgets a watch whose wearer unpaired this phone, but not on another watch
   expect(usePairing.getState().enabled).toBe(true)
   welcomeFrom({ ok: false, refused: "unpaired" })
   expect(usePairing.getState().enabled).toBe(false)
+  link.destroy()
+})
+
+test("checks on a quiet watch and connects again if it does not answer", async () => {
+  const link = await connected()
+  const welcome = { t: "welcome", ok: true, v: SYNC_VERSION } as const
+  const hellos = () => sent().filter((message) => message.t === "hello").length
+  const before = hellos()
+
+  await jest.advanceTimersByTimeAsync(10_000)
+  expect(hellos()).toBe(before + 1)
+
+  // An answer keeps the link, and is not taken for a new connection.
+  const messages = sent().length
+  fromWatch(welcome, 2)
+  await jest.advanceTimersByTimeAsync(6000)
+  expect(mockClient.disconnect).not.toHaveBeenCalled()
+  expect(sent()).toHaveLength(messages)
+  expect(jest.mocked(reportSync)).toHaveBeenCalledTimes(1)
+
+  // The watch app restarted: nothing comes back.
+  await jest.advanceTimersByTimeAsync(10_000)
+  expect(mockClient.disconnect).toHaveBeenCalledTimes(1)
+  link.destroy()
+})
+
+test("marks a workout the watch brings back after the link was lost", async () => {
+  const link = await connected()
+  const session: SharedSession = {
+    id: "s1",
+    rev: 1,
+    plan: routine.name,
+    status: "active",
+    at: 1,
+    end: 0,
+    pos: 1,
+    rest: 0,
+    log: [[0, 0, 8]],
+    skip: [],
+  }
+  fromWatch({ t: "session", session }, 2)
+  expect(useWatchStore.getState().recovered).toBe("")
+
+  mockClient.listener.onStatus("disconnected")
+  mockClient.listener.onStatus("connected")
+  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION }, 3)
+  // Unchanged since the drop, and still worth asking about.
+  fromWatch({ t: "session", session }, 4)
+
+  expect(useWatchStore.getState().recovered).toBe("s1")
+  useWatchStore.getState().close("s1")
+  expect(useWatchStore.getState().recovered).toBe("")
   link.destroy()
 })

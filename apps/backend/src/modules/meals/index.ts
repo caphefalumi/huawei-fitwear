@@ -30,6 +30,8 @@ const createBody = t.Object({
   mealType,
   imageUrl: t.Optional(t.String()),
   photoId: t.Optional(t.String({ pattern: MEAL_PHOTO_ID })),
+  /** Another of the user's meals, whose photo this one gets a copy of. */
+  copyPhotoFrom: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
   image: t.Optional(
     t.Object({
       data: t.String({ minLength: 1, maxLength: 8000000 }),
@@ -48,6 +50,8 @@ const updateBody = t.Object({
   targetDate: t.Optional(dateKey),
   loggedAt: t.Optional(t.String({ format: "date-time" })),
   imageUrl: t.Optional(t.String()),
+  /** An uploaded photo that replaces the meal's own. */
+  photoId: t.Optional(t.String({ pattern: MEAL_PHOTO_ID })),
   aiConfidenceOverall: t.Optional(t.Number({ minimum: 0, maximum: 1 })),
 })
 const updateItemBody = t.Object({

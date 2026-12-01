@@ -8,6 +8,7 @@ import { FetchErrorState } from "@/components/feedback/fetch-states"
 import { showToast } from "@/components/feedback/toast"
 import { BackHeader, Button, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
+import { pickImage } from "@/features/camera"
 import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { captureException, posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage } from "@/lib/api/client"
@@ -50,7 +51,9 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
       active.current = false
     }
   }, [])
-  const photo = log?.imageUrl ?? (log ? null : meals.draftImage)
+  const photo = log
+    ? log.imageUrl
+    : (meals.draftImage ?? meals.items.find((item) => item.image)?.image ?? null)
   async function perform(action: () => Promise<void>, after?: () => void) {
     if (pending) return
     setPending(true)
@@ -85,6 +88,16 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
   function openEditor(item: MealItem) {
     setActionError(null)
     setEditing(item)
+  }
+
+  function changePhoto(camera: boolean) {
+    if (!log) return
+    void perform(async () => {
+      const photo = await pickImage(camera)
+      if (!photo) return
+      await meals.updateMealPhoto(log.id, photo.uri)
+      posthog?.capture("meal_photo_changed")
+    })
   }
 
   const logQuery = log ? `&log=${log.id}` : ""
@@ -197,6 +210,24 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
           photoUnavailableOffline={log?.photoUnavailableOffline}
           style={styles.photo}
         />
+        {log ? (
+          <View style={styles.photoActions}>
+            {[
+              { camera: true, label: "Take photo" },
+              { camera: false, label: photo ? "Change photo" : "Add photo" },
+            ].map((action) => (
+              <Pressable
+                key={action.label}
+                accessibilityRole="button"
+                disabled={pending}
+                onPress={() => changePhoto(action.camera)}
+                hitSlop={8}
+              >
+                <Text style={styles.photoAction}>{action.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {developerMode && !log && meals.analysisSource ? (
           <Text accessibilityLabel="Analysis model" style={styles.model}>
             Model:{" "}
@@ -388,6 +419,17 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 154,
     borderRadius: 14,
+  },
+  photoActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 20,
+    marginTop: -6,
+  },
+  photoAction: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: C.accent,
   },
   model: {
     alignSelf: "flex-start",
