@@ -6,6 +6,7 @@ oh_modules/
 # Expo & React Native
 .expo/
 dist/
+apps/AI
 web-build/
 research/
 # DevEco Studio & HarmonyOS artifacts
