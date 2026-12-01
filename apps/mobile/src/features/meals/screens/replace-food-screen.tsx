@@ -9,7 +9,7 @@ import { captureException } from "@/lib/analytics/posthog"
 import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
 
-import { SearchInput } from "../components/meals-ui"
+import { FoodThumb, SearchInput } from "../components/meals-ui"
 import {
   useFoodSearch,
   estimatePortion,
@@ -119,23 +119,26 @@ export function ReplaceFoodScreen() {
 
           {matches.map((food) => (
             <View key={food.id} style={styles.resultCard}>
-              <View style={styles.resultTop}>
-                <Text style={styles.resultName}>{food.name}</Text>
-                <Pressable
-                  accessibilityLabel={`Replace ${current?.name ?? "item"} with ${food.name}`}
-                  accessibilityState={{ busy: saving }}
-                  disabled={saving}
-                  onPress={() => replace(food)}
-                  hitSlop={8}
-                >
-                  <Text style={styles.resultSelect}>Select</Text>
-                </Pressable>
+              <FoodThumb image={food.image} glyph={food.glyph} />
+              <View style={styles.resultBody}>
+                <View style={styles.resultTop}>
+                  <Text style={styles.resultName}>{food.name}</Text>
+                  <Pressable
+                    accessibilityLabel={`Replace ${current?.name ?? "item"} with ${food.name}`}
+                    accessibilityState={{ busy: saving }}
+                    disabled={saving}
+                    onPress={() => replace(food)}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.resultSelect}>Select</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.resultServing}>{food.serving}</Text>
+                <Text style={styles.resultMacros}>
+                  {food.per100.kcal} kcal · P {food.per100.protein}g · C {food.per100.carbs}g · F{" "}
+                  {food.per100.fat}g
+                </Text>
               </View>
-              <Text style={styles.resultServing}>{food.serving}</Text>
-              <Text style={styles.resultMacros}>
-                {food.per100.kcal} kcal · P {food.per100.protein}g · C {food.per100.carbs}g · F{" "}
-                {food.per100.fat}g
-              </Text>
             </View>
           ))}
         </>
@@ -193,12 +196,18 @@ const styles = StyleSheet.create({
     color: C.textMuted,
   },
   resultCard: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: C.surface,
     borderWidth: 1,
     borderColor: C.border,
     borderRadius: 14,
-    padding: 16,
-    gap: 6,
+    padding: 12,
+    gap: 12,
+  },
+  resultBody: {
+    flex: 1,
+    gap: 4,
   },
   resultTop: {
     flexDirection: "row",

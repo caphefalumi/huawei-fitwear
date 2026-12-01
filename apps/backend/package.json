@@ -12,6 +12,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply fitwear-d1 --remote",
     "db:migrate:staging": "wrangler d1 migrations apply fitwear-d1-staging --env staging --remote",
     "foods:build": "bun run scripts/build-food-knowledge-base.ts",
+    "foods:images": "bun run scripts/food-images.ts",
     "typecheck": "tsrs --noEmit",
     "lint": "oxlint",
     "fmt": "oxfmt",
@@ -35,6 +36,7 @@
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.11",
     "drizzle-kit": "^0.31.11",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "wrangler": "4"
   },

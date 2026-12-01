@@ -37,6 +37,8 @@ type ApiFood = {
   carbsPer100G: number
   fatPer100G: number
   servingSize?: number | null
+  imageUrl?: string | null
+  imageCredit?: string | null
 }
 
 type Nutrient = "kcal" | "protein" | "carbs" | "fat"
@@ -148,6 +150,8 @@ export async function searchFoods(query: string, signal?: AbortSignal): Promise<
     unit: food.servingUnit,
     glyph: food.glyph,
     servingSize: food.servingSize ?? undefined,
+    image: food.imageUrl ?? undefined,
+    imageCredit: food.imageCredit ?? undefined,
     per100: {
       kcal: food.caloriesPer100,
       protein: food.proteinPer100G,

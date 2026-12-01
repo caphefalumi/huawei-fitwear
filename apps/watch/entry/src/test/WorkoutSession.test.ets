@@ -452,6 +452,20 @@ export default function workoutSessionTest() {
       expect(day.log(RICE, 'a', noon)).assertFalse();
     });
 
+    it('has no meals to log for a new account until one is logged on the phone', 0, () => {
+      const day = emptyDay(noon);
+      const fresh = info('2026-01-10');
+      fresh.favorites = [];
+      day.apply(fresh);
+      expect(day.hasData).assertTrue();
+      expect(day.favorites.length).assertEqual(0);
+      day.apply(info('2026-01-10'));
+      expect(day.favorites.length).assertEqual(1);
+      // An empty list clears the meals; only a list left out keeps them.
+      day.apply(fresh);
+      expect(day.favorites.length).assertEqual(0);
+    });
+
     it('adds a quick log to the totals and undoes it', 0, () => {
       const day = loadedDay(noon);
       expect(day.log(RICE, 'a', noon)).assertTrue();

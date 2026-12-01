@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import { buildFoodKnowledgeBaseSql } from "../../scripts/build-food-knowledge-base"
+import { readFoodImages } from "../../scripts/food-csv"
 import { normalizeFoodSearch } from "../../src/modules/foods/search-text"
 import { Foods } from "../../src/modules/foods/service"
 import { createTestDatabase } from "../helpers/test-db"
@@ -31,6 +32,11 @@ describe("D1 food knowledge base", () => {
     expect(seed.replaceAll("\r\n", "\n")).toBe(await buildFoodKnowledgeBaseSql())
   })
 
+  it("only uses photos that were uploaded and whose licence allows cropping", async () => {
+    const { rows } = await readFoodImages()
+    expect(rows.filter((row) => !row.file || /\bND\b/i.test(row.license))).toEqual([])
+  })
+
   it("finds Vietnamese names with or without accents, and English names", async () => {
     const d1 = await createCatalog()
     expect((await names(d1, "pho"))[0]).toBe("Phở")
@@ -51,6 +57,10 @@ describe("D1 food knowledge base", () => {
       fatPer100G: 2.5,
       servingSize: 600,
       densityGMl: 1,
+      imageUrl: expect.stringMatching(
+        /^https:\/\/food-media\.tm-project\.id\.vn\/pho-[0-9a-f]{10}\.webp$/,
+      ),
+      imageCredit: expect.stringMatching(/^Photo: .+, /),
     })
     // 42 kcal per 100 g at 1.04 g/ml, and a 390 g bottle.
     expect(await Foods.byId("kb-coca_cola", d1)).toMatchObject({

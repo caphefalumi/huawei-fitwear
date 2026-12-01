@@ -168,6 +168,10 @@ export const foods = sqliteTable("foods", {
   /** One usual portion, in servingUnit. */
   servingSize: real("servingSize"),
   densityGMl: real("densityGMl"),
+  /** A public WebP photo of the food, from data/food-images.csv. */
+  imageUrl: text("imageUrl"),
+  /** The photo's author and licence, shown with it. */
+  imageCredit: text("imageCredit"),
 })
 
 export const weightLogs = sqliteTable(

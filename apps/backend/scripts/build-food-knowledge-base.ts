@@ -4,6 +4,7 @@
  *   bun run foods:build
  */
 import { normalizeFoodSearch } from "../src/modules/foods/search-text"
+import { FOOD_IMAGE_ORIGIN, parseLine, readFoodImages } from "./food-csv"
 
 const CSV = new URL("../data/food-knowledge-base.csv", import.meta.url)
 const SQL = new URL("./food_knowledge_base.sql", import.meta.url)
@@ -27,20 +28,11 @@ const COLUMNS = [
   "searchName",
   "servingSize",
   "densityGMl",
+  "imageUrl",
+  "imageCredit",
 ]
 // Keeps each statement well under D1's 100 KB limit.
 const ROWS_PER_INSERT = 100
-
-function parseLine(line: string): string[] {
-  const fields: string[] = []
-  const pattern = /("(?:[^"]|"")*"|[^,]*)(,|$)/g
-  for (const match of line.matchAll(pattern)) {
-    const field = match[1]!
-    fields.push(field.startsWith('"') ? field.slice(1, -1).replaceAll('""', '"') : field)
-    if (!match[2]) break
-  }
-  return fields
-}
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`
 const round = (value: number) => Math.round(value * 100) / 100
@@ -48,6 +40,7 @@ const round = (value: number) => Math.round(value * 100) / 100
 export async function buildFoodKnowledgeBaseSql(): Promise<string> {
   const [header, ...lines] = (await Bun.file(CSV).text()).replace(/^﻿/, "").split(/\r?\n/)
   const columns = parseLine(header!)
+  const images = new Map((await readFoodImages()).rows.map((image) => [image.slug, image]))
   const rows = lines.filter(Boolean).map((line) => {
     const fields = parseLine(line)
     const field = (column: string) => {
@@ -67,6 +60,7 @@ export async function buildFoodKnowledgeBaseSql(): Promise<string> {
     // The CSV is all per 100 g; drinks are logged in ml, so convert them.
     const per100 = (column: string) => round(number(column) * (drink ? density : 1))
     const serving = number("serving_g")
+    const image = images.get(field("slug"))
     return [
       quote(`kb-${field("slug")}`),
       quote(field("name_vi")),
@@ -79,6 +73,8 @@ export async function buildFoodKnowledgeBaseSql(): Promise<string> {
       quote(`${normalizeFoodSearch(field("name_vi"))}|${normalizeFoodSearch(field("name_en"))}`),
       drink ? Math.round(serving / density) : serving,
       density,
+      image?.file ? quote(`${FOOD_IMAGE_ORIGIN}/${image.file}`) : "NULL",
+      image?.file ? quote(`Photo: ${image.creator || "Unknown"}, ${image.license}`) : "NULL",
     ].join(",")
   })
 

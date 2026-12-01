@@ -51,6 +51,9 @@ export type FoodEntry = {
   unit: "g" | "ml"
   /** One usual portion, in `unit`. */
   servingSize?: number
+  /** A photo of the food, with its author and licence. */
+  image?: string
+  imageCredit?: string
 }
 export type MealEstimate = Macros & { kcal: number }
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack"

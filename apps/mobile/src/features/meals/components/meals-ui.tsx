@@ -52,6 +52,39 @@ export function Glyph({ glyph, size = 19 }: { glyph: MealGlyph; size?: number })
   )
 }
 
+/** The food's photo, or its group's icon when it has none or the photo cannot load. */
+export function FoodThumb({
+  image,
+  glyph,
+  size = 48,
+}: {
+  image?: string
+  glyph: MealGlyph
+  size?: number
+}) {
+  // Kept per URL, so a row that is reused for another food tries that food's photo.
+  const [failed, setFailed] = useState<string>()
+  const frame = { width: size, height: size, borderRadius: Math.round(size / 4) }
+  return (
+    <View style={[styles.thumb, frame]}>
+      {image && failed !== image ? (
+        <Image
+          accessible={false}
+          source={{ uri: image }}
+          style={frame}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          recyclingKey={image}
+          transition={120}
+          onError={() => setFailed(image)}
+        />
+      ) : (
+        <Glyph glyph={glyph} size={Math.round(size * 0.42)} />
+      )}
+    </View>
+  )
+}
+
 export function Field({
   label,
   children,
@@ -276,6 +309,12 @@ export function SegmentedChoice<T extends string>({
 const styles = StyleSheet.create({
   field: {
     gap: 8,
+  },
+  thumb: {
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    backgroundColor: C.card,
   },
   fieldLabel: {
     fontSize: 12,

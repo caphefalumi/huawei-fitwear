@@ -10,7 +10,15 @@ import { captureException } from "@/lib/analytics/posthog"
 import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
 
-import { Box, Field, NutrientGrid, SearchInput, ValueInput, icons } from "../components/meals-ui"
+import {
+  Box,
+  Field,
+  FoodThumb,
+  NutrientGrid,
+  SearchInput,
+  ValueInput,
+  icons,
+} from "../components/meals-ui"
 import {
   useFoodSearch,
   estimatePortion,
@@ -158,6 +166,7 @@ export function AddItemScreen() {
       {selected ? (
         <Field label="Search food">
           <Box>
+            <FoodThumb image={selected.image} glyph={selected.glyph} size={32} />
             <Text style={styles.selectedName}>{selected.name}</Text>
             <Image
               accessible={false}
@@ -166,6 +175,7 @@ export function AddItemScreen() {
               contentFit="contain"
             />
           </Box>
+          {selected.imageCredit ? <Text style={styles.credit}>{selected.imageCredit}</Text> : null}
         </Field>
       ) : (
         <SearchInput
@@ -190,21 +200,24 @@ export function AddItemScreen() {
 
           {matches.map((food) => (
             <View key={food.id} style={styles.resultCard}>
-              <View style={styles.resultTop}>
-                <Text style={styles.resultName}>{food.name}</Text>
-                <Pressable
-                  accessibilityLabel={`Select ${food.name}`}
-                  onPress={() => selectFood(food)}
-                  hitSlop={8}
-                >
-                  <Text style={styles.resultSelect}>Select</Text>
-                </Pressable>
+              <FoodThumb image={food.image} glyph={food.glyph} />
+              <View style={styles.resultBody}>
+                <View style={styles.resultTop}>
+                  <Text style={styles.resultName}>{food.name}</Text>
+                  <Pressable
+                    accessibilityLabel={`Select ${food.name}`}
+                    onPress={() => selectFood(food)}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.resultSelect}>Select</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.resultServing}>{food.serving}</Text>
+                <Text style={styles.resultMacros}>
+                  {food.per100.kcal} kcal · P {food.per100.protein}g · C {food.per100.carbs}g · F{" "}
+                  {food.per100.fat}g
+                </Text>
               </View>
-              <Text style={styles.resultServing}>{food.serving}</Text>
-              <Text style={styles.resultMacros}>
-                {food.per100.kcal} kcal · P {food.per100.protein}g · C {food.per100.carbs}g · F{" "}
-                {food.per100.fat}g
-              </Text>
             </View>
           ))}
 
@@ -334,13 +347,23 @@ const styles = StyleSheet.create({
     width: 19,
     height: 19,
   },
+  credit: {
+    fontSize: 10,
+    color: C.textMuted,
+  },
   resultCard: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: C.surface,
     borderWidth: 1,
     borderColor: C.border,
     borderRadius: 14,
-    padding: 16,
-    gap: 6,
+    padding: 12,
+    gap: 12,
+  },
+  resultBody: {
+    flex: 1,
+    gap: 4,
   },
   resultTop: {
     flexDirection: "row",
