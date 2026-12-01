@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
+import * as Haptics from "expo-haptics"
 import { router } from "expo-router"
 import { type ReactNode } from "react"
 
@@ -73,7 +74,23 @@ jest.mock("@/features/meals/hooks/meals-hooks", () => ({ useMeals: jest.fn() }))
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
-jest.mock("react-native-reanimated", () => ({ useReducedMotion: () => true }))
+jest.mock("react-native-reanimated", () => {
+  const { View } = require("react-native")
+  const fade = { duration: () => undefined }
+  return {
+    __esModule: true,
+    default: { View },
+    FadeIn: fade,
+    FadeOut: fade,
+    useReducedMotion: () => true,
+  }
+})
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+  ImpactFeedbackStyle: { Light: "light" },
+  NotificationFeedbackType: { Success: "success", Error: "error" },
+}))
 import { createQueryWrapper } from "@/test-utils/query-wrapper"
 jest.mock("react-native-keyboard-controller", () => {
   const { View } = require("react-native")
@@ -361,7 +378,7 @@ test("capture failure shows error and library path still works", async () => {
     mimeType: "image/webp",
   })
   await fireEvent.press(screen.getByLabelText("Choose from library"))
-  expect(jest.mocked(pickImage)).toHaveBeenLastCalledWith(false)
+  expect(jest.mocked(pickImage)).toHaveBeenLastCalledWith(false, expect.anything())
   await screen.findByLabelText("Selected meal photo")
   expect(screen.queryByText(/Barcode \d/)).toBeNull()
   expect(apiRequest).not.toHaveBeenCalled()
@@ -422,5 +439,50 @@ test.each([
   await act(async () => {})
   expect(apiRequest).toHaveBeenLastCalledWith("/meals/analyze", { method: "POST", body })
   expect(router.push).toHaveBeenCalledWith("/meal")
-  useDeveloperMode.setState({ enabled: false })
+  await act(async () => useDeveloperMode.setState({ enabled: false }))
+})
+
+test("an unfinished meal is shown with a way in, and does not block a new analysis", async () => {
+  mockMeals(true)
+  jest.mocked(useMeals).mockReturnValue({ ...jest.mocked(useMeals)(), items: [{}] } as never)
+  jest.mocked(pickImage).mockResolvedValue({
+    uri: "file://meal.webp",
+    mimeType: "image/webp",
+    sourceUri: "file://meal.jpg",
+  })
+  jest
+    .mocked(apiRequest)
+    .mockResolvedValueOnce({ photoId: "photo-1" })
+    .mockResolvedValueOnce({ items: [{ foodName: "Rice" }], source: "gemma" })
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  expect(screen.getByText("Unfinished meal · 1 item")).toBeTruthy()
+  await fireEvent.press(screen.getByLabelText("Review unfinished meal"))
+  expect(router.push).toHaveBeenLastCalledWith("/meal")
+  jest.mocked(router.push).mockClear()
+
+  await fireEvent.press(screen.getByLabelText("Choose from library"))
+  await fireEvent.press(await screen.findByText("Analyze photo"))
+  expect(screen.getByText("Replace unfinished meal?")).toBeTruthy()
+  await fireEvent.press(screen.getByText("Keep it"))
+  expect(apiRequest).not.toHaveBeenCalled()
+
+  await fireEvent.press(screen.getByText("Analyze photo"))
+  await fireEvent.press(screen.getByText("Replace"))
+  await act(async () => {})
+  expect(router.push).toHaveBeenCalledWith("/meal")
+})
+
+test("the shutter shows progress and locks until the photo is ready", async () => {
+  mockMeals(true)
+  const { promise, resolve } = Promise.withResolvers<string>()
+  mockTakePicture.mockReturnValueOnce(promise)
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  const press = fireEvent.press(screen.getByLabelText("Take meal photo"))
+  expect(await screen.findByText("Hold still…")).toBeTruthy()
+  expect(Haptics.impactAsync).toHaveBeenCalledWith("light")
+  expect(screen.getByLabelText("Take meal photo").props.accessibilityState.disabled).toBe(true)
+  resolve("file://meal.jpg")
+  await press
+  expect(await screen.findByLabelText("Selected meal photo")).toBeTruthy()
+  expect(screen.queryByText("Hold still…")).toBeNull()
 })

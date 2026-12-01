@@ -39,7 +39,7 @@ export function useMealCamera({
       if (!camera.current || camera.current !== readyCamera) {
         throw new Error("Camera is starting. Try again.")
       }
-      const picture = await camera.current.takePictureAsync()
+      const picture = await camera.current.takePictureAsync({ quality: 0.8 })
       return picture?.uri ?? null
     },
   }

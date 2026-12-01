@@ -23,7 +23,9 @@ test("laying out the viewport and loading the image keep the photo mounted", asy
   const screen = await render(<ZoomableMealPhoto uri="file://lunch.webp" onError={jest.fn()} />)
   const photo = screen.getByLabelText("Full-screen meal photo")
 
-  await fireEvent(photo, "layout", { nativeEvent: { layout: { width: 320, height: 480 } } })
+  await fireEvent(photo.parent!.parent!, "layout", {
+    nativeEvent: { layout: { width: 320, height: 480 } },
+  })
   await fireEvent(photo, "load", { nativeEvent: { source: { width: 640, height: 480 } } })
 
   expect(screen.getByLabelText("Full-screen meal photo")).toBeTruthy()

@@ -19,7 +19,10 @@ export async function prepareMealImage(uri: string): Promise<PickedImage> {
 
 export async function pickImage(
   camera: boolean,
-  { allowsEditing = true }: { allowsEditing?: boolean } = {},
+  {
+    allowsEditing = true,
+    onPicked,
+  }: { allowsEditing?: boolean; onPicked?: (sourceUri: string) => void } = {},
 ): Promise<(PickedImage & { sourceUri: string }) | null> {
   if (camera && Platform.OS !== "web") {
     const permission = await ImagePicker.requestCameraPermissionsAsync()
@@ -41,5 +44,7 @@ export async function pickImage(
   if (result.canceled) return null
 
   const sourceUri = result.assets[0].uri
+  // Lets the caller show the choice while the conversion below is still running.
+  onPicked?.(sourceUri)
   return { ...(await prepareMealImage(sourceUri)), sourceUri }
 }

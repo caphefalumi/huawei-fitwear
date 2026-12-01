@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
+import * as Haptics from "expo-haptics"
 import { Image } from "expo-image"
 import { router } from "expo-router"
 import { useIsFocused } from "expo-router/react-navigation"
@@ -16,9 +17,11 @@ import {
   type ViewStyle,
 } from "react-native"
 import { KeyboardAvoidingView } from "react-native-keyboard-controller"
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Button } from "@/components/ui"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pressable } from "@/components/ui/pressable"
 import { Sheet } from "@/components/ui/sheet"
 import { pickImage, prepareMealImage, type PickedImage } from "@/features/camera"
@@ -123,6 +126,9 @@ export function MealCaptureScreen() {
   const [cameraFailed, setCameraFailed] = useState(false)
   const [torch, setTorch] = useState(false)
   const [tipsOpen, setTipsOpen] = useState(false)
+  const [confirmReplace, setConfirmReplace] = useState(false)
+  // A photo on its way from the camera or library; `uri` arrives before the converted image.
+  const [pending, setPending] = useState<{ label: string; uri?: string } | null>(null)
   const camera = useMealCamera({
     active: focused && !image && !cameraFailed,
     scan: focused && tipsSeen === true && !tipsOpen && !image && !barcodeOpen && !cameraFailed,
@@ -244,8 +250,14 @@ export function MealCaptureScreen() {
     pickingPhoto.current = true
     dismissBarcode()
     setError(null)
+    // Set before the picker opens, so it is already showing when the picker closes.
+    setPending({ label: "Loading photo…" })
     try {
-      const picked = await pickImage(false)
+      const picked = await pickImage(false, {
+        onPicked: (uri) => {
+          if (active.current) setPending({ label: "Loading photo…", uri })
+        },
+      })
       if (!picked || !active.current) return
       setImage(picked)
       void scanPhotoBarcode(picked.sourceUri)
@@ -260,6 +272,7 @@ export function MealCaptureScreen() {
       }
     } finally {
       pickingPhoto.current = false
+      if (active.current) setPending(null)
     }
   }
   async function takePhoto() {
@@ -267,9 +280,12 @@ export function MealCaptureScreen() {
     dismissBarcode()
     setError(null)
     pickingPhoto.current = true
+    setPending({ label: "Hold still…" })
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     try {
       const uri = await camera.takePhoto()
       if (!uri) return
+      if (active.current) setPending({ label: "Processing photo…", uri })
       const prepared = await prepareMealImage(uri)
       if (active.current) setImage(prepared)
     } catch (cause) {
@@ -285,6 +301,7 @@ export function MealCaptureScreen() {
       }
     } finally {
       pickingPhoto.current = false
+      if (active.current) setPending(null)
     }
   }
   function enterManually() {
@@ -302,12 +319,6 @@ export function MealCaptureScreen() {
   }
   async function analyze() {
     if (!image || busy) return
-    if (items.length) {
-      setError(
-        "Your current meal draft has items. Review or clear that draft before analyzing another meal.",
-      )
-      return
-    }
     dismissBarcode()
     const current = ++request.current
     setError(null)
@@ -330,10 +341,12 @@ export function MealCaptureScreen() {
         ...(source ? { source } : {}),
         description_provided: Boolean(description.trim()),
       })
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
       router.push("/meal")
     } catch (cause) {
       captureException(cause)
-      if (active.current && current === request.current)
+      if (active.current && current === request.current) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {})
         setError(
           cause instanceof ApiError
             ? apiErrorMessage(cause, "meal analysis")
@@ -341,11 +354,13 @@ export function MealCaptureScreen() {
               ? cause.message
               : "Photo analysis is unavailable. You can enter nutrition manually.",
         )
+      }
     }
   }
 
   const cameraGranted = camera.cameraGranted && camera.cameraAvailable && !cameraFailed
   const live = !image && cameraGranted && Platform.OS !== "web"
+  const waiting = busy ? "Analyzing your meal…" : pending?.label
 
   return (
     <>
@@ -370,6 +385,26 @@ export function MealCaptureScreen() {
               onPress={() => setTipsOpen(true)}
             />
           </View>
+
+          {items.length ? (
+            <Pressable
+              accessibilityLabel="Review unfinished meal"
+              disabled={Boolean(waiting)}
+              onPress={() => {
+                dismissBarcode()
+                router.push("/meal")
+              }}
+              style={styles.draft}
+            >
+              <View style={styles.draftCopy}>
+                <Text style={styles.draftTitle}>
+                  Unfinished meal · {items.length} {items.length === 1 ? "item" : "items"}
+                </Text>
+                <Text style={styles.draftNote}>Analyzing a new photo replaces it.</Text>
+              </View>
+              <Text style={styles.linkLabel}>Review</Text>
+            </Pressable>
+          ) : null}
 
           <View style={styles.preview}>
             {image ? (
@@ -427,14 +462,27 @@ export function MealCaptureScreen() {
                 ) : null}
               </View>
             )}
-            {busy ? (
-              <View accessibilityLiveRegion="polite" style={styles.analyzing}>
+            {pending?.uri && !image ? (
+              <Image
+                accessible={false}
+                source={{ uri: pending.uri }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+              />
+            ) : null}
+            {waiting ? (
+              <Animated.View
+                accessibilityLiveRegion="polite"
+                entering={FadeIn.duration(150)}
+                exiting={FadeOut.duration(100)}
+                style={styles.analyzing}
+              >
                 <ActivityIndicator size="large" color={ON_DARK} />
-                <Text style={styles.emptyTitle}>Analyzing your meal…</Text>
-              </View>
+                <Text style={styles.emptyTitle}>{waiting}</Text>
+              </Animated.View>
             ) : null}
             {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
+              <Text accessibilityRole="alert" selectable style={styles.error}>
                 {error} Manual entry remains available.
               </Text>
             ) : null}
@@ -454,7 +502,12 @@ export function MealCaptureScreen() {
                 returnKeyType="done"
                 style={styles.description}
               />
-              <Button label="Analyze photo" disabled={busy} busy={busy} onPress={analyze} />
+              <Button
+                label="Analyze photo"
+                disabled={busy}
+                busy={busy}
+                onPress={() => (items.length ? setConfirmReplace(true) : void analyze())}
+              />
               <View style={styles.links}>
                 <Pressable
                   accessibilityLabel="Retake photo"
@@ -483,12 +536,17 @@ export function MealCaptureScreen() {
                 icon={{ ios: "photo.on.rectangle", android: "photo_library", web: "photo_library" }}
                 label="Choose from library"
                 caption="Library"
+                disabled={Boolean(pending)}
                 onPress={selectLibrary}
               />
               <Pressable
                 accessibilityLabel="Take meal photo"
-                disabled={!cameraGranted}
-                style={[styles.shutterRing, !cameraGranted && styles.inactive]}
+                disabled={!cameraGranted || Boolean(pending)}
+                style={({ pressed }) => [
+                  styles.shutterRing,
+                  pressed && styles.shutterPressed,
+                  (!cameraGranted || pending) && styles.inactive,
+                ]}
                 onPress={takePhoto}
               >
                 <View style={styles.shutter} />
@@ -497,12 +555,26 @@ export function MealCaptureScreen() {
                 icon={{ ios: "square.and.pencil", android: "edit_square", web: "edit_square" }}
                 label="Enter meal manually"
                 caption="Manual"
+                disabled={Boolean(pending)}
                 onPress={enterManually}
               />
             </View>
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <ConfirmDialog
+        visible={confirmReplace}
+        title="Replace unfinished meal?"
+        message={`Analyzing this photo removes the ${items.length} ${items.length === 1 ? "item" : "items"} you haven't logged.`}
+        cancelLabel="Keep it"
+        confirmLabel="Replace"
+        onCancel={() => setConfirmReplace(false)}
+        onConfirm={() => {
+          setConfirmReplace(false)
+          void analyze()
+        }}
+      />
 
       <BarcodeResultSheet
         result={barcodePreview}
@@ -549,6 +621,19 @@ const styles = StyleSheet.create({
   actionSelected: { backgroundColor: ON_DARK },
   actionCaption: { fontSize: 12, fontWeight: "500", color: ON_DARK },
   inactive: { opacity: 0.4 },
+  draft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  draftCopy: { flex: 1, gap: 2 },
+  draftTitle: { fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"], color: ON_DARK },
+  draftNote: { fontSize: 12, color: "rgba(255,255,255,0.65)" },
   preview: {
     flex: 1,
     minHeight: 160,
@@ -566,28 +651,28 @@ const styles = StyleSheet.create({
     left: 0,
     borderTopWidth: 3,
     borderLeftWidth: 3,
-    borderTopLeftRadius: 18,
+    borderTopLeftRadius: 24,
   },
   cornerTR: {
     top: 0,
     right: 0,
     borderTopWidth: 3,
     borderRightWidth: 3,
-    borderTopRightRadius: 18,
+    borderTopRightRadius: 24,
   },
   cornerBL: {
     bottom: 0,
     left: 0,
     borderBottomWidth: 3,
     borderLeftWidth: 3,
-    borderBottomLeftRadius: 18,
+    borderBottomLeftRadius: 24,
   },
   cornerBR: {
     bottom: 0,
     right: 0,
     borderBottomWidth: 3,
     borderRightWidth: 3,
-    borderBottomRightRadius: 18,
+    borderBottomRightRadius: 24,
   },
   hint: {
     paddingHorizontal: 14,
@@ -622,6 +707,7 @@ const styles = StyleSheet.create({
     bottom: 12,
     padding: 12,
     borderRadius: 16,
+    borderCurve: "continuous",
     overflow: "hidden",
     backgroundColor: C.surface,
     fontSize: 13,
@@ -643,11 +729,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  shutterPressed: { transform: [{ scale: 0.97 }] },
   shutter: { width: 60, height: 60, borderRadius: 30, backgroundColor: ON_DARK },
   review: { gap: 10 },
   description: {
     minHeight: 48,
     borderRadius: 16,
+    borderCurve: "continuous",
     backgroundColor: "rgba(255,255,255,0.12)",
     paddingHorizontal: 14,
     paddingVertical: 12,
