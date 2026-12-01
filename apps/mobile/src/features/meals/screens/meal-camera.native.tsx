@@ -4,7 +4,14 @@ import { useRef, useState } from "react"
 import { FOOD_BARCODE_FORMATS } from "./food-barcode-formats"
 import type { MealCameraOptions } from "./meal-camera"
 
-export function useMealCamera({ active, scan, onBarcode, onError, style }: MealCameraOptions) {
+export function useMealCamera({
+  active,
+  scan,
+  torch,
+  onBarcode,
+  onError,
+  style,
+}: MealCameraOptions) {
   const [permission, requestPermission] = useCameraPermissions()
   const camera = useRef<CameraView>(null)
   const [readyCamera, setReadyCamera] = useState<CameraView | null>(null)
@@ -18,6 +25,7 @@ export function useMealCamera({ active, scan, onBarcode, onError, style }: MealC
         <CameraView
           ref={camera}
           facing="back"
+          enableTorch={torch}
           style={style}
           onCameraReady={() => setReadyCamera(camera.current)}
           onMountError={({ message }) => onError(new Error(message))}

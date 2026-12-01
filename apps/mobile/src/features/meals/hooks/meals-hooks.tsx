@@ -213,8 +213,6 @@ type MealsContextValue = {
   actionError: string | null
   retryAction: () => Promise<void>
   refresh: () => Promise<void>
-  tutorialSeen: boolean
-  dismissTutorial: () => void
   addItem: (item: MealItem, mealId?: string) => Promise<void>
   updateItem: (id: string, item: MealItem, mealId?: string) => Promise<void>
   removeItem: (id: string, mealId?: string) => Promise<void>
@@ -259,7 +257,6 @@ export function MealsProvider({ children }: { children: ReactNode }) {
   const draftImageData = useMealClientStore((state) =>
     accountMatches ? state.draftImageData : null,
   )
-  const tutorialSeen = useMealClientStore((state) => state.tutorialSeen)
   const storedSummaryDate = useMealClientStore((state) => (accountMatches ? state.summaryDate : ""))
   const summaryDate = storedSummaryDate || localDate()
   const setItems = useMealClientStore((state) => state.setItems)
@@ -268,7 +265,6 @@ export function MealsProvider({ children }: { children: ReactNode }) {
   const setAnalysis = useMealClientStore((state) => state.setAnalysis)
   const clearDraft = useMealClientStore((state) => state.clearDraft)
   const setSummaryDate = useMealClientStore((state) => state.setSummaryDate)
-  const dismissTutorial = useMealClientStore((state) => state.dismissTutorial)
   useEffect(() => {
     useMealClientStore.getState().setAccountId(userId ?? null, localDate())
   }, [userId])
@@ -568,8 +564,6 @@ export function MealsProvider({ children }: { children: ReactNode }) {
           fat: summary?.consumed.fatG ?? 0,
         },
         loggedMealName: history.find((meal) => meal.targetDate === localDate())?.name ?? null,
-        tutorialSeen,
-        dismissTutorial,
         addItem,
         updateItem,
         removeItem,

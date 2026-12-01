@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react-native"
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
 import { router } from "expo-router"
 import { type ReactNode } from "react"
 
@@ -8,6 +8,7 @@ import { MealCaptureScreen } from "@/features/meals/screens/capture-screen"
 import { scanMealPhoto } from "@/features/meals/screens/scan-meal-photo"
 import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { apiRequest } from "@/lib/api/client"
+import { useDeviceFlags } from "@/lib/storage/device-flags"
 
 const mockScanMealPhoto = jest.mocked(scanMealPhoto!)
 
@@ -79,11 +80,10 @@ jest.mock("react-native-keyboard-controller", () => {
   return { KeyboardAvoidingView: View }
 })
 
-const dismissTutorial = jest.fn()
-function mockMeals(tutorialSeen: boolean) {
+const tipsSeen = () => useDeviceFlags.getState().flags?.mealCaptureTipsSeen === true
+function mockMeals(seen: boolean) {
+  useDeviceFlags.setState({ flags: seen ? { mealCaptureTipsSeen: true } : {} })
   jest.mocked(useMeals).mockReturnValue({
-    tutorialSeen,
-    dismissTutorial,
     setAnalysis: jest.fn(),
     setDraftPhoto: jest.fn(),
     items: [],
@@ -305,15 +305,20 @@ test("first capture shows two tips and no longer shows the old intro or guidelin
   expect(screen.queryByText("3")).toBeNull()
 })
 
-test("Got it and the circular X both dismiss the tutorial", async () => {
-  mockMeals(false)
-  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
-
-  await fireEvent.press(screen.getByText("Got it"))
-  expect(dismissTutorial).toHaveBeenCalledTimes(1)
-  await fireEvent.press(screen.getByLabelText("Close Capture your meal"))
-  expect(dismissTutorial).toHaveBeenCalledTimes(2)
-})
+test.each(["Got it", "Close Capture your meal"])(
+  "%s dismisses the tutorial for good",
+  async (control) => {
+    mockMeals(false)
+    const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+    await fireEvent.press(
+      control === "Got it" ? screen.getByText(control) : screen.getByLabelText(control),
+    )
+    expect(tipsSeen()).toBe(true)
+    await screen.unmount()
+    const again = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+    expect(again.queryByText("Add a ruler")).toBeNull()
+  },
+)
 
 test("the tutorial stays hidden once it has been seen", async () => {
   mockMeals(true)
@@ -325,7 +330,7 @@ test("shutter captures photo -> preview shows and Analyze enables", async () => 
   mockMeals(true)
   mockTakePicture.mockResolvedValueOnce("file://meal.jpg")
   const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
-  expect(screen.getByLabelText("Analyze photo").props.accessibilityState.disabled).toBe(true)
+  expect(screen.queryByLabelText("Analyze photo")).toBeNull()
   await fireEvent.press(screen.getByLabelText("Take meal photo"))
   await screen.findByLabelText("Selected meal photo")
   expect(mockTakePicture).toHaveBeenCalledTimes(1)
@@ -377,15 +382,23 @@ test("denied permission shows request button and library fallback", async () => 
   await fireEvent.press(screen.getByLabelText("Choose from library"))
   await screen.findByLabelText("Selected meal photo")
 })
-test("shutter sits right under preview before description", async () => {
+test("description and Analyze appear only once there is a photo", async () => {
+  mockMeals(true)
+  mockTakePicture.mockResolvedValueOnce("file://meal.jpg")
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  expect(screen.queryByLabelText("Optional meal description")).toBeNull()
+  await fireEvent.press(screen.getByLabelText("Take meal photo"))
+  expect(await screen.findByLabelText("Optional meal description")).toBeTruthy()
+  expect(screen.queryByLabelText("Take meal photo")).toBeNull()
+})
+
+test("Photo tips reopens the tutorial after it has been seen", async () => {
   mockMeals(true)
   const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
-  const shutter = screen.getByLabelText("Take meal photo")
-  const desc = screen.getByLabelText("Optional meal description")
-  expect(shutter).toBeTruthy()
-  expect(desc).toBeTruthy()
-  const flat = JSON.stringify(screen.toJSON())
-  expect(flat.indexOf("Take meal photo")).toBeLessThan(flat.indexOf("Optional meal description"))
+  await fireEvent.press(screen.getByLabelText("Photo tips"))
+  expect(screen.getByText("Add a ruler")).toBeTruthy()
+  await fireEvent.press(screen.getByText("Got it"))
+  await waitFor(() => expect(screen.queryByText("Add a ruler")).toBeNull())
 })
 
 test.each([

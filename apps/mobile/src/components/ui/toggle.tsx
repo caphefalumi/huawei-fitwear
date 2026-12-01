@@ -9,6 +9,8 @@ export function Toggle(
   return (
     <Switch
       {...props}
+      // React Native pins the iOS switch to flex-start, which overrides the row's alignItems.
+      style={[{ alignSelf: "center" }, props.style]}
       trackColor={{ false: C.track, true: C.accent }}
       thumbColor={C.surface}
       ios_backgroundColor={C.track}

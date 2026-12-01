@@ -38,7 +38,7 @@ test(
     await byText(screen, "Capture meal").tap()
     await waitVisible(byText(screen, "Capture your meal"), 20000)
     await closeCaptureSheet(ui)
-    await byText(screen, "Enter meal manually").tap()
+    await byText(screen, "Manual").tap()
     await waitVisible(byText(screen, "+ Add item"), 15000)
     await byText(screen, "+ Add item").tap()
     await byText(screen, "Enter nutrition manually").tap()
