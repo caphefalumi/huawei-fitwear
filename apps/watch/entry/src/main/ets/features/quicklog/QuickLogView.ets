@@ -123,7 +123,11 @@ export struct QuickLogView {
             .fontSize(Type.HEADLINE)
             .fontWeight(FontWeight.Bold)
             .fontColor(Palette.TEXT)
-          Text(this.day.hasData ? 'Meals with a photo on your phone show up here' : 'Open the phone app')
+          Text(
+            this.day.hasData
+              ? 'Meals with a photo on your phone show up here'
+              : 'Open the phone app',
+          )
             .width('70%')
             .fontSize(Type.CAPTION)
             .fontColor(Palette.MUTED)
