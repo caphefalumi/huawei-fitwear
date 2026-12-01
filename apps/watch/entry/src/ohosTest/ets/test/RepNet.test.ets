@@ -5,6 +5,12 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { describe, expect, it } from '@ohos/hypium';
 import { RepCounter, RepNetOutput } from '../../../main/ets/features/reps/RepCounter';
 import { RepNet } from '../../../main/ets/features/reps/RepNet';
+import { RepProfile, repProfile } from '../../../main/ets/features/reps/RepProfiles';
+
+/** The bundle's stream is an MM-Fit squat set. */
+const SQUAT: RepProfile = repProfile('barbell-squat') as RepProfile;
+/** The most permissive profile: the stillness floor. */
+const PRESS: RepProfile = repProfile('shoulder-press') as RepProfile;
 
 /** test_vectors.json: preprocessed windows and the ONNX model's outputs for them. */
 interface VectorCase {
@@ -81,9 +87,10 @@ export default function repNetTest() {
     it('counts the squat set hop for hop like the reference counter', 0, async () => {
       const net = await loadNet();
       const stream = JSON.parse(await readVectors('repnet/stream_vectors.json')) as StreamVectors;
-      const counter = new RepCounter({
-        run: (window: Float32Array): Promise<RepNetOutput> => net.run(window),
-      });
+      const counter = new RepCounter(
+        { run: (window: Float32Array): Promise<RepNetOutput> => net.run(window) },
+        SQUAT,
+      );
       const counts: number[] = [];
       for (let i = 0; i < stream.chunks.length; i++) {
         counter.push(stream.chunks[i]);
@@ -103,12 +110,13 @@ export default function repNetTest() {
     });
 
     // Expected counts come from the display rules run on the bundle's ONNX model in Python.
-    it('shows the squat set a second late, then holds 10 through 10 s of sway', 0, async () => {
+    it('shows the squat set once confirmed, then holds 10 through 10 s of sway', 0, async () => {
       const net = await loadNet();
       const stream = JSON.parse(await readVectors('repnet/stream_vectors.json')) as StreamVectors;
-      const counter = new RepCounter({
-        run: (window: Float32Array): Promise<RepNetOutput> => net.run(window),
-      });
+      const counter = new RepCounter(
+        { run: (window: Float32Array): Promise<RepNetOutput> => net.run(window) },
+        SQUAT,
+      );
       const shown: number[] = [];
       // What Done set would record if tapped after each chunk.
       const recorded: number[] = [];
@@ -141,19 +149,52 @@ export default function repNetTest() {
       }
       hilog.info(0x0000, 'RepNetTest', 'shown %{public}s', JSON.stringify(shown));
       hilog.info(0x0000, 'RepNetTest', 'recorded %{public}s', JSON.stringify(recorded));
+      // The set gate opens at chunk 3 and has stayed open 2.5 s at chunk 8, which shows the
+      // first 2 reps at once.
       const expected = [
-        0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9,
+        0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9,
         9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
       ];
       expect(JSON.stringify(shown)).assertEqual(JSON.stringify(expected));
       // Done set right as the last rep ends (chunk 33) records 10 while the screen shows 9.
       const expectedRecorded = [
-        0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9,
+        0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9,
         9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
       ];
       expect(JSON.stringify(recorded)).assertEqual(JSON.stringify(expectedRecorded));
       expect(shown[33]).assertEqual(9);
       expect(recorded[33]).assertEqual(10);
+    });
+
+    // The shipped rules before the set gate showed and recorded 1 rep for this movement.
+    it('counts nothing for one arm movement on a still wrist', 0, async () => {
+      const net = await loadNet();
+      const counter = new RepCounter(
+        { run: (window: Float32Array): Promise<RepNetOutput> => net.run(window) },
+        PRESS,
+      );
+      // 14 s at rest; at 4 s the forearm tilts 0.4 rad and back over 1.5 s.
+      let reference = 0;
+      for (let hop = 0; hop < 28; hop++) {
+        const chunk: number[][] = [];
+        for (let k = 0; k < 50; k++) {
+          const t = (hop * 50 + k) / 100;
+          let angle = 0;
+          let turn = 0;
+          if (t >= 4 && t <= 5.5) {
+            const u = (t - 4) / 1.5;
+            angle = 0.2 * (1 - Math.cos(2 * Math.PI * u));
+            turn = ((0.4 * Math.PI) / 1.5) * Math.sin(2 * Math.PI * u);
+          }
+          chunk.push([9.81 * Math.sin(angle), 0.3, 9.81 * Math.cos(angle), 0, turn, 0]);
+        }
+        counter.push(chunk);
+        expect(await counter.update()).assertEqual(0);
+        expect(counter.finalCount()).assertEqual(0);
+        reference = Math.max(reference, counter.referenceCount);
+      }
+      // The model alone counts the movement as a rep for a while.
+      expect(reference).assertEqual(1);
     });
   });
 }
