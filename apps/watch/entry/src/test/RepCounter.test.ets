@@ -218,18 +218,22 @@ export default function repCounterTest() {
 
   // Expected counts come from the display rules replayed in Python on the same script.
   describe('RepCounter display', () => {
-    it('shows reps once the set has gone on 2.5 s, each a second after the reference', 0, async () => {
-      const model = new ScriptedModel();
-      const counter = new RepCounter(model.model(), ANY_MOTION);
-      // Every token: periodicity 1, 1 rep/s, so 0.1 rep per 0.1 s token, 5 tokens per hop.
-      // The gate opens on the first window and the stretch is confirmed at hop 6.
-      for (let hop = 1; hop <= 8; hop++) {
-        counter.push(rows((hop - 1) * 50, hop * 50));
-        await counter.update();
-        expect(counter.referenceCount).assertEqual(Math.floor(0.5 * hop + 0.7));
-        expect(counter.count).assertEqual(hop < 6 ? 0 : Math.floor(0.5 * hop - 0.3));
-      }
-    });
+    it(
+      'shows reps once the set has gone on 2.5 s, each a second after the reference',
+      0,
+      async () => {
+        const model = new ScriptedModel();
+        const counter = new RepCounter(model.model(), ANY_MOTION);
+        // Every token: periodicity 1, 1 rep/s, so 0.1 rep per 0.1 s token, 5 tokens per hop.
+        // The gate opens on the first window and the stretch is confirmed at hop 6.
+        for (let hop = 1; hop <= 8; hop++) {
+          counter.push(rows((hop - 1) * 50, hop * 50));
+          await counter.update();
+          expect(counter.referenceCount).assertEqual(Math.floor(0.5 * hop + 0.7));
+          expect(counter.count).assertEqual(hop < 6 ? 0 : Math.floor(0.5 * hop - 0.3));
+        }
+      },
+    );
 
     it('holds the count once the set ends and goes on when the set does', 0, async () => {
       const model = new ScriptedModel();
@@ -365,9 +369,15 @@ export default function repCounterTest() {
 
   describe('RepProfiles', () => {
     it('leaves exercises the wrist cannot count to the buttons', 0, () => {
-      ['leg-press', 'leg-extension', 'seated-leg-curl', 'calf-raise', 'plank', 'russian-twist', 'unknown'].forEach(
-        (key: string) => expect(repProfile(key) === undefined).assertTrue(),
-      );
+      [
+        'leg-press',
+        'leg-extension',
+        'seated-leg-curl',
+        'calf-raise',
+        'plank',
+        'russian-twist',
+        'unknown',
+      ].forEach((key: string) => expect(repProfile(key) === undefined).assertTrue());
       ['barbell-squat', 'push-up', 'hammer-curl', 'lateral-raise', 'triceps-pushdown'].forEach(
         (key: string) => expect(repProfile(key) !== undefined).assertTrue(),
       );
