@@ -163,6 +163,11 @@ export const foods = sqliteTable("foods", {
   proteinPer100G: real("proteinPer100G").notNull(),
   carbsPer100G: real("carbsPer100G").notNull(),
   fatPer100G: real("fatPer100G").notNull(),
+  /** Accent-free lowercase Vietnamese and English names, separated by "|". */
+  searchName: text("searchName").notNull().default(""),
+  /** One usual portion, in servingUnit. */
+  servingSize: real("servingSize"),
+  densityGMl: real("densityGMl"),
 })
 
 export const weightLogs = sqliteTable(

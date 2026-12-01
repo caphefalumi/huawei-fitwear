@@ -41,6 +41,17 @@ test("shows and selects a catalog food before searching", async () => {
   expect(screen.getByText("Nutrition estimate")).toBeTruthy()
 })
 
+test("pre-fills the portion with the food's serving size", async () => {
+  jest.mocked(useFoodSearch).mockReturnValue({
+    matches: [{ ...food, servingSize: 600 }],
+    loading: false,
+    error: null,
+  } as never)
+  const screen = await render(<AddItemScreen />)
+  await fireEvent.press(screen.getByLabelText("Select Apple"))
+  expect(screen.getByDisplayValue("600")).toBeTruthy()
+})
+
 test("distinguishes loading, failure, and an empty catalog", async () => {
   const retry = jest.fn()
   const search = jest.mocked(useFoodSearch)

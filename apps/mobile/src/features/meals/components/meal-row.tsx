@@ -18,12 +18,14 @@ export function MealRow({
   onPress,
   onEdit,
   onDelete,
+  showConfidence,
 }: {
   item: MealItem
   last: boolean
   onPress: () => void
   onEdit: () => void
   onDelete: () => void
+  showConfidence?: boolean
 }) {
   const [state, setState] = useState<SwipeState>(null)
   const translateX = useRef(new Animated.Value(0)).current
@@ -72,7 +74,11 @@ export function MealRow({
           <Text style={styles.itemName}>{item.name}</Text>
           <Text style={styles.itemKcal}>{item.kcal} kcal</Text>
         </View>
-        <Text style={styles.itemDetail}>{item.detail}</Text>
+        <Text style={styles.itemDetail}>
+          {showConfidence && item.aiConfidence !== undefined
+            ? `${item.detail} · ${Math.round(item.aiConfidence * 100)}% confidence`
+            : item.detail}
+        </Text>
         <Text style={styles.itemMacros}>
           Protein {item.macros.protein}g · Carbs {item.macros.carbs}g · Fat {item.macros.fat}g
         </Text>

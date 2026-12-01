@@ -59,7 +59,9 @@
       }
     ]
   },
+  "secrets": { "required": ["FOOD_API_KEY", "RESEND_API_KEY"] },
   "vars": {
+    "FOOD_API_URL": "https://food-api.tm-project.id.vn",
     "RESEND_FROM": "VoocHealth <fitwear@tm-project.id.vn>",
     "RESEND_WELCOME_TEMPLATE_ID": "b1323c4b-a7b4-4fae-9e70-a4894604ef3d",
     "RESEND_PASSWORD_RESET_TEMPLATE_ID": "27bd1568-5767-48f6-945d-df68851bafc3"
@@ -111,7 +113,9 @@
           }
         ]
       },
+      "secrets": { "required": ["FOOD_API_KEY", "RESEND_API_KEY"] },
       "vars": {
+        "FOOD_API_URL": "https://food-api.tm-project.id.vn",
         "RESEND_FROM": "VoocHealth <fitwear@tm-project.id.vn>",
         "RESEND_WELCOME_TEMPLATE_ID": "b1323c4b-a7b4-4fae-9e70-a4894604ef3d",
         "RESEND_PASSWORD_RESET_TEMPLATE_ID": "27bd1568-5767-48f6-945d-df68851bafc3"
@@ -163,7 +167,9 @@
           }
         ]
       },
+      "secrets": { "required": ["FOOD_API_KEY"] },
       "vars": {
+        "FOOD_API_URL": "https://food-api.tm-project.id.vn",
         "RESEND_FROM": "VoocHealth Staging <fitwear@tm-project.id.vn>",
         "RESEND_WELCOME_TEMPLATE_ID": "b1323c4b-a7b4-4fae-9e70-a4894604ef3d",
         "RESEND_PASSWORD_RESET_TEMPLATE_ID": "27bd1568-5767-48f6-945d-df68851bafc3"

@@ -11,6 +11,7 @@ import { BackHeader, Button } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { Sheet } from "@/components/ui/sheet"
 import { pickImage, prepareMealImage, type PickedImage } from "@/features/camera"
+import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { captureException, posthog } from "@/lib/analytics/posthog"
 import { ApiError, apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
@@ -48,6 +49,7 @@ export function MealCaptureScreen() {
   const barcodeRequest = useRef<AbortController | null>(null)
   const scannedCodes = useRef(new Set<string>())
   const pickingPhoto = useRef(false)
+  const developerMode = useDeveloperMode((state) => state.enabled)
   const analyzeMutation = useMutation({
     mutationFn: async ({ image, description }: { image: PickedImage; description?: string }) => {
       const photoId =
@@ -57,7 +59,11 @@ export function MealCaptureScreen() {
       uploadedPhoto.current = { image, photoId }
       return {
         photoId,
-        items: await analyzeMeal({ photoId, description }),
+        ...(await analyzeMeal({
+          photoId,
+          description,
+          ...(developerMode ? { developerMode } : {}),
+        })),
       }
     },
   })
@@ -242,16 +248,21 @@ export function MealCaptureScreen() {
     setError(null)
     analyzeMutation.reset()
     try {
-      const { items: result, photoId } = await analyzeMutation.mutateAsync({
+      const {
+        items: result,
+        photoId,
+        source,
+      } = await analyzeMutation.mutateAsync({
         image,
         ...(description.trim() ? { description: description.trim() } : {}),
       })
       if (!active.current || current !== request.current) return
       if (!result.length)
         throw new Error("No food was identified. Try another photo or enter items manually.")
-      setAnalysis(result, image.uri, { photoId })
+      setAnalysis(result, image.uri, { photoId, source })
       posthog?.capture("meal_analysis_completed", {
         item_count: result.length,
+        ...(source ? { source } : {}),
         description_provided: Boolean(description.trim()),
       })
       router.push("/meal")

@@ -96,12 +96,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bun run --cwd apps/backend db:migrate:staging
 
-      - name: Seed USDA catalog in D1
+      - name: Seed the food knowledge base in D1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         working-directory: apps/backend
-        run: bunx wrangler d1 execute fitwear-d1-staging --env staging --remote --file scripts/usda_food_catalog.sql
+        run: bunx wrangler d1 execute fitwear-d1-staging --env staging --remote --file scripts/food_knowledge_base.sql
 
       - name: Deploy Cloudflare Worker
         env:
@@ -151,12 +151,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bun run db:migrate:remote
 
-      - name: Seed USDA catalog in D1
+      - name: Seed the food knowledge base in D1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         working-directory: apps/backend
-        run: bunx wrangler d1 execute fitwear-d1 --remote --file scripts/usda_food_catalog.sql
+        run: bunx wrangler d1 execute fitwear-d1 --remote --file scripts/food_knowledge_base.sql
 
       - name: Deploy Cloudflare Worker
         env:

@@ -11,6 +11,7 @@
     "db:migrate:local": "wrangler d1 migrations apply fitwear-d1 --local",
     "db:migrate:remote": "wrangler d1 migrations apply fitwear-d1 --remote",
     "db:migrate:staging": "wrangler d1 migrations apply fitwear-d1-staging --env staging --remote",
+    "foods:build": "bun run scripts/build-food-knowledge-base.ts",
     "typecheck": "tsrs --noEmit",
     "lint": "oxlint",
     "fmt": "oxfmt",

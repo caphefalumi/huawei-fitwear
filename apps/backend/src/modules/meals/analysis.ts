@@ -1,9 +1,12 @@
+import { Buffer } from "node:buffer"
+
 import { Value } from "@sinclair/typebox/value"
 import { Elysia, status, t, type Static } from "elysia"
 
 import { consumeTokenBucket } from "../../lib/token-bucket"
-import { getAi, getKv } from "../../worker/bindings"
+import { getAi, getFoodDetector, getKv } from "../../worker/bindings"
 import { authGuard } from "../auth/service"
+import { detectedMealItems, detectFoods, isConfident } from "./detector"
 import {
   decodeMealImage,
   draftMealPhotoDataUrl,
@@ -19,11 +22,13 @@ const analysisBody = t.Union([
     image: t.String({ minLength: 16, maxLength: 8_000_000, pattern: "^[A-Za-z0-9+/]+={0,2}$" }),
     mimeType: t.Literal("image/webp"),
     description,
+    developerMode: t.Optional(t.Boolean()),
   }),
   t.Object({
     photoId: t.String({ pattern: MEAL_PHOTO_ID }),
     description,
     portionVolumeMl: t.Optional(t.Integer({ minimum: 10, maximum: 2000 })),
+    developerMode: t.Optional(t.Boolean()),
   }),
 ])
 
@@ -32,6 +37,7 @@ export const mealAnalysisResult = t.Object({
     t.Object({
       foodName: t.String({ minLength: 1, maxLength: 200 }),
       estimatedWeightG: t.Number({ minimum: 1, maximum: 10000 }),
+      servingUnit: t.Optional(t.Union([t.Literal("g"), t.Literal("ml")])),
       caloriesKcal: t.Number({ minimum: 0, maximum: 20000 }),
       proteinG: t.Number({ minimum: 0, maximum: 2000 }),
       carbsG: t.Number({ minimum: 0, maximum: 5000 }),
@@ -162,7 +168,7 @@ async function limitMealAnalysis({
   set: { headers: Record<string, string | number | undefined> }
 }) {
   // Unconfigured analysis returns 503 without consuming quota.
-  if (!getAi()) return
+  if (!getAi() && !getFoodDetector()) return
   const kv = getKv()
   if (!kv) return
   const allowance = await consumeTokenBucket(kv, `rl:meal-analysis:${user.id}`, {
@@ -176,6 +182,62 @@ async function limitMealAnalysis({
       message: "Image analysis limit reached. Please try later or enter food manually.",
     })
   }
+}
+
+const notConfigured = () =>
+  status(503, {
+    success: false,
+    message: "Cloud image analysis is not configured. Manual food entry is available.",
+  })
+
+async function readDetector(imageUrl: string, portionVolumeMl: number | undefined) {
+  const detector = getFoodDetector()
+  if (!detector) return undefined
+  const image = Buffer.from(imageUrl.slice(imageUrl.indexOf(",") + 1), "base64")
+  const detections = await detectFoods(detector, new Uint8Array(image))
+  return { detections, ...(await detectedMealItems(detections, portionVolumeMl)) }
+}
+
+/**
+ * The detector answers when it is sure of everything it found, otherwise Gemma does.
+ * Developer mode shows what the detector said and never asks Gemma.
+ */
+async function analyzeMealImage(
+  imageUrl: string,
+  {
+    description,
+    portionVolumeMl,
+    developerMode,
+  }: { description?: string; portionVolumeMl?: number; developerMode?: boolean },
+) {
+  const ai = getAi()
+  const detector = getFoodDetector()
+  if (developerMode ? !detector : !detector && !ai) throw notConfigured()
+
+  try {
+    const result = await readDetector(imageUrl, portionVolumeMl)
+    if (result && (developerMode || (result.complete && isConfident(result.detections))))
+      return {
+        items: result.items,
+        ...(result.items.length
+          ? { aiConfidenceOverall: Math.min(...result.items.map((item) => item.aiConfidence)) }
+          : {}),
+        source: "detector" as const,
+      }
+  } catch (error) {
+    console.warn("Meal detector failed", error)
+    if (developerMode)
+      throw status(502, { success: false, message: "The meal detector is unavailable." })
+  }
+
+  if (!ai) throw notConfigured()
+  const message = `Estimate the pictured meal. Food context: ${description ?? "(none)"}${
+    portionVolumeMl !== undefined
+      ? `\nEstimated volume from LiDAR for one central portion: ${portionVolumeMl} mL. Use it as an approximate volume, not a weight. Apply it only if you can identify a single central food matching the portion; ignore it for mixed dishes, multiple plausible foods, or ambiguous scenes. Estimate weight using a density appropriate to the identified food, then estimate its nutrition for that weight.`
+      : ""
+  }`
+  const text = await readImageWithAi(ai, imageUrl, mealInstructions, message)
+  return { ...parseMealAnalysis(text), source: "gemma" as const }
 }
 
 export const mealAnalysis = new Elysia({ prefix: "/meals", detail: { tags: ["Meals"] } })
@@ -209,12 +271,6 @@ export const mealAnalysis = new Elysia({ prefix: "/meals", detail: { tags: ["Mea
   .post(
     "/analyze",
     async ({ user, body }) => {
-      const ai = getAi()
-      if (!ai)
-        throw status(503, {
-          success: false,
-          message: "Cloud image analysis is not configured. Manual food entry is available.",
-        })
       let imageUrl: string
       if ("photoId" in body) {
         imageUrl = await draftMealPhotoDataUrl(user.id, body.photoId)
@@ -222,18 +278,13 @@ export const mealAnalysis = new Elysia({ prefix: "/meals", detail: { tags: ["Mea
         decodeMealImage({ data: body.image, mimeType: body.mimeType })
         imageUrl = `data:${body.mimeType};base64,${body.image}`
       }
-      const message = `Estimate the pictured meal. Food context: ${body.description ?? "(none)"}${
-        "portionVolumeMl" in body && body.portionVolumeMl !== undefined
-          ? `\nEstimated volume from LiDAR for one central portion: ${body.portionVolumeMl} mL. Use it as an approximate volume, not a weight. Apply it only if you can identify a single central food matching the portion; ignore it for mixed dishes, multiple plausible foods, or ambiguous scenes. Estimate weight using a density appropriate to the identified food, then estimate its nutrition for that weight.`
-          : ""
-      }`
-      return parseMealAnalysis(await readImageWithAi(ai, imageUrl, mealInstructions, message))
+      return analyzeMealImage(imageUrl, body)
     },
     {
       auth: true,
       beforeHandle: ({ user, set }) => limitMealAnalysis({ user, set }),
       body: analysisBody,
-      detail: { summary: "Estimate photographed meal nutrition with Workers AI for user review" },
+      detail: { summary: "Estimate photographed meal nutrition for user review" },
     },
   )
   .post(

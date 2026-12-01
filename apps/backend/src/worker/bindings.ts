@@ -9,6 +9,8 @@ export type WorkerBindings = Partial<
   RESEND_FROM?: string
   RESEND_WELCOME_TEMPLATE_ID?: string
   RESEND_PASSWORD_RESET_TEMPLATE_ID?: string
+  FOOD_API_URL?: string
+  FOOD_API_KEY?: string
 }
 
 const requestBindings = new AsyncLocalStorage<WorkerBindings>()
@@ -41,6 +43,14 @@ export function getEmailQueue(): Queue<EmailMessage> | undefined {
 
 export function getAi(): Ai | undefined {
   return requestBindings.getStore()?.AI
+}
+
+/** The self-hosted meal detector. Undefined until both its address and key are set. */
+export function getFoodDetector(): { url: string; key: string } | undefined {
+  const bindings = requestBindings.getStore()
+  const url = bindings?.FOOD_API_URL
+  const key = bindings?.FOOD_API_KEY
+  return url && key ? { url, key } : undefined
 }
 
 export function getMealImages(): R2Bucket | undefined {
