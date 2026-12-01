@@ -104,11 +104,7 @@ export function MealCaptureScreen() {
   const developerMode = useDeveloperMode((state) => state.enabled)
   const analyzeMutation = useMutation({
     mutationFn: async ({ image, description }: { image: PickedImage; description?: string }) => {
-      const photoId =
-        uploadedPhoto.current?.image === image
-          ? uploadedPhoto.current.photoId
-          : await uploadMealPhoto(image.uri)
-      uploadedPhoto.current = { image, photoId }
+      const photoId = await uploadOnce(image)
       return {
         photoId,
         ...(await analyzeMeal({
@@ -122,7 +118,11 @@ export function MealCaptureScreen() {
   const [error, setError] = useState<string | null>(null)
   const active = useRef(true)
   const request = useRef(0)
-  const uploadedPhoto = useRef<{ image: PickedImage; photoId: string } | null>(null)
+  const upload = useRef<{
+    image: PickedImage
+    request: Promise<string>
+    photoId?: string
+  } | null>(null)
   const [cameraFailed, setCameraFailed] = useState(false)
   const [torch, setTorch] = useState(false)
   const [tipsOpen, setTipsOpen] = useState(false)
@@ -245,6 +245,33 @@ export function MealCaptureScreen() {
     router.push({ pathname: "/review-item", params })
   }
 
+  /** Uploads a photo once. A failed upload is forgotten, so the next call tries again. */
+  function uploadOnce(photo: PickedImage) {
+    if (upload.current?.image === photo) return upload.current.request
+    const entry: NonNullable<typeof upload.current> = {
+      image: photo,
+      request: uploadMealPhoto(photo.uri).then(
+        (photoId) => {
+          entry.photoId = photoId
+          return photoId
+        },
+        (cause) => {
+          if (upload.current === entry) upload.current = null
+          throw cause
+        },
+      ),
+    }
+    upload.current = entry
+    return entry.request
+  }
+
+  /** Shows the photo and starts uploading it, so Analyze has less left to wait for. */
+  function showPhoto(photo: PickedImage) {
+    setImage(photo)
+    // Quiet here: Analyze retries and reports a failure.
+    void uploadOnce(photo).catch(() => {})
+  }
+
   async function selectLibrary() {
     if (busy || pickingPhoto.current) return
     pickingPhoto.current = true
@@ -255,7 +282,7 @@ export function MealCaptureScreen() {
     try {
       const picked = await pickImage(false)
       if (!picked || !active.current) return
-      setImage(picked)
+      showPhoto(picked)
       void scanPhotoBarcode(picked.uri)
     } catch (cause) {
       captureException(cause)
@@ -281,7 +308,7 @@ export function MealCaptureScreen() {
     try {
       const uri = await camera.takePhoto()
       if (!uri) return
-      if (active.current) setImage({ uri })
+      if (active.current) showPhoto({ uri })
     } catch (cause) {
       captureException(cause)
       if (active.current) {
@@ -301,8 +328,7 @@ export function MealCaptureScreen() {
   function enterManually() {
     dismissBarcode()
     if (image) {
-      const photoId =
-        uploadedPhoto.current?.image === image ? uploadedPhoto.current.photoId : undefined
+      const photoId = upload.current?.image === image ? upload.current.photoId : undefined
       setDraftPhoto(image.uri, { photoId })
     }
     router.push("/meal")
@@ -512,8 +538,8 @@ export function MealCaptureScreen() {
                 </Pressable>
               </View>
               <Text style={styles.footnote}>
-                Analyze sends this photo and your details to the cloud model. Review the estimates;
-                they are not medical measurements.
+                Your photo uploads privately as soon as you choose it. Analyze sends it and your
+                details to the cloud model. Estimates are not medical measurements.
               </Text>
             </View>
           ) : (
