@@ -12,20 +12,27 @@ import { WorkoutPhase, WorkoutSession, WorkoutStatus } from '../workout/WorkoutS
 import { ImuResampler } from './ImuResampler';
 import { RepCounter, RepModel, RepNetOutput } from './RepCounter';
 import { RepNet } from './RepNet';
+import { RepProfile, repProfile } from './RepProfiles';
 
 /** 100 Hz, the rate the model was trained on. */
 const SAMPLE_INTERVAL_NS: number = 10000000;
 /** The model runs after every 0.5 s of samples, the hop it was evaluated with. */
 const HOP_ROWS: number = 50;
 
-/** A set of reps (not a timed one) is under way. */
-export function isCountableSet(session: WorkoutSession): boolean {
-  return (
-    session.status === WorkoutStatus.ACTIVE &&
-    !session.paused &&
-    session.phase === WorkoutPhase.SET &&
-    session.exercise.unit === 'reps'
-  );
+/**
+ * How the set under way moves the wrist, if the wrist can count it: a set of reps (not a timed
+ * one) of an exercise whose reps move the watch arm in rhythm.
+ */
+function countableProfile(session: WorkoutSession): RepProfile | undefined {
+  if (
+    session.status !== WorkoutStatus.ACTIVE ||
+    session.paused ||
+    session.phase !== WorkoutPhase.SET ||
+    session.exercise.unit !== 'reps'
+  ) {
+    return undefined;
+  }
+  return repProfile(session.exercise.key);
 }
 
 @ObservedV2
@@ -67,7 +74,8 @@ export class AutoReps {
 
   /** Starts, follows or stops counting to match the workout; undefined stops it. */
   sync(session: WorkoutSession | undefined, resources: resourceManager.ResourceManager): void {
-    if (session === undefined || this.unavailable || !isCountableSet(session)) {
+    const profile = session === undefined ? undefined : countableProfile(session);
+    if (session === undefined || profile === undefined || this.unavailable) {
       this.stop();
       return;
     }
@@ -83,7 +91,7 @@ export class AutoReps {
     this.session = session;
     this.position = session.position;
     this.resampler.reset();
-    this.newCounter();
+    this.newCounter(profile);
     if (!this.sensors.isRunning()) {
       this.sensors.start(SAMPLE_INTERVAL_NS);
     }
@@ -119,8 +127,8 @@ export class AutoReps {
     this.counting = false;
   }
 
-  private newCounter(): void {
-    this.counter = new RepCounter(this.model);
+  private newCounter(profile: RepProfile): void {
+    this.counter = new RepCounter(this.model, profile);
     this.applied = 0;
     this.rowsSinceRun = 0;
     this.due = false;
@@ -133,7 +141,7 @@ export class AutoReps {
     }
     if (!continuous) {
       // The sensors went quiet for a while; reps counted so far stay on the set.
-      this.newCounter();
+      this.newCounter(this.counter.profile);
     }
     const rows = this.resampler.take();
     if (rows.length === 0) {

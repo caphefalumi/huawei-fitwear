@@ -1,9 +1,13 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { GRID_PERIOD_NS, ImuResampler } from '../main/ets/features/reps/ImuResampler';
 import { RepCounter, RepModel, RepNetOutput } from '../main/ets/features/reps/RepCounter';
+import { RepProfile, repProfile } from '../main/ets/features/reps/RepProfiles';
 
 // Expected values come from the bundle's reference counter algorithm in NumPy
 // (reference_counter.py _block_average, _window, _add, real_count) on the same signal.
+
+/** Counts any wrist motion above stillness, at any pace the model reports. */
+const ANY_MOTION: RepProfile = { minAcc: 0.4, minGyr: 0.1 };
 
 /** A synthetic raw 100 Hz row: acc in m/s² with gravity, gyro small enough to hit its floor. */
 function row(i: number): number[] {
@@ -92,7 +96,7 @@ export default function repCounterTest() {
   describe('RepCounter', () => {
     it('averages blocks across chunks and right-aligns a short window', 0, async () => {
       const windows: Float32Array[] = [];
-      const counter = new RepCounter(rampModel(windows));
+      const counter = new RepCounter(rampModel(windows), ANY_MOTION);
       for (let start = 0; start < 123; start += 37) {
         counter.push(rows(start, Math.min(start + 37, 123)));
         await counter.update();
@@ -124,7 +128,7 @@ export default function repCounterTest() {
 
     it('fills the window with the newest 256 samples', 0, async () => {
       const windows: Float32Array[] = [];
-      const counter = new RepCounter(rampModel(windows));
+      const counter = new RepCounter(rampModel(windows), ANY_MOTION);
       counter.push(rows(0, 1500));
       await counter.update();
       expect(windows.length).assertEqual(1);
@@ -161,7 +165,7 @@ export default function repCounterTest() {
         14.5757818, 14.8781256, 15.1804694, 15.4828131, 15.7851569,
       ];
       const windows: Float32Array[] = [];
-      const counter = new RepCounter(rampModel(windows));
+      const counter = new RepCounter(rampModel(windows), ANY_MOTION);
       for (let hop = 0; hop < counts.length; hop++) {
         counter.push(rows(hop * 50, hop * 50 + 50));
         await counter.update();
@@ -172,7 +176,7 @@ export default function repCounterTest() {
 
     it('runs the model only when a new 0.1 s token has arrived', 0, async () => {
       const windows: Float32Array[] = [];
-      const counter = new RepCounter(rampModel(windows));
+      const counter = new RepCounter(rampModel(windows), ANY_MOTION);
       counter.push(rows(0, 9));
       await counter.update();
       expect(windows.length).assertEqual(0);
@@ -184,12 +188,15 @@ export default function repCounterTest() {
 
     it('drops a window still running when the set restarts', 0, async () => {
       let finish: (output: RepNetOutput) => void = () => {};
-      const counter = new RepCounter({
-        run: (window: Float32Array): Promise<RepNetOutput> =>
-          new Promise<RepNetOutput>((resolve: (output: RepNetOutput) => void) => {
-            finish = resolve;
-          }),
-      });
+      const counter = new RepCounter(
+        {
+          run: (window: Float32Array): Promise<RepNetOutput> =>
+            new Promise<RepNetOutput>((resolve: (output: RepNetOutput) => void) => {
+              finish = resolve;
+            }),
+        },
+        ANY_MOTION,
+      );
       counter.push(rows(0, 100));
       const running = counter.update();
       counter.reset();
@@ -209,22 +216,24 @@ export default function repCounterTest() {
     });
   });
 
+  // Expected counts come from the display rules replayed in Python on the same script.
   describe('RepCounter display', () => {
-    it('shows each rep a second after the reference does', 0, async () => {
+    it('shows reps once the set has gone on 2.5 s, each a second after the reference', 0, async () => {
       const model = new ScriptedModel();
-      const counter = new RepCounter(model.model());
+      const counter = new RepCounter(model.model(), ANY_MOTION);
       // Every token: periodicity 1, 1 rep/s, so 0.1 rep per 0.1 s token, 5 tokens per hop.
+      // The gate opens on the first window and the stretch is confirmed at hop 6.
       for (let hop = 1; hop <= 8; hop++) {
         counter.push(rows((hop - 1) * 50, hop * 50));
         await counter.update();
         expect(counter.referenceCount).assertEqual(Math.floor(0.5 * hop + 0.7));
-        expect(counter.count).assertEqual(Math.max(0, Math.floor(0.5 * hop - 0.3)));
+        expect(counter.count).assertEqual(hop < 6 ? 0 : Math.floor(0.5 * hop - 0.3));
       }
     });
 
     it('holds the count once the set ends and goes on when the set does', 0, async () => {
       const model = new ScriptedModel();
-      const counter = new RepCounter(model.model());
+      const counter = new RepCounter(model.model(), ANY_MOTION);
       let hop = 0;
       const shown: number[] = [];
       const step = async (periodicity: number): Promise<void> => {
@@ -255,18 +264,18 @@ export default function repCounterTest() {
 
     it('records the rep the screen has not shown yet when the set is finished', 0, async () => {
       const model = new ScriptedModel();
-      const counter = new RepCounter(model.model());
+      const counter = new RepCounter(model.model(), ANY_MOTION);
       expect(counter.finalCount()).assertEqual(0);
-      for (let hop = 0; hop < 4; hop++) {
+      for (let hop = 0; hop < 6; hop++) {
         counter.push(rows(hop * 50, hop * 50 + 50));
         await counter.update();
       }
-      // 20 tokens of 0.1 rep: the screen leaves out 1 s (1.0 + 0.7 → 1), the record only 0.5 s (1.5 + 0.7 → 2).
-      expect(counter.count).assertEqual(1);
-      expect(counter.finalCount()).assertEqual(2);
+      // 30 tokens of 0.1 rep: the screen leaves out 1 s (2.0 + 0.7 → 2), the record only 0.5 s (2.5 + 0.7 → 3).
+      expect(counter.count).assertEqual(2);
+      expect(counter.finalCount()).assertEqual(3);
       // Once the set has ended, the held count is what gets recorded.
       model.periodicity = 0.1;
-      for (let hop = 4; hop < 8; hop++) {
+      for (let hop = 6; hop < 10; hop++) {
         counter.push(rows(hop * 50, hop * 50 + 50));
         await counter.update();
       }
@@ -276,7 +285,7 @@ export default function repCounterTest() {
     it('counts nothing while the wrist is still', 0, async () => {
       const model = new ScriptedModel();
       model.rate = 2;
-      const counter = new RepCounter(model.model());
+      const counter = new RepCounter(model.model(), ANY_MOTION);
       const still: number[][] = [];
       for (let i = 0; i < 50; i++) {
         still.push([0.3, -0.2, 9.8, 0.001, 0, -0.001]);
@@ -294,6 +303,81 @@ export default function repCounterTest() {
       }
       expect(counter.count).assertLargerOrEqual(1);
       expect(counter.count).assertLess(counter.referenceCount);
+    });
+
+    it('counts nothing while the model never finds a set going on', 0, async () => {
+      const model = new ScriptedModel();
+      // Below the gate's 0.8: rhythm, but not enough for a set.
+      model.periodicity = 0.7;
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      for (let hop = 0; hop < 10; hop++) {
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        await counter.update();
+        expect(counter.count).assertEqual(0);
+        expect(counter.finalCount()).assertEqual(0);
+      }
+      expect(counter.referenceCount).assertEqual(4);
+    });
+
+    it('drops a burst of rhythm that ends before 2.5 s', 0, async () => {
+      const model = new ScriptedModel();
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      let reference = 0;
+      for (let hop = 0; hop < 8; hop++) {
+        // The gate opens on the first window and closes at hop 5, before the stretch is confirmed.
+        model.periodicity = hop < 4 ? 1 : 0.1;
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        await counter.update();
+        reference = Math.max(reference, counter.referenceCount);
+        expect(counter.count).assertEqual(0);
+        expect(counter.finalCount()).assertEqual(0);
+      }
+      expect(reference).assertEqual(2);
+    });
+
+    it('counts reps from 4 s before the set gate opened', 0, async () => {
+      const model = new ScriptedModel();
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      // 10 s of weak rhythm, then a set: the gate opens at hop 21 and confirms at hop 26.
+      for (let hop = 0; hop < 26; hop++) {
+        model.periodicity = hop < 20 ? 0.7 : 1;
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        await counter.update();
+      }
+      // Tokens from 6.5 s (4 s before the gate opened) to 1 s ago: 5.1 reps. All tokens: 10.3.
+      expect(counter.count).assertEqual(5);
+      expect(counter.referenceCount).assertEqual(11);
+    });
+
+    it('ignores wrist motion smaller than the exercise reps', 0, async () => {
+      const model = new ScriptedModel();
+      // rows() measures about 0.9 m/s² and 0.01 rad/s.
+      const counter = new RepCounter(model.model(), { minAcc: 1.5, minGyr: 0.5 });
+      for (let hop = 0; hop < 8; hop++) {
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        await counter.update();
+      }
+      expect(counter.referenceCount).assertEqual(4);
+      expect(counter.count).assertEqual(0);
+      expect(counter.finalCount()).assertEqual(0);
+    });
+  });
+
+  describe('RepProfiles', () => {
+    it('leaves exercises the wrist cannot count to the buttons', 0, () => {
+      ['leg-press', 'leg-extension', 'seated-leg-curl', 'calf-raise', 'plank', 'russian-twist', 'unknown'].forEach(
+        (key: string) => expect(repProfile(key) === undefined).assertTrue(),
+      );
+      ['barbell-squat', 'push-up', 'hammer-curl', 'lateral-raise', 'triceps-pushdown'].forEach(
+        (key: string) => expect(repProfile(key) !== undefined).assertTrue(),
+      );
+    });
+
+    it('asks more wrist motion of exercises with bigger reps', 0, () => {
+      const press = repProfile('shoulder-press') as RepProfile;
+      const triceps = repProfile('triceps-pushdown') as RepProfile;
+      expect(triceps.minAcc).assertLarger(press.minAcc);
+      expect(triceps.minGyr).assertLarger(press.minGyr);
     });
   });
 
