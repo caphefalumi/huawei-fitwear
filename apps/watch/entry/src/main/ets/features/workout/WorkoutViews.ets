@@ -4,6 +4,7 @@ import {
   IconButton,
   LinkButton,
   Palette,
+  RoundAction,
   SymbolBadge,
   TABULAR,
   Type,
@@ -16,6 +17,9 @@ export function adjustReps(session: WorkoutSession, delta: number): void {
   const reachedTarget = session.changeReps(delta, Date.now());
   vibrate(reachedTarget ? HAPTIC_SIGNAL_MS : HAPTIC_TICK_MS);
 }
+
+/** Drawn size of the rep steppers; their touch area stays MIN_TARGET. */
+const STEPPER_DIAMETER: number = 44;
 
 /** More sets than this read better as "Set 3 of 10" alone. */
 const MAX_SET_DOTS: number = 8;
@@ -81,17 +85,24 @@ export struct SetView {
     }.accessibilityLevel('no');
   }
 
+  /**
+   * Laid out from the top of the round screen down, in fractions of its size: the header starts
+   * where the edge is wide enough for it, the steppers stop short of the page dots on the right,
+   * and Done set ends while the screen is still wider than the pill. A long name scrolls on one
+   * line, as on the Hevy and Strong watch apps, since a second line would push Form off the edge.
+   */
   build() {
-    Column({ space: 6 }) {
-      Column({ space: 3 }) {
+    Column() {
+      Column({ space: 2 }) {
         Text(this.session.exercise.name)
-          .width('64%')
+          .width('60%')
           .fontSize(Type.HEADLINE)
           .fontWeight(FontWeight.Bold)
           .fontColor(Palette.TEXT)
           .textAlign(TextAlign.Center)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.MARQUEE })
+          .marqueeOptions({ start: true, fromStart: true, step: 4, loop: -1, delay: 1500 })
         Row({ space: 6 }) {
           Text(`Set ${this.session.setIndex + 1} of ${this.session.exercise.sets}`)
             .fontSize(Type.CAPTION)
@@ -102,34 +113,47 @@ export struct SetView {
             this.setDots();
           }
         }
-      }.accessibilityGroup(true)
-      Row({ space: 8 }) {
+      }
+      .accessibilityGroup(true)
+      .accessibilityText(
+        `${this.session.exercise.name}, set ${this.session.setIndex + 1} of ${this.session.exercise.sets}`,
+      )
+      // The caption sits under the whole row, so a long one never pushes the steppers out.
+      Row() {
         IconButton({
           icon: $r('sys.symbol.minus'),
           label: this.isTimed() ? 'Minus 5 seconds' : 'One less rep',
+          diameter: STEPPER_DIAMETER,
           onTap: () => adjustReps(this.session, this.isTimed() ? -5 : -1),
         })
-        Column() {
-          Text(`${this.session.reps}`)
-            .fontSize(Type.HERO)
-            .fontWeight(FontWeight.Bold)
-            .fontFeature(TABULAR)
-            .fontColor(Palette.TEXT)
-            .lineHeight(Type.HERO + 2)
-          Text(this.caption())
-            .fontSize(Type.CAPTION)
-            .fontFeature(TABULAR)
-            .fontColor(Palette.MUTED)
-        }
-        .constraintSize({ minWidth: 76 })
-        .accessibilityGroup(true)
-        .accessibilityText(this.spokenCount())
+        Text(`${this.session.reps}`)
+          .layoutWeight(1)
+          .fontSize(Type.HERO)
+          .fontWeight(FontWeight.Bold)
+          .fontFeature(TABULAR)
+          .fontColor(Palette.TEXT)
+          .lineHeight(Type.HERO)
+          .textAlign(TextAlign.Center)
+          .maxLines(1)
+          .accessibilityText(this.spokenCount())
         IconButton({
           icon: $r('sys.symbol.plus'),
           label: this.isTimed() ? 'Plus 5 seconds' : 'One more rep',
+          diameter: STEPPER_DIAMETER,
           onTap: () => adjustReps(this.session, this.isTimed() ? 5 : 1),
         })
       }
+      .width('76%')
+      .margin({ top: 6 })
+      Text(this.caption())
+        .width('70%')
+        .fontSize(Type.CAPTION)
+        .fontFeature(TABULAR)
+        .fontColor(Palette.MUTED)
+        .textAlign(TextAlign.Center)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .accessibilityLevel('no')
       WatchButton({
         label: 'Done set',
         kind: ButtonKind.PRIMARY,
@@ -138,12 +162,12 @@ export struct SetView {
           vibrate(HAPTIC_SIGNAL_MS);
           this.onDoneSet();
         },
-      })
+      }).margin({ top: 8 })
       LinkButton({ label: 'Form', icon: $r('sys.symbol.eye'), onTap: () => this.onViewForm() })
     }
     .width('100%')
     .height('100%')
-    .justifyContent(FlexAlign.Center);
+    .padding({ top: '11%' });
   }
 }
 
@@ -153,6 +177,9 @@ export struct SetView {
  * not skip the rest the wearer just earned.
  */
 const REST_TAP_GUARD_MS: number = 600;
+
+/** Each rest button; two of them and their gap fit the ring's inner width at that height. */
+const REST_BUTTON_WIDTH: number = 68;
 
 /** W2: rest countdown on a ring that follows the round screen's edge. */
 @ComponentV2
@@ -199,8 +226,8 @@ export struct RestView {
         .backgroundColor(Palette.SURFACE)
         .style({ strokeWidth: 8 })
         .accessibilityLevel('no')
-      Column({ space: 6 }) {
-        Column() {
+      Column({ space: 12 }) {
+        Column({ space: 2 }) {
           Text('Rest')
             .fontSize(Type.CAPTION)
             .fontWeight(FontWeight.Medium)
@@ -212,17 +239,18 @@ export struct RestView {
             .fontColor(Palette.TEXT)
             .lineHeight(Type.HERO + 2)
           Text(`Next: ${this.next()}`)
-            .width(140)
+            .width('62%')
             .fontSize(Type.CAPTION)
             .fontColor(Palette.MUTED)
             .textAlign(TextAlign.Center)
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }.accessibilityGroup(true)
-        Row({ space: 8 }) {
+        // Two equal capsules inside the ring, with a gap a moving thumb will not bridge.
+        Row({ space: 12 }) {
           WatchButton({
             label: 'Skip',
-            buttonWidth: 70,
+            buttonWidth: REST_BUTTON_WIDTH,
             onTap: () => {
               if (this.settled()) {
                 this.session.skipRest(Date.now());
@@ -231,7 +259,7 @@ export struct RestView {
           })
           WatchButton({
             label: '+15 s',
-            buttonWidth: 70,
+            buttonWidth: REST_BUTTON_WIDTH,
             onTap: () => {
               if (this.settled()) {
                 this.session.extendRest(Date.now());
@@ -255,8 +283,13 @@ export struct ControlsView {
   @Event onSkipExercise: () => void = () => {};
   @Event onEnd: () => void = () => {};
 
+  /**
+   * Continue stays the one capsule, in the middle where the screen is widest. Skip and End sit
+   * side by side as round buttons below it instead of stacking two more capsules into the
+   * curved bottom edge.
+   */
   build() {
-    Column({ space: 8 }) {
+    Column({ space: 12 }) {
       Column({ space: 2 }) {
         Text('Paused')
           .fontSize(Type.HEADLINE)
@@ -265,33 +298,33 @@ export struct ControlsView {
         Text(
           `${this.session.plan.name} · ${this.session.exercisesDone}/${this.session.plan.exercises.length}`,
         )
-          .width('70%')
+          .width('64%')
           .fontSize(Type.CAPTION)
           .fontFeature(TABULAR)
           .fontColor(Palette.MUTED)
           .textAlign(TextAlign.Center)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-      .accessibilityGroup(true)
-      .margin({ bottom: 2 })
+      }.accessibilityGroup(true)
       WatchButton({
         label: 'Continue',
         kind: ButtonKind.PRIMARY,
         icon: $r('sys.symbol.play_fill'),
         onTap: () => this.onContinue(),
       })
-      WatchButton({
-        label: 'Skip exercise',
-        icon: $r('sys.symbol.forward_end_fill'),
-        onTap: () => this.onSkipExercise(),
-      })
-      WatchButton({
-        label: 'End workout',
-        kind: ButtonKind.DESTRUCTIVE,
-        icon: $r('sys.symbol.xmark'),
-        onTap: () => this.onEnd(),
-      })
+      Row({ space: 28 }) {
+        RoundAction({
+          icon: $r('sys.symbol.forward_end_fill'),
+          label: 'Skip',
+          onTap: () => this.onSkipExercise(),
+        })
+        RoundAction({
+          icon: $r('sys.symbol.xmark'),
+          label: 'End',
+          kind: ButtonKind.DESTRUCTIVE,
+          onTap: () => this.onEnd(),
+        })
+      }
     }
     .width('100%')
     .height('100%')

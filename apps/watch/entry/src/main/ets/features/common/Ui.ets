@@ -146,6 +146,52 @@ export struct IconButton {
     .height(this.diameter)
     .backgroundColor(Palette.SURFACE)
     .accessibilityText(this.label)
+    // A button drawn smaller than MIN_TARGET still takes a MIN_TARGET touch.
+    .responseRegion({
+      x: Math.min(0, (this.diameter - MIN_TARGET) / 2),
+      y: Math.min(0, (this.diameter - MIN_TARGET) / 2),
+      width: Math.max(this.diameter, MIN_TARGET),
+      height: Math.max(this.diameter, MIN_TARGET),
+    })
+    .onClick(() => this.onTap());
+  }
+}
+
+/**
+ * Round button with its label underneath, as in the workout controls of Apple Watch and Wear OS:
+ * two of them sit side by side where two more stacked capsules would hit the round edge.
+ */
+@ComponentV2
+export struct RoundAction {
+  @Require @Param icon: Resource;
+  @Require @Param label: string;
+  @Param kind: ButtonKind = ButtonKind.SECONDARY;
+  @Param diameter: number = 52;
+  @Event onTap: () => void = () => {};
+
+  private tint(): string {
+    return this.kind === ButtonKind.DESTRUCTIVE ? Palette.ACCENT : Palette.TEXT;
+  }
+
+  build() {
+    Column({ space: 6 }) {
+      Stack() {
+        SymbolGlyph(this.icon)
+          .fontSize(22)
+          .fontColor([this.kind === ButtonKind.PRIMARY ? Palette.ON_ACCENT : this.tint()])
+      }
+      .width(this.diameter)
+      .height(this.diameter)
+      .borderRadius(this.diameter / 2)
+      .backgroundColor(this.kind === ButtonKind.PRIMARY ? Palette.ACCENT_FILL : Palette.SURFACE)
+      Text(this.label)
+        .fontSize(Type.CAPTION)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.tint())
+        .maxLines(1)
+    }
+    .accessibilityGroup(true)
+    .accessibilityText(this.label)
     .onClick(() => this.onTap());
   }
 }
