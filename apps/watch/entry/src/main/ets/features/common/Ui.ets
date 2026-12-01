@@ -23,9 +23,6 @@ export class Palette {
   /** Quiet accent background for badges. */
   static readonly ACCENT_TINT: string = '#3A1519';
   static readonly ON_ACCENT: string = '#FFFFFF';
-  /** The two above as numbers, for ColorMetrics. */
-  static readonly ACCENT_FILL_RGB: number = 0xc8283c;
-  static readonly ON_ACCENT_RGB: number = 0xffffff;
 }
 
 /** One type ramp for every screen. Numbers use tabular figures so they do not jitter. */
