@@ -116,8 +116,6 @@ jobs:
         working-directory: apps/mobile/ios
         env:
           USE_CCACHE: "1"
-          # CI needs pod install itself; this hides React Native's notice about calling it directly.
-          RCT_IGNORE_PODS_DEPRECATION: "1"
         run: pod install
 
       - name: Archive iOS app (unsigned)
