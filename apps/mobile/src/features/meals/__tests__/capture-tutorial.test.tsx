@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
+import * as Haptics from "expo-haptics"
 import { router } from "expo-router"
 import { type ReactNode } from "react"
 
@@ -48,23 +49,7 @@ jest.mock("expo-symbols", () => ({
 }))
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }))
 jest.mock("expo-router/react-navigation", () => ({ useIsFocused: () => true }))
-jest.mock("expo-image-manipulator", () => ({
-  SaveFormat: { WEBP: "webp" },
-  ImageManipulator: {
-    manipulate: () => ({
-      renderAsync: async () => ({
-        saveAsync: async () => ({
-          uri: "file://meal.webp",
-          base64: "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=",
-        }),
-      }),
-    }),
-  },
-}))
-jest.mock("@/features/camera", () => ({
-  pickImage: jest.fn(),
-  prepareMealImage: jest.requireActual("@/features/camera/api/image-picker").prepareMealImage,
-}))
+jest.mock("@/features/camera", () => ({ pickImage: jest.fn() }))
 jest.mock("@/lib/api/client", () => ({
   ...jest.requireActual("@/lib/api/client"),
   apiRequest: jest.fn(),
@@ -73,7 +58,23 @@ jest.mock("@/features/meals/hooks/meals-hooks", () => ({ useMeals: jest.fn() }))
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
-jest.mock("react-native-reanimated", () => ({ useReducedMotion: () => true }))
+jest.mock("react-native-reanimated", () => {
+  const { View } = require("react-native")
+  const fade = { duration: () => undefined }
+  return {
+    __esModule: true,
+    default: { View },
+    FadeIn: fade,
+    FadeOut: fade,
+    useReducedMotion: () => true,
+  }
+})
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+  ImpactFeedbackStyle: { Light: "light" },
+  NotificationFeedbackType: { Success: "success", Error: "error" },
+}))
 import { createQueryWrapper } from "@/test-utils/query-wrapper"
 jest.mock("react-native-keyboard-controller", () => {
   const { View } = require("react-native")
@@ -165,9 +166,7 @@ test("a dismissed result does not reopen for the same barcode, and another code 
 test("a known gallery barcode with no nutrition shows the product and opens label recovery", async () => {
   mockMeals(true)
   jest.mocked(pickImage).mockResolvedValueOnce({
-    uri: "file://meal.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
+    uri: "file://label.jpg",
   })
   mockScanMealPhoto.mockResolvedValueOnce({
     value: "8934609206834",
@@ -247,8 +246,6 @@ test("retaking a photo ignores a barcode that finishes decoding late", async () 
   mockMeals(true)
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
   })
   const { promise, resolve } = Promise.withResolvers<{ value: string; compressedUpc: boolean }>()
   mockScanMealPhoto.mockReturnValueOnce(promise)
@@ -268,8 +265,6 @@ test("a lookup error can retry the same barcode without scanning again", async (
   mockCameraGranted = false
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
   })
   mockScanMealPhoto.mockResolvedValueOnce({
     value: "8934609206834",
@@ -357,8 +352,6 @@ test("capture failure shows error and library path still works", async () => {
   expect(scanMealPhoto).not.toHaveBeenCalled()
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.jpg",
-    sourceUri: "file://meal.jpg",
-    mimeType: "image/webp",
   })
   await fireEvent.press(screen.getByLabelText("Choose from library"))
   expect(jest.mocked(pickImage)).toHaveBeenLastCalledWith(false)
@@ -376,8 +369,6 @@ test("denied permission shows request button and library fallback", async () => 
   expect(mockRequestPermission).toHaveBeenCalled()
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://meal.jpg",
-    sourceUri: "file://meal.jpg",
-    mimeType: "image/webp",
   })
   await fireEvent.press(screen.getByLabelText("Choose from library"))
   await screen.findByLabelText("Selected meal photo")
@@ -409,8 +400,6 @@ test.each([
   useDeveloperMode.setState({ enabled })
   jest.mocked(pickImage).mockResolvedValue({
     uri: "file://meal.webp",
-    mimeType: "image/webp",
-    sourceUri: "file://meal.jpg",
   })
   jest
     .mocked(apiRequest)
@@ -422,5 +411,48 @@ test.each([
   await act(async () => {})
   expect(apiRequest).toHaveBeenLastCalledWith("/meals/analyze", { method: "POST", body })
   expect(router.push).toHaveBeenCalledWith("/meal")
-  useDeveloperMode.setState({ enabled: false })
+  await act(async () => useDeveloperMode.setState({ enabled: false }))
+})
+
+test("an unfinished meal is shown with a way in, and does not block a new analysis", async () => {
+  mockMeals(true)
+  jest.mocked(useMeals).mockReturnValue({ ...jest.mocked(useMeals)(), items: [{}] } as never)
+  jest.mocked(pickImage).mockResolvedValue({
+    uri: "file://meal.webp",
+  })
+  jest
+    .mocked(apiRequest)
+    .mockResolvedValueOnce({ photoId: "photo-1" })
+    .mockResolvedValueOnce({ items: [{ foodName: "Rice" }], source: "gemma" })
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  expect(screen.getByText("Unfinished meal · 1 item")).toBeTruthy()
+  await fireEvent.press(screen.getByLabelText("Review unfinished meal"))
+  expect(router.push).toHaveBeenLastCalledWith("/meal")
+  jest.mocked(router.push).mockClear()
+
+  await fireEvent.press(screen.getByLabelText("Choose from library"))
+  await fireEvent.press(await screen.findByText("Analyze photo"))
+  expect(screen.getByText("Replace unfinished meal?")).toBeTruthy()
+  await fireEvent.press(screen.getByText("Keep it"))
+  expect(apiRequest).not.toHaveBeenCalled()
+
+  await fireEvent.press(screen.getByText("Analyze photo"))
+  await fireEvent.press(screen.getByText("Replace"))
+  await act(async () => {})
+  expect(router.push).toHaveBeenCalledWith("/meal")
+})
+
+test("the shutter shows progress and locks until the photo is ready", async () => {
+  mockMeals(true)
+  const { promise, resolve } = Promise.withResolvers<string>()
+  mockTakePicture.mockReturnValueOnce(promise)
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  const press = fireEvent.press(screen.getByLabelText("Take meal photo"))
+  expect(await screen.findByText("Hold still…")).toBeTruthy()
+  expect(Haptics.impactAsync).toHaveBeenCalledWith("light")
+  expect(screen.getByLabelText("Take meal photo").props.accessibilityState.disabled).toBe(true)
+  resolve("file://meal.jpg")
+  await press
+  expect(await screen.findByLabelText("Selected meal photo")).toBeTruthy()
+  expect(screen.queryByText("Hold still…")).toBeNull()
 })

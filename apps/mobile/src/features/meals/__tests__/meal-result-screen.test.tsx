@@ -1,6 +1,8 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
 import { router } from "expo-router"
 
+import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
+
 import { useMeals, type MealItem, type MealLog } from "../hooks/meals-hooks"
 import { MealResultScreen } from "../screens/meal-result-screen"
 
@@ -137,4 +139,23 @@ test("Edit nutrition still opens the review screen for the item", async () => {
     await fireEvent.press(screen.getByText("Edit nutrition"))
   })
   expect(router.push).toHaveBeenCalledWith("/review-item?id=rice&log=lunch")
+})
+
+test.each([
+  ["detector", "Meal detector (self-hosted ONNX)"],
+  ["gemma", "Gemma 4 26B (Cloudflare Workers AI)"],
+] as const)("developer mode names the %s model on an analyzed draft", async (source, name) => {
+  jest.mocked(useMeals).mockReturnValue({
+    ...jest.mocked(useMeals)(),
+    analysisSource: source,
+  })
+  const hidden = await render(<MealResultScreen />)
+  expect(hidden.queryByLabelText("Analysis model")).toBeNull()
+  await hidden.unmount()
+
+  useDeveloperMode.setState({ enabled: true })
+  const screen = await render(<MealResultScreen />)
+  expect(screen.getByLabelText("Analysis model")).toHaveTextContent(`Model: ${name}`)
+  await screen.unmount()
+  useDeveloperMode.setState({ enabled: false })
 })

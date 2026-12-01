@@ -86,8 +86,6 @@ test("label photo requires consent, fills the printed serving basis, and leaves 
   jest.mocked(useLocalSearchParams).mockReturnValue({ barcode: "1000000000001", labelPhoto: "1" })
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://label.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
   })
   jest.mocked(uploadMealPhoto).mockResolvedValueOnce("photo-id")
   jest.mocked(readNutritionLabel).mockResolvedValueOnce({
@@ -97,7 +95,7 @@ test("label photo requires consent, fills the printed serving basis, and leaves 
   })
   const screen = await render(<ReviewItemScreen />)
   await fireEvent.press(screen.getByText("Choose label photo"))
-  expect(pickImage).toHaveBeenCalledWith(false, { allowsEditing: false })
+  expect(pickImage).toHaveBeenCalledWith(false)
   expect(uploadMealPhoto).not.toHaveBeenCalled()
   await fireEvent.press(await screen.findByText("Read label"))
   expect(await screen.findByDisplayValue("Drink")).toBeTruthy()
@@ -134,8 +132,6 @@ test("failed label analysis leaves catalog and manual entry intact and can retry
   })
   jest.mocked(pickImage).mockResolvedValueOnce({
     uri: "file://label.webp",
-    sourceUri: "file://label.jpg",
-    mimeType: "image/webp",
   })
   jest.mocked(uploadMealPhoto).mockResolvedValueOnce("photo-id")
   jest
@@ -148,7 +144,7 @@ test("failed label analysis leaves catalog and manual entry intact and can retry
     })
   const screen = await render(<ReviewItemScreen />)
   await fireEvent.press(screen.getByText("Take label photo"))
-  expect(pickImage).toHaveBeenCalledWith(true, { allowsEditing: false })
+  expect(pickImage).toHaveBeenCalledWith(true)
   await fireEvent.press(await screen.findByText("Read label"))
   await screen.findByRole("alert")
   expect(screen.getByLabelText("Energy, kcal").props.value).toBe("145")

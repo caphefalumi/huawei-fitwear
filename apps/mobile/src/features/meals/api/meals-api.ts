@@ -1,5 +1,6 @@
 import { Platform } from "react-native"
 
+import { fitUploadLimit } from "@/features/camera/api/fit-upload-limit"
 import { apiRequest } from "@/lib/api/client"
 
 import type { FoodEntry, NutritionSummary } from "../hooks/meals-hooks"
@@ -72,16 +73,30 @@ export type AnalyzeMealInput = {
 
 export type MealAnalysis = { items: ApiMealItem[]; source?: "detector" | "gemma" }
 
-export async function uploadMealPhoto(uri: string): Promise<string> {
+const PHOTO_TYPES: Record<string, string> = {
+  heic: "image/heic",
+  heif: "image/heif",
+  png: "image/png",
+  webp: "image/webp",
+}
+/** Originals are a few megabytes, too much for the usual request timeout on a slow network. */
+const UPLOAD_TIMEOUT_MS = 60_000
+
+/** Uploads the original photo, shrunk first only if over the limit; the server resizes it and converts it to WebP. */
+export async function uploadMealPhoto(original: string): Promise<string> {
+  const uri = await fitUploadLimit(original)
   const body = new FormData()
   if (Platform.OS === "web") {
-    body.append("image", await (await fetch(uri)).blob(), "meal.webp")
+    body.append("image", await (await fetch(uri)).blob(), "meal")
   } else {
+    const extension = uri.split(".").pop()?.toLowerCase() ?? ""
+    const type = PHOTO_TYPES[extension] ?? "image/jpeg"
     // React Native FormData accepts a URI-backed file part.
-    const file = { uri, type: "image/webp", name: "meal.webp" }
+    const file = { uri, type, name: `meal.${PHOTO_TYPES[extension] ? extension : "jpg"}` }
     body.append("image", file as unknown as Blob)
   }
-  return (await apiRequest<{ photoId: string }>("/meals/photos", { method: "POST", body })).photoId
+  const options = { method: "POST", body, timeoutMs: UPLOAD_TIMEOUT_MS }
+  return (await apiRequest<{ photoId: string }>("/meals/photos", options)).photoId
 }
 
 export async function fetchMeals(signal?: AbortSignal): Promise<ApiMeal[]> {

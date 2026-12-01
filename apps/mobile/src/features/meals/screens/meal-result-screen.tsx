@@ -197,6 +197,14 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
           photoUnavailableOffline={log?.photoUnavailableOffline}
           style={styles.photo}
         />
+        {developerMode && !log && meals.analysisSource ? (
+          <Text accessibilityLabel="Analysis model" style={styles.model}>
+            Model:{" "}
+            {meals.analysisSource === "detector"
+              ? "Meal detector (self-hosted ONNX)"
+              : "Gemma 4 26B (Cloudflare Workers AI)"}
+          </Text>
+        ) : null}
         <SegmentedChoice
           label="Meal type"
           options={(["breakfast", "lunch", "dinner", "snack"] as MealType[]).map((type) => ({
@@ -263,14 +271,6 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             ))
           )}
         </View>
-
-        {developerMode && !log && meals.analysisSource ? (
-          <Text style={styles.footnote}>
-            {meals.analysisSource === "detector"
-              ? "Analyzed by the meal detector."
-              : "Analyzed by Gemma."}
-          </Text>
-        ) : null}
 
         <Text style={styles.footnote}>
           Nutrition values are estimates. Review portions and label values as needed.
@@ -388,6 +388,17 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 154,
     borderRadius: 14,
+  },
+  model: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    overflow: "hidden",
+    backgroundColor: C.accentTint,
+    fontSize: 12,
+    fontWeight: "600",
+    color: C.accent,
   },
   totalsCard: {
     backgroundColor: C.surface,

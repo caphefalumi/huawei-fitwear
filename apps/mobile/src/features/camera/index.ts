@@ -1,1 +1,1 @@
-export { pickImage, prepareMealImage, type PickedImage } from "./api/image-picker"
+export { pickImage, type PickedImage } from "./api/image-picker"

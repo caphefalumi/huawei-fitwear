@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import type { EmailMessage } from "../modules/email/queue"
 
 export type WorkerBindings = Partial<
-  Pick<Env, "DB" | "fitwear_kv" | "AI" | "MEAL_IMAGES" | "EMAIL_QUEUE">
+  Pick<Env, "DB" | "fitwear_kv" | "AI" | "MEAL_IMAGES" | "IMAGES" | "EMAIL_QUEUE">
 > & {
   RESEND_API_KEY?: string
   RESEND_FROM?: string
@@ -51,6 +51,10 @@ export function getFoodDetector(): { url: string; key: string } | undefined {
   const url = bindings?.FOOD_API_URL
   const key = bindings?.FOOD_API_KEY
   return url && key ? { url, key } : undefined
+}
+
+export function getImageTransformer(): ImagesBinding | undefined {
+  return requestBindings.getStore()?.IMAGES
 }
 
 export function getMealImages(): R2Bucket | undefined {

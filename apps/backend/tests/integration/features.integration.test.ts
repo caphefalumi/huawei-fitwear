@@ -174,8 +174,8 @@ describe("Persistent feature APIs", () => {
   it("keeps photos private and transcribes labels independently of meal estimating", async () => {
     const objects = new Map<string, Blob>()
     const bucket = {
-      async put(key: string, value: Blob | ReadableStream) {
-        objects.set(key, value instanceof Blob ? value : await new Response(value).blob())
+      async put(key: string, value: Blob | ArrayBuffer | ReadableStream) {
+        objects.set(key, await new Response(value).blob())
       },
       async get(key: string) {
         const blob = objects.get(key)
@@ -198,7 +198,26 @@ describe("Persistent feature APIs", () => {
         return { choices: [{ message: { content: aiOutput } }] }
       },
     } as unknown as Ai
-    setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv(), MEAL_IMAGES: bucket, AI: ai })
+    // Stands in for Cloudflare Images: rejects what is not a photo and answers with WebP bytes.
+    const transforms: unknown[] = []
+    const images = {
+      input: (stream: ReadableStream) => ({
+        transform: (options: unknown) => ({
+          output: async (output: unknown) => {
+            if ((await new Response(stream).text()) === "not a photo") throw new Error("9520")
+            transforms.push(options, output)
+            return { response: () => new Response("RIFF\0\0\0\0WEBPVP8 ") }
+          },
+        }),
+      }),
+    } as unknown as ImagesBinding
+    setTestDatabaseBinding({
+      DB: d1,
+      fitwear_kv: createTestKv(),
+      MEAL_IMAGES: bucket,
+      IMAGES: images,
+      AI: ai,
+    })
     const owner = (await account()).session.token
     const stranger = (await account("other@fitwear.dev")).session.token
     const upload = (bytes: string, type: string) => {
@@ -212,9 +231,13 @@ describe("Persistent feature APIs", () => {
         }),
       )
     }
-    expect((await upload("not WebP", "image/webp")).status).toBe(400)
-    const uploaded = await upload("RIFF\0\0\0\0WEBPVP8 ", "image/webp")
+    expect((await upload("not a photo", "image/jpeg")).status).toBe(400)
+    const uploaded = await upload("original photo", "image/jpeg")
     expect(uploaded.status).toBe(200)
+    expect(transforms).toEqual([
+      { width: 1280, fit: "scale-down" },
+      { format: "image/webp", quality: 80 },
+    ])
     const { photoId } = await uploaded.json()
     expect((await request("/meals/analyze", stranger, "POST", { photoId })).status).toBe(404)
     expect((await request("/meals/analyze", owner, "POST", { photoId })).status).toBe(200)

@@ -151,7 +151,7 @@ export function ReviewItemScreen() {
     setLabelBusy("picking")
     setLabelError(null)
     try {
-      const photo = await pickImage(camera, { allowsEditing: false })
+      const photo = await pickImage(camera)
       if (photo && active.current) setLabelPhoto(photo.uri)
     } catch (cause) {
       captureException(cause)

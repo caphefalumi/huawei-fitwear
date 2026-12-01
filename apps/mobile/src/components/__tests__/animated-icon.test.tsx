@@ -47,7 +47,7 @@ test("the splash holds the logo, hides the native splash, then starts the animat
   expect(mockCallbacks).toHaveLength(0)
 
   await act(async () => {
-    await fireEvent(screen.getByTestId("splash-logo"), "layout")
+    await fireEvent(screen.getByTestId("splash-logo").parent!, "layout")
   })
 
   expect(SplashScreen.hideAsync).toHaveBeenCalled()
@@ -58,7 +58,7 @@ test("when the entrance animation finishes the overlay is removed", async () => 
   jest.mocked(SplashScreen.hideAsync).mockResolvedValue(undefined)
   const screen = await render(<AnimatedSplashOverlay />)
   await act(async () => {
-    await fireEvent(screen.getByTestId("splash-logo"), "layout")
+    await fireEvent(screen.getByTestId("splash-logo").parent!, "layout")
   })
 
   await act(async () => {
@@ -72,7 +72,7 @@ test("an unfinished animation keeps the overlay visible", async () => {
   jest.mocked(SplashScreen.hideAsync).mockResolvedValue(undefined)
   const screen = await render(<AnimatedSplashOverlay />)
   await act(async () => {
-    await fireEvent(screen.getByTestId("splash-logo"), "layout")
+    await fireEvent(screen.getByTestId("splash-logo").parent!, "layout")
   })
 
   await act(async () => {

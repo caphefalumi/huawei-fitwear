@@ -28,6 +28,7 @@ test("a native photo upload posts the file and returns its id", async () => {
   expect(request).toHaveBeenCalledWith("/meals/photos", {
     method: "POST",
     body: expect.any(FormData),
+    timeoutMs: 60_000,
   })
 })
 

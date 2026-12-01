@@ -3,12 +3,15 @@ import { Buffer } from "node:buffer"
 import { status } from "elysia"
 import { uuidv7 } from "uuidv7"
 
-import { getMealImages } from "../../worker/bindings"
+import { getImageTransformer, getMealImages } from "../../worker/bindings"
 
 export type MealImage = { data: string; mimeType: "image/jpeg" | "image/png" | "image/webp" }
 
 export const MEAL_PHOTO_ID = "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 const DRAFT_PREFIX = "draft-meal-photos/"
+/** The most the Images binding accepts. */
+export const MAX_UPLOAD_BYTES = 20_000_000
+const PHOTO_WIDTH = 1280
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000
 
 function draftKey(userId: string, photoId: string) {
@@ -26,17 +29,33 @@ function hasWebpSignature(header: string) {
   return header.startsWith("RIFF") && header.slice(8, 12) === "WEBP"
 }
 
-export async function uploadDraftMealPhoto(userId: string, image: File) {
-  const bytes = new Uint8Array(await image.slice(0, 12).arrayBuffer())
-  if (
-    image.type !== "image/webp" ||
-    image.size > 6_000_000 ||
-    !hasWebpSignature(String.fromCharCode(...bytes))
-  ) {
-    throw status(400, { success: false, message: "Provide a valid WebP image under 6 MB" })
+/**
+ * Phones upload the original photo; it is resized and re-encoded here. WebP output also drops
+ * the camera's metadata, including location.
+ */
+async function toMealWebp(images: ImagesBinding, image: File) {
+  try {
+    const result = await images
+      .input(image.stream())
+      .transform({ width: PHOTO_WIDTH, fit: "scale-down" })
+      .output({ format: "image/webp", quality: 80 })
+    return await result.response().arrayBuffer()
+  } catch (error) {
+    console.warn("Meal photo conversion failed", error)
+    throw status(400, { success: false, message: "Could not read this photo. Try another one." })
   }
+}
+
+export async function uploadDraftMealPhoto(userId: string, image: File) {
+  if (image.size > MAX_UPLOAD_BYTES) {
+    throw status(400, { success: false, message: "Provide a photo under 20 MB" })
+  }
+  const images = getImageTransformer()
+  if (!images) throw status(503, { success: false, message: "Photo processing is unavailable" })
+  const bucket = photoBucket()
+  const webp = await toMealWebp(images, image)
   const photoId = uuidv7()
-  await photoBucket().put(draftKey(userId, photoId), image, {
+  await bucket.put(draftKey(userId, photoId), webp, {
     httpMetadata: { contentType: "image/webp" },
   })
   return { photoId }
