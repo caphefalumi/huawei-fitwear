@@ -98,8 +98,13 @@ function ScalePressable({ pressScale, ...props }: PressableProps & { pressScale:
         styles.target,
         resolved,
         interactive && hovered && styles.hovered,
-        styles.scaling,
-        { transform: [{ scale: interactive && pressed ? pressScale : 1 }] },
+        {
+          // A press is a discrete change, so it eases rather than springs, inside the 100-150 ms budget.
+          transitionProperty: "transform",
+          transitionDuration: Motion.duration.press,
+          transitionTimingFunction: cssCurve(Motion.curve.out),
+          transform: [{ scale: interactive && pressed ? pressScale : 1 }],
+        },
       ]}
     />
   )
@@ -113,12 +118,6 @@ const styles = StyleSheet.create({
   },
   hovered: {
     opacity: 0.85,
-  },
-  // A press is a discrete change, so it eases rather than springs, inside the 100-150 ms budget.
-  scaling: {
-    transitionProperty: "transform",
-    transitionDuration: Motion.duration.press,
-    transitionTimingFunction: cssCurve(Motion.curve.out),
   },
   pressed: {
     opacity: 0.7,
