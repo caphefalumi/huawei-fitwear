@@ -6,7 +6,7 @@ This repository contains two Bun workspaces for a dual-device fitness ecosystem 
 
 ## Architecture Boundaries
 
-1. **`apps/mobile`**: React Native (Expo SDK 57, Expo Router, React 19).
+1. **`apps/mobile`**: React Native (Expo SDK 58, Expo Router, React 19).
    - Package manager: **Bun** (`bun.lock` present).
    - Role: UI, workout state, data aggregation, history.
    - Code location: `apps/mobile/src/` (feature-based: `src/features/<feature>/`).
@@ -62,11 +62,15 @@ bun lint                     # Lint mobile and backend workspaces
 - **Navigation hooks**: Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - **Async React tests**: Await each state-changing async action and its rejection inside `await act(async () => { ... })`; never fire-and-forget an action inside `act` and wait for its result afterward. Await scheduled updates before leaving the boundary when necessary, assert the resulting state, and inspect test output for `act(...)` warnings rather than suppressing them.
 - **Store state in tests**: Never call a store's `setState` (Zustand or similar) while a component that subscribes to it is still mounted, including "cleanup" lines at the end of a test; the update re-renders outside `act(...)` and warns. Reset shared store state in `beforeEach` instead, before anything renders, so it also runs when a test fails early. If a test must change a store mid-test to drive the UI, wrap that call in `act(() => { ... })`.
+- **Library prop checks do not run in Jest**: `jest-setup.ts` replaces Gesture Handler, swipe rows and the keyboard controller with stand-ins, so a prop value the real library rejects only in a development build passes every test and then crashes the app on a phone (a positive `dragOffsetFromRight` on `ReanimatedSwipeable` did). Before passing a new prop value to a library component the tests mock, read the component's checks in `node_modules` (look for `throw new Error` inside `if (__DEV__)`), add any missing one to its stand-in in `jest-setup.ts`, and open the changed screen in the running app (`bun web`, and a device or emulator for gestures) before pushing.
+- **Errors pasted from a device**: compare the files and line numbers in the stack with the current branch before changing code. If they match an older commit, the device is running an old bundle: restart Metro with `bunx expo start --clear` instead of "fixing" code that is already fixed.
+- **Motion**: follow `docs/mobile/motion.md` (Emil Kowalski's animation rules, with the shared values in `src/theme/motion.ts` and `src/theme/easing.ts`).
 - **Pre-commit verification**:
   ```bash
   cd apps/mobile
   bunx tsc --noEmit           # Typecheck
   bun run lint                # Lint
+  bun run test                # Jest
   ```
 
 ### Watch Development Rules (`apps/watch`)
