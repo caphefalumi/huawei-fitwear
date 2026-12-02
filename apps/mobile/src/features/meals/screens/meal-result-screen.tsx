@@ -2,6 +2,7 @@ import { Image } from "expo-image"
 import { router } from "expo-router"
 import { useEffect, useRef, useState } from "react"
 import { ScrollView, StyleSheet, Text, View } from "react-native"
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { FetchErrorState } from "@/components/feedback/fetch-states"
@@ -13,6 +14,7 @@ import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { captureException, posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
+import { Motion } from "@/theme/motion"
 
 import { MealPhoto } from "../components/meal-photo"
 import { MealRow } from "../components/meal-row"
@@ -285,20 +287,27 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             </Text>
           ) : (
             items.map((item, index) => (
-              <MealRow
+              // Rows fade out on delete and the rest slide up to close the gap, like iOS lists.
+              <Animated.View
                 key={item.id}
-                item={item}
-                showConfidence={developerMode}
-                last={index === items.length - 1}
-                onPress={() => openEditor(item)}
-                onEdit={() => openEditor(item)}
-                onDelete={() => {
-                  void perform(
-                    () => removeItem(item.id, log?.id),
-                    log && items.length === 1 ? () => router.back() : undefined,
-                  )
-                }}
-              />
+                entering={FadeIn.duration(Motion.duration.base)}
+                exiting={FadeOut.duration(Motion.duration.fast)}
+                layout={LinearTransition.duration(Motion.duration.base)}
+              >
+                <MealRow
+                  item={item}
+                  showConfidence={developerMode}
+                  last={index === items.length - 1}
+                  onPress={() => openEditor(item)}
+                  onEdit={() => openEditor(item)}
+                  onDelete={() => {
+                    void perform(
+                      () => removeItem(item.id, log?.id),
+                      log && items.length === 1 ? () => router.back() : undefined,
+                    )
+                  }}
+                />
+              </Animated.View>
             ))
           )}
         </View>
