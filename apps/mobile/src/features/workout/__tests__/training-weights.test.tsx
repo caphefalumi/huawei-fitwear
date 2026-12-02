@@ -102,8 +102,20 @@ test("guide shows the main muscle first, the rest on Show all, and links weight 
   expect(screen.getByText("Front delt, Triceps")).toBeTruthy()
   expect(screen.getByText("Shoulder, Elbow, Wrist")).toBeTruthy()
 
-  await fireEvent.press(screen.getByLabelText(/^Your weight 42\.5 kg/))
+  await fireEvent.press(screen.getByLabelText(/^Training weight 42\.5 kg/))
   expect(router.push).toHaveBeenCalledWith("/training-weights?edit=bench-press")
+})
+
+test("the first guide in a group links only to the next one", async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ name: "bench-press" })
+  const screen = await render(<ExerciseGuideScreen />)
+  expect(screen.getByLabelText("Back")).toBeTruthy()
+  expect(screen.queryByLabelText("Back to Back")).toBeNull()
+  expect(screen.queryByLabelText(/^Previous/)).toBeNull()
+  expect(screen.queryByText("None")).toBeNull()
+
+  await fireEvent.press(screen.getByLabelText("Next: Incline dumbbell"))
+  expect(router.replace).toHaveBeenCalledWith("/exercise-guide?name=incline-dumbbell-press")
 })
 
 test("autoplays the inline technique animation and honors pause and route focus", async () => {

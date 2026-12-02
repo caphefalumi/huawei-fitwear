@@ -1,7 +1,9 @@
 import { router } from "expo-router"
+import { useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 
 import { BackHeader, Button, Card, PageHeading, Screen } from "@/components/ui"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Toggle } from "@/components/ui/toggle"
 import { useAuth } from "@/features/auth"
 import { captureException } from "@/lib/analytics/posthog"
@@ -16,6 +18,8 @@ export function SettingsScreen() {
   const developerMode = useDeveloperMode((state) => state.enabled)
   const developerFeatures = useDeveloperMode((state) => state.features)
   const toggleDeveloperMode = useDeveloperMode((state) => state.toggle)
+  // Asked first, as Hevy, Strong and Garmin Connect do: a stray tap should not end the session.
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
 
   return (
     <Screen>
@@ -43,7 +47,19 @@ export function SettingsScreen() {
           />
         ) : null}
       </MenuGroup>
-      <Button variant="secondary" label="Sign out" onPress={() => void signOut()} />
+      <Button variant="secondary" label="Sign out" onPress={() => setConfirmingSignOut(true)} />
+      <ConfirmDialog
+        visible={confirmingSignOut}
+        title="Sign out?"
+        message="Your meals, workouts and settings are kept for when you sign back in."
+        cancelLabel="Cancel"
+        confirmLabel="Sign out"
+        onCancel={() => setConfirmingSignOut(false)}
+        onConfirm={() => {
+          setConfirmingSignOut(false)
+          void signOut()
+        }}
+      />
     </Screen>
   )
 }

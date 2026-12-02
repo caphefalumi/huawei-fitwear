@@ -23,7 +23,8 @@ export function BackHeader({
   return (
     <View style={styles.headerRow}>
       <Pressable
-        accessibilityLabel={`Back to ${label}`}
+        // A screen opened from several places just says "Back", not "Back to Back".
+        accessibilityLabel={label === "Back" ? label : `Back to ${label}`}
         style={styles.back}
         onPress={onPress}
         hitSlop={10}
