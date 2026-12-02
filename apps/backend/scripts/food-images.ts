@@ -46,7 +46,8 @@ async function main() {
   await mkdir(join(WORK, "out"), { recursive: true })
   const uploads: { key: string; file: string }[] = []
   for (const [index, row] of rows.entries()) {
-    const webp = await sharp(await download(row.source_url))
+    // Some sites serve JPEGs with header quirks that libjpeg warns about but decodes fine.
+    const webp = await sharp(await download(row.source_url), { failOn: "error" })
       .rotate()
       .resize(SIZE, SIZE, { fit: "cover", position: sharp.strategy.attention })
       .webp({ quality: 78, effort: 6 })

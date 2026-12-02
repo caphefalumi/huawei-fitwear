@@ -74,7 +74,9 @@ export async function buildFoodKnowledgeBaseSql(): Promise<string> {
       drink ? Math.round(serving / density) : serving,
       density,
       image?.file ? quote(`${FOOD_IMAGE_ORIGIN}/${image.file}`) : "NULL",
-      image?.file ? quote(`Photo: ${image.creator || "Unknown"}, ${image.license}`) : "NULL",
+      image?.file
+        ? quote(`Photo: ${[image.creator || "Unknown", image.license].filter(Boolean).join(", ")}`)
+        : "NULL",
     ].join(",")
   })
 
