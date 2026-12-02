@@ -35,7 +35,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
   const insets = useSafeAreaInsets()
   const meals = useMeals()
   const developerMode = useDeveloperMode((state) => state.enabled)
-  const { removeItem, updateItem, deleteMeal, logMeal, deleteLog } = meals
+  const { addItem, removeItem, updateItem, deleteMeal, logMeal, deleteLog } = meals
   const items = log?.items ?? meals.items
   // Named like its card in the journal: the largest foods, not the meal type.
   const mealName = mealTitle({ items, mealType: log?.mealType ?? meals.mealType })
@@ -301,9 +301,19 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
                   onPress={() => openEditor(item)}
                   onEdit={() => openEditor(item)}
                   onDelete={() => {
+                    // A swipe can be a slip, so offer Undo, as the journal does. Removing the
+                    // last food of a logged meal leaves the screen instead.
+                    const leaves = !!log && items.length === 1
                     void perform(
                       () => removeItem(item.id, log?.id),
-                      log && items.length === 1 ? () => router.back() : undefined,
+                      leaves
+                        ? () => router.back()
+                        : () =>
+                            showToast({
+                              message: `Removed ${item.name}`,
+                              actionLabel: "Undo",
+                              onAction: () => void perform(() => addItem(item, log?.id)),
+                            }),
                     )
                   }}
                 />

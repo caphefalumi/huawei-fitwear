@@ -1,18 +1,15 @@
-import * as Haptics from "expo-haptics"
-import { useRef } from "react"
 import { StyleSheet, Text, View } from "react-native"
 import ReanimatedSwipeable, {
-  type SwipeableMethods,
+  SwipeDirection,
 } from "react-native-gesture-handler/ReanimatedSwipeable"
 
 import { Pressable } from "@/components/ui/pressable"
+import { SWIPE_COMMIT, SwipeAction, swipeGlyphs } from "@/components/ui/swipe-action"
 import { Palette as C } from "@/theme"
 
 import { mealTypeLabel, type MealLog } from "../hooks/meals-hooks"
 import { mealTitle } from "../utils/meal-journal"
 import { MealPhoto } from "./meal-photo"
-
-const ACTION_WIDTH = 88
 
 /** A logged meal: tap to open it, swipe left to reveal Delete when `onDelete` is set. */
 export function MealHistoryCard({
@@ -26,8 +23,6 @@ export function MealHistoryCard({
 }) {
   // The swipe runs on the UI thread (gesture handler + Reanimated), so it tracks the finger
   // without waiting on JS and settles with a velocity-aware spring, like iOS Mail rows.
-  const swipeable = useRef<SwipeableMethods>(null)
-  const open = useRef(false)
   const title = mealTitle(meal)
   const type = mealTypeLabel(meal.mealType)
 
@@ -41,10 +36,7 @@ export function MealHistoryCard({
       onAccessibilityAction={({ nativeEvent }) => {
         if (nativeEvent.actionName === "delete") onDelete?.()
       }}
-      onPress={() => {
-        if (open.current) swipeable.current?.close()
-        else onPress()
-      }}
+      onPress={onPress}
     >
       <MealPhoto
         mealId={meal.id}
@@ -74,28 +66,22 @@ export function MealHistoryCard({
     <View style={styles.wrap} testID={`meal-card-${meal.id}`}>
       {onDelete ? (
         <ReanimatedSwipeable
-          ref={swipeable}
           overshootRight={false}
-          rightThreshold={ACTION_WIDTH / 2}
+          rightThreshold={SWIPE_COMMIT}
           dragOffsetFromRight={12}
-          onSwipeableWillOpen={() => void Haptics.selectionAsync()}
-          onSwipeableOpen={() => {
-            open.current = true
+          // Letting go past the commit distance carries the row off screen and deletes it;
+          // the journal then offers Undo.
+          onSwipeableOpen={(direction) => {
+            if (direction === SwipeDirection.LEFT) onDelete()
           }}
-          onSwipeableClose={() => {
-            open.current = false
-          }}
-          renderRightActions={(_progress, _translation, methods) => (
-            <Pressable
-              style={styles.deleteAction}
-              accessibilityLabel={`Delete ${title}`}
-              onPress={() => {
-                methods.close()
-                onDelete()
-              }}
-            >
-              <Text style={styles.deleteLabel}>Delete</Text>
-            </Pressable>
+          renderRightActions={(_progress, translation) => (
+            <SwipeAction
+              translation={translation}
+              side="right"
+              color={C.accent}
+              icon={swipeGlyphs.trash}
+              label="Delete"
+            />
           )}
         >
           {card}
@@ -111,17 +97,6 @@ const styles = StyleSheet.create({
   wrap: {
     borderRadius: 18,
     overflow: "hidden",
-  },
-  deleteAction: {
-    width: ACTION_WIDTH,
-    backgroundColor: C.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  deleteLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: C.onAccent,
   },
   card: {
     flexDirection: "row",

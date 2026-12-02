@@ -104,17 +104,15 @@ test(
     await expect(byText(screen, "1 meal")).toBeVisible()
     await byText(screen, "Clear food search").tap()
 
-    // Swipe to delete, undo, then delete for good. Clearing the search moves
+    // Swipe to delete (a full swipe commits, as in Gmail), undo, then delete for good. Clearing the search moves
     // the row, so wait for the day view before measuring it.
     await waitVisible(byText(screen, "Meals history ›"), 10000)
     await swipeRowLeft(screen, soup)
-    await byText(screen, "Delete E2E Journal Soup").tap()
     await waitVisible(byText(screen, "Meal deleted"), 5000)
     await expect(soup).toBeHidden()
     await byText(screen, "Undo").tap()
     await waitVisible(soup, 5000)
     await swipeRowLeft(screen, soup)
-    await byText(screen, "Delete E2E Journal Soup").tap()
     // The app sends the DELETE when the Undo toast closes, so see the toast
     // first: waiting only for it to be hidden passes before it ever appears.
     await waitVisible(byText(screen, "Meal deleted"), 5000)
