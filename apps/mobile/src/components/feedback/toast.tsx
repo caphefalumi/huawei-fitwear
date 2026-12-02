@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native"
-import Animated, { FadeOut, LinearTransition, SlideInDown } from "react-native-reanimated"
+import Animated, { Easing, Keyframe } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { create } from "zustand"
 
@@ -26,6 +26,18 @@ type ToastState = {
 }
 
 let nextId = 1
+
+// Material snackbars fade and rise a short distance with an ease-out curve (no overshoot) and
+// leave faster than they arrive. Sliding in from off-screen with a spring reads as jumping.
+const RISE = 16
+const enterAnimation = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: RISE }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }], easing: Easing.out(Easing.cubic) },
+}).duration(Motion.duration.base)
+const exitAnimation = new Keyframe({
+  0: { opacity: 1, transform: [{ translateY: 0 }] },
+  100: { opacity: 0, transform: [{ translateY: RISE / 2 }], easing: Easing.in(Easing.quad) },
+}).duration(Motion.duration.fast)
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toast: null,
@@ -55,8 +67,7 @@ export function ToastHost() {
     return () => clearTimeout(timer)
   }, [toast, hide])
 
-  // The host stays mounted so the toast can animate out, and keying by id slides a
-  // replacement in fresh, as Material snackbars do.
+  // The host stays mounted so the toast can animate out; keying by id swaps a replacement in.
   return (
     <View
       pointerEvents="box-none"
@@ -65,11 +76,8 @@ export function ToastHost() {
       {toast ? (
         <Animated.View
           key={toast.id}
-          entering={SlideInDown.springify()
-            .damping(Motion.spring.enter.damping)
-            .stiffness(Motion.spring.enter.stiffness)}
-          exiting={FadeOut.duration(Motion.duration.fast)}
-          layout={LinearTransition.duration(Motion.duration.fast)}
+          entering={enterAnimation}
+          exiting={exitAnimation}
           style={styles.toast}
           accessibilityLiveRegion="polite"
           testID="toast"
@@ -103,6 +111,11 @@ const styles = StyleSheet.create({
     right: 16,
   },
   toast: {
+    // Absolute so a leaving toast never pushes its replacement around while both are on screen.
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
