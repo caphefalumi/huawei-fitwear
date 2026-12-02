@@ -2,7 +2,28 @@ import { fireEvent, render } from "@testing-library/react-native"
 
 import { MealRow } from "@/features/meals/components/meal-row"
 
-jest.mock("react-native-reanimated", () => ({ useReducedMotion: () => true }))
+jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
+  __esModule: true,
+  // Render both action panes so their handlers can be pressed without a native gesture.
+  default: ({
+    children,
+    renderLeftActions,
+    renderRightActions,
+  }: {
+    children: React.ReactNode
+    renderLeftActions: (...args: unknown[]) => React.ReactNode
+    renderRightActions: (...args: unknown[]) => React.ReactNode
+  }) => {
+    const methods = { close: jest.fn() }
+    return (
+      <>
+        {renderLeftActions({}, {}, methods)}
+        {renderRightActions({}, {}, methods)}
+        {children}
+      </>
+    )
+  },
+}))
 jest.mock("expo-symbols", () => ({ SymbolView: () => null }))
 
 const item = {
@@ -41,8 +62,8 @@ test("the row exposes a full summary and opens food options when tapped", async 
 
 test("the Edit and Delete actions run their handlers", async () => {
   const { screen, onEdit, onDelete } = await setup()
-  await fireEvent.press(screen.getByText("Edit", { includeHiddenElements: true }))
-  await fireEvent.press(screen.getByText("Delete", { includeHiddenElements: true }))
+  await fireEvent.press(screen.getByText("Edit"))
+  await fireEvent.press(screen.getByText("Delete"))
   expect(onEdit).toHaveBeenCalledTimes(1)
   expect(onDelete).toHaveBeenCalledTimes(1)
 })

@@ -56,23 +56,27 @@ adb shell settings put global hide_error_dialogs 1
 adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 adb shell pm path com.voochealth.mobile >/dev/null
 
-# The photo picker test needs this fixture indexed by the API 34 media store.
-fixture=hao-hao-barcode.jpg
-photo="/sdcard/Pictures/$fixture"
-adb push "apps/mobile/e2e/fixtures/$fixture" "$photo"
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$photo"
-fixture_indexed() {
-  adb shell content query --uri content://media/external/images/media \
-    --projection _display_name | grep -F "$fixture" >/dev/null
-}
-for attempt in {1..15}; do
-  if fixture_indexed; then break; fi
-  sleep 1
-done
-if ! fixture_indexed; then
-  echo "::error::Android did not index the barcode photo fixture."
+# The photo picker tests need these fixtures indexed by the API 34 media store.
+# The picker lists the newest photo first: the barcode photo goes in last, so it
+# is the first one, and the meal photo is the second.
+push_fixture() {
+  local fixture="$1" photo="/sdcard/Pictures/$1" attempt
+  adb push "apps/mobile/e2e/fixtures/$fixture" "$photo"
+  adb shell touch "$photo"
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$photo"
+  for attempt in {1..15}; do
+    if adb shell content query --uri content://media/external/images/media \
+      --projection _display_name | grep -F "$fixture" >/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "::error::Android did not index the photo fixture $fixture."
   exit 1
-fi
+}
+push_fixture meal-photo.jpg
+sleep 2
+push_fixture hao-hao-barcode.jpg
 
 # Comma-separated tags select tests carrying any of them.
 args=()
