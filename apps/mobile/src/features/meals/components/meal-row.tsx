@@ -1,17 +1,16 @@
-import * as Haptics from "expo-haptics"
 import { useRef } from "react"
 import { StyleSheet, Text, View } from "react-native"
 import ReanimatedSwipeable, {
+  SwipeDirection,
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable"
 
 import { Pressable } from "@/components/ui/pressable"
+import { SWIPE_COMMIT, SwipeAction, swipeGlyphs } from "@/components/ui/swipe-action"
 import { Palette as C } from "@/theme"
 
 import type { MealItem } from "../hooks/meals-hooks"
 import { Glyph } from "./meals-ui"
-
-const ACTION_WIDTH = 88
 
 export function MealRow({
   item,
@@ -28,9 +27,9 @@ export function MealRow({
   onDelete: () => void
   showConfidence?: boolean
 }) {
-  // UI-thread swipe: swipe left reveals Edit, swipe right reveals Delete.
+  // Gmail-style swipe: left deletes, right edits. Letting go past SWIPE_COMMIT commits: a
+  // delete carries the row off screen, an edit springs the row back.
   const swipeable = useRef<SwipeableMethods>(null)
-  const open = useRef(false)
 
   const content = (
     <>
@@ -58,38 +57,35 @@ export function MealRow({
         ref={swipeable}
         overshootLeft={false}
         overshootRight={false}
-        leftThreshold={ACTION_WIDTH / 2}
-        rightThreshold={ACTION_WIDTH / 2}
+        leftThreshold={SWIPE_COMMIT}
+        rightThreshold={SWIPE_COMMIT}
         dragOffsetFromLeft={12}
         dragOffsetFromRight={12}
-        onSwipeableWillOpen={() => void Haptics.selectionAsync()}
-        onSwipeableOpen={() => {
-          open.current = true
+        onSwipeableWillOpen={(direction) => {
+          if (direction !== SwipeDirection.RIGHT) return
+          onEdit()
+          swipeable.current?.close()
         }}
-        onSwipeableClose={() => {
-          open.current = false
+        onSwipeableOpen={(direction) => {
+          if (direction === SwipeDirection.LEFT) onDelete()
         }}
-        renderLeftActions={(_progress, _translation, methods) => (
-          <Pressable
-            style={styles.deleteAction}
-            onPress={() => {
-              methods.close()
-              onDelete()
-            }}
-          >
-            <Text style={styles.deleteActionLabel}>Delete</Text>
-          </Pressable>
+        renderLeftActions={(_progress, translation) => (
+          <SwipeAction
+            translation={translation}
+            side="left"
+            color={C.text}
+            icon={swipeGlyphs.edit}
+            label="Edit"
+          />
         )}
-        renderRightActions={(_progress, _translation, methods) => (
-          <Pressable
-            style={styles.editAction}
-            onPress={() => {
-              methods.close()
-              onEdit()
-            }}
-          >
-            <Text style={styles.editActionLabel}>Edit</Text>
-          </Pressable>
+        renderRightActions={(_progress, translation) => (
+          <SwipeAction
+            translation={translation}
+            side="right"
+            color={C.accent}
+            icon={swipeGlyphs.trash}
+            label="Delete"
+          />
         )}
       >
         <View style={styles.rowSurface}>
@@ -105,10 +101,7 @@ export function MealRow({
               if (nativeEvent.actionName === "edit") onEdit()
               if (nativeEvent.actionName === "delete") onDelete()
             }}
-            onPress={() => {
-              if (open.current) swipeable.current?.close()
-              else onPress()
-            }}
+            onPress={onPress}
           >
             {content}
           </Pressable>
@@ -125,28 +118,6 @@ const styles = StyleSheet.create({
   rowDivider: {
     borderBottomWidth: 1,
     borderBottomColor: C.border,
-  },
-  deleteAction: {
-    width: ACTION_WIDTH,
-    backgroundColor: C.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  deleteActionLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: C.onAccent,
-  },
-  editAction: {
-    width: ACTION_WIDTH,
-    backgroundColor: C.card,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  editActionLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: C.accent,
   },
   rowSurface: {
     backgroundColor: C.surface,

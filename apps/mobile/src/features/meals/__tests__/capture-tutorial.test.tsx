@@ -72,6 +72,7 @@ jest.mock("react-native-reanimated", () => {
     FadeIn: fade,
     FadeOut: fade,
     useReducedMotion: () => true,
+    Easing: { bezier: () => undefined },
   }
 })
 jest.mock("expo-haptics", () => ({
