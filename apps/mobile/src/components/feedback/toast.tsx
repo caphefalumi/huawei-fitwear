@@ -1,10 +1,12 @@
 import { useEffect } from "react"
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native"
+import Animated, { FadeOut, LinearTransition, SlideInDown } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { create } from "zustand"
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { Motion } from "@/theme/motion"
 
 export const TOAST_DURATION_MS = 5000
 /** Keeps the toast clear of the tab bar. */
@@ -53,30 +55,43 @@ export function ToastHost() {
     return () => clearTimeout(timer)
   }, [toast, hide])
 
-  if (!toast) return null
+  // The host stays mounted so the toast can animate out, and keying by id slides a
+  // replacement in fresh, as Material snackbars do.
   return (
     <View
       pointerEvents="box-none"
       style={[styles.host, { bottom: insets.bottom + TAB_BAR_CLEARANCE }]}
     >
-      <View style={styles.toast} accessibilityLiveRegion="polite" testID="toast">
-        <Text style={styles.message} numberOfLines={2}>
-          {toast.message}
-        </Text>
-        {toast.actionLabel && toast.onAction ? (
-          <Pressable
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={toast.actionLabel}
-            onPress={() => {
-              hide(toast.id)
-              toast.onAction?.()
-            }}
-          >
-            <Text style={styles.action}>{toast.actionLabel}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {toast ? (
+        <Animated.View
+          key={toast.id}
+          entering={SlideInDown.springify()
+            .damping(Motion.spring.enter.damping)
+            .stiffness(Motion.spring.enter.stiffness)}
+          exiting={FadeOut.duration(Motion.duration.fast)}
+          layout={LinearTransition.duration(Motion.duration.fast)}
+          style={styles.toast}
+          accessibilityLiveRegion="polite"
+          testID="toast"
+        >
+          <Text style={styles.message} numberOfLines={2}>
+            {toast.message}
+          </Text>
+          {toast.actionLabel && toast.onAction ? (
+            <Pressable
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={toast.actionLabel}
+              onPress={() => {
+                hide(toast.id)
+                toast.onAction?.()
+              }}
+            >
+              <Text style={styles.action}>{toast.actionLabel}</Text>
+            </Pressable>
+          ) : null}
+        </Animated.View>
+      ) : null}
     </View>
   )
 }
