@@ -426,8 +426,15 @@ export struct SummaryView {
         this.stat(this.session.totalReps, 'reps')
         this.stat(Math.round(this.session.activeMs / 60000), 'min')
       }
-      // The phone saves workouts to the account; the watch cannot.
-      Text(this.connected ? 'Save it on your phone' : 'Open phone to save')
+      // The phone saves workouts to the account; the watch cannot. With no sets there is nothing
+      // to save, as the phone's summary also says.
+      Text(
+        this.session.records.length === 0
+          ? 'No sets logged'
+          : this.connected
+            ? 'Save it on your phone'
+            : 'Open phone to save',
+      )
         .width('72%')
         .fontSize(Type.CAPTION)
         .fontColor(Palette.MUTED)
