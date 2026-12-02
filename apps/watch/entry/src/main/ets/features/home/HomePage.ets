@@ -25,14 +25,7 @@ import { dayKey, encodeState, restoreState } from '../storage/SavedState';
 import { WatchStore } from '../storage/WatchStore';
 import { StartView } from '../workout/StartView';
 import { TickEvent, WorkoutPhase, WorkoutSession, WorkoutStatus } from '../workout/WorkoutSession';
-import {
-  adjustReps,
-  ConfirmView,
-  ControlsView,
-  RestView,
-  SetView,
-  SummaryView,
-} from '../workout/WorkoutViews';
+import { ConfirmView, ControlsView, RestView, SetView, SummaryView } from '../workout/WorkoutViews';
 import { ClockView } from './ClockView';
 
 const QUICK_LOG_PAGE: number = 0;
@@ -553,16 +546,8 @@ struct HomePage {
     this.crownDegrees = 0;
 
     if (this.session.status === WorkoutStatus.ACTIVE) {
-      // In a workout the crown only edits reps; the swipe alone opens controls.
-      if (
-        !this.showingForm &&
-        !this.confirmingEnd &&
-        !this.session.askingStillTraining &&
-        this.workoutPage === SET_PAGE &&
-        this.session.phase === WorkoutPhase.SET
-      ) {
-        adjustReps(this.session, step);
-      }
+      // In a workout the crown does nothing: reps change only with −/+, so a brush of the
+      // crown mid-set cannot change the count. The swipe alone opens controls.
       return;
     }
     if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {

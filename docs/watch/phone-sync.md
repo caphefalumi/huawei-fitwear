@@ -107,7 +107,7 @@ The watch counts reps from the wrist with IMU-RepNet, which can miscount, so a t
 more than the model:
 
 - Until the count is edited by hand, it follows what the wrist counts.
-- A hand edit on either device (−/+ or the crown on the watch, −/+ on the phone) is the count
+- A hand edit on either device (−/+ on the watch or the phone) is the count
   Done set records, on both devices. The wrist's count no longer moves it, and both apps show
   the wrist's count beside it: the watch as `auto 9` under the count, the phone as
   "Use wrist count - 9". Tapping that on the phone goes back to the wrist's count, which then

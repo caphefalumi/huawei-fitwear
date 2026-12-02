@@ -1,7 +1,7 @@
 /**
  * Counts reps from the wrist while a set of reps is on screen: accelerometer and
  * gyroscope at 100 Hz, put on one grid, into IMU-RepNet every 0.5 s. Counted reps move the
- * set's count until −/+, the crown or the phone sets it by hand.
+ * set's count until −/+ or the phone sets it by hand.
  */
 import { BusinessError } from '@kit.BasicServicesKit';
 import { resourceManager } from '@kit.LocalizationKit';
@@ -258,7 +258,7 @@ export class AutoReps {
       });
   }
 
-  /** Leaves reps to the buttons and crown for the rest of the app's life. */
+  /** Leaves reps to the buttons for the rest of the app's life. */
   private disable(reason: string): void {
     hilog.warn(0x0000, 'AutoReps', '%{public}s', reason);
     this.unavailable = true;

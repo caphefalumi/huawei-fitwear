@@ -66,7 +66,7 @@ The app opens on `features/home/HomePage.ets`, which covers wireframe screens
 W1a–W1e and W2–W4. The workout plan comes from the paired phone; debug builds
 start with a sample plan and sample food (`features/common/SampleData.ets`) so they
 can be tried alone. Release builds show only what the phone sends. Reps are counted
-from the wrist and can be corrected with −/+ or the crown.
+from the wrist and can be corrected with −/+; the crown does not change reps.
 
 ## Unfinished workouts
 

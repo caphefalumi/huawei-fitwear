@@ -1,7 +1,7 @@
 /**
  * How each exercise's reps move the watch wrist, for counting them. Keys mirror
  * apps/mobile/src/features/workout/utils/catalog.ts; an exercise missing here is left to the
- * buttons and the crown. docs/watch/rep-counting.md has the measurements.
+ * buttons. docs/watch/rep-counting.md has the measurements.
  */
 
 /**

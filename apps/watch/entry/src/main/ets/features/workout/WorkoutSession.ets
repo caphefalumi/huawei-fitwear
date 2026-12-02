@@ -172,7 +172,7 @@ export class WorkoutSession {
   }
 
   /**
-   * A hand correction with the buttons or the crown, for when the wrist missed or added a rep.
+   * A hand correction with the buttons, for when the wrist missed or added a rep.
    * Returns true on the change that first reaches the target, for a single vibration.
    */
   changeReps(delta: number, now: number): boolean {

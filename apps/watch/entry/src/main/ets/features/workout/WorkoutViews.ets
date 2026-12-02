@@ -12,7 +12,7 @@ import {
 } from '../common/Ui';
 import { WorkoutSession, WorkoutStatus } from './WorkoutSession';
 
-/** Changes the rep count with haptics; shared by the buttons and the crown. */
+/** Changes the rep count with haptics; used by the buttons. */
 export function adjustReps(session: WorkoutSession, delta: number): void {
   const reachedTarget = session.changeReps(delta, Date.now());
   vibrate(reachedTarget ? HAPTIC_SIGNAL_MS : HAPTIC_TICK_MS);
