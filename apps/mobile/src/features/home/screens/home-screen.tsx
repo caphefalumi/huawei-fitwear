@@ -55,7 +55,10 @@ export function HomeScreen() {
 
   const nutrition = nutritionView(summary)
   const targetKcal = nutrition.status === "ready" ? nutrition.targetKcal : null
-  const kcalShown = useCountUp(nutrition.status === "ready" ? nutrition.kcalLeft : 0)
+  const over = nutrition.status === "ready" && nutrition.kcalOver > 0
+  const kcalShown = useCountUp(
+    nutrition.status === "ready" ? (over ? nutrition.kcalOver : nutrition.kcalLeft) : 0,
+  )
 
   // Tell the user when a profile change moved their daily target.
   const previousTargetKcal = useRef<number | null>(null)
@@ -71,7 +74,11 @@ export function HomeScreen() {
   const watch = useWatchStatus()
   const { user } = useAuth()
   const dateLine = usePlanNow()
-    .toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+    .toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    })
     .toUpperCase()
   const latestWeight = weights.at(-1)
 
@@ -92,7 +99,7 @@ export function HomeScreen() {
           </Text>
           {nutrition.status === "ready" ? (
             <Text style={styles.focusMuted} numberOfLines={1}>
-              {kcalShown} kcal left
+              {kcalShown} kcal {over ? "over" : "left"}
             </Text>
           ) : nutrition.status === "incomplete" ? (
             <Text style={styles.focusMuted} numberOfLines={1}>
@@ -127,7 +134,7 @@ export function HomeScreen() {
               <Text style={styles.cardHeaderText}>Nutrition</Text>
 
               <View style={styles.nutritionBody}>
-                <NutritionRing kcalLeft={kcalShown} progress={nutrition.progress} />
+                <NutritionRing kcal={kcalShown} over={over} progress={nutrition.progress} />
 
                 <View style={styles.macros}>
                   {nutrition.macros.map((macro) => (
@@ -143,8 +150,9 @@ export function HomeScreen() {
               </View>
 
               <Text style={styles.consumedLine}>
-                {nutrition.consumedKcal.toLocaleString("en-US")} consumed - {kcalShown} kcal left of{" "}
-                {nutrition.targetKcal.toLocaleString("en-US")}
+                {nutrition.consumedKcal.toLocaleString("en-US")} consumed - {kcalShown} kcal{" "}
+                {over ? "over the" : "left of"} {nutrition.targetKcal.toLocaleString("en-US")}
+                {over ? " target" : ""}
               </Text>
               {nutrition.targetReached ? (
                 <Text style={styles.consumedLine}>
