@@ -7,7 +7,12 @@ const complete: NutritionSummary = {
   profileComplete: true,
   missingFields: [],
   targetReached: false,
-  targets: { calorieTargetKcal: 2190, proteinTargetG: 140, carbsTargetG: 270, fatTargetG: 61 },
+  targets: {
+    calorieTargetKcal: 2190,
+    proteinTargetG: 140,
+    carbsTargetG: 270,
+    fatTargetG: 61,
+  },
   consumed: { caloriesKcal: 650.4, proteinG: 42.26, carbsG: 80, fatG: 20.04 },
   remaining: { caloriesKcal: 1540, proteinG: 97.7, carbsG: 190.7, fatG: 40.8 },
   mealCount: 2,
@@ -25,6 +30,7 @@ test("reports a complete profile with kcal left, ring progress and macro rows", 
     consumedKcal: 650,
     targetKcal: 2190,
     kcalLeft: 1540,
+    kcalOver: 0,
     progress: 650 / 2190,
     targetReached: false,
     macros: [
@@ -47,7 +53,12 @@ test("never shows negative kcal left or a ring beyond full", () => {
     ...complete,
     consumed: { caloriesKcal: 2500, proteinG: 0, carbsG: 0, fatG: 0 },
   })
-  expect(view).toMatchObject({ status: "ready", kcalLeft: 0, progress: 1 })
+  expect(view).toMatchObject({
+    status: "ready",
+    kcalLeft: 0,
+    kcalOver: 310,
+    progress: 1,
+  })
 })
 
 test("shows only what was eaten while the profile is incomplete", () => {
@@ -70,7 +81,10 @@ test("shows only what was eaten while the profile is incomplete", () => {
 test("does not crash on a summary from a backend that predates the profile flags", () => {
   const { profileComplete, missingFields, targetReached, ...old } = complete
   void [profileComplete, missingFields, targetReached]
-  expect(nutritionView(old as never)).toMatchObject({ status: "ready", targetReached: false })
+  expect(nutritionView(old as never)).toMatchObject({
+    status: "ready",
+    targetReached: false,
+  })
   expect(nutritionView({ ...old, targets: null } as never)).toMatchObject({
     status: "incomplete",
     missing: [],

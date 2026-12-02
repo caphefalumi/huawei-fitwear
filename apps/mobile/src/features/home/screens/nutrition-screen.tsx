@@ -34,7 +34,11 @@ export function NutritionScreen() {
       {nutrition.status === "ready" ? (
         <>
           <Card style={styles.center}>
-            <NutritionRing kcalLeft={nutrition.kcalLeft} progress={nutrition.progress} />
+            <NutritionRing
+              kcal={nutrition.kcalOver > 0 ? nutrition.kcalOver : nutrition.kcalLeft}
+              over={nutrition.kcalOver > 0}
+              progress={nutrition.progress}
+            />
 
             <View style={styles.stats}>
               <View style={styles.statRow}>
@@ -62,8 +66,15 @@ export function NutritionScreen() {
           ) : null}
 
           <Card>
-            <Text style={styles.cardTitle}>Remaining today</Text>
-            <Text style={styles.remaining}>{nutrition.kcalLeft.toLocaleString("en-US")} kcal</Text>
+            <Text style={styles.cardTitle}>
+              {nutrition.kcalOver > 0 ? "Over today" : "Remaining today"}
+            </Text>
+            <Text style={styles.remaining}>
+              {(nutrition.kcalOver > 0 ? nutrition.kcalOver : nutrition.kcalLeft).toLocaleString(
+                "en-US",
+              )}{" "}
+              kcal
+            </Text>
           </Card>
 
           <Card>

@@ -13,7 +13,11 @@ const PROFILE_FIELD_LABELS: Record<ProfileField, string> = {
 export const profileFieldLabels = (fields: ProfileField[]) =>
   fields.map((field) => PROFILE_FIELD_LABELS[field] ?? field)
 
-export type MacroRow = { label: "Protein" | "Carbs" | "Fat"; value: number; target: number }
+export type MacroRow = {
+  label: "Protein" | "Carbs" | "Fat"
+  value: number
+  target: number
+}
 
 export type NutritionView =
   | { status: "loading" }
@@ -31,6 +35,8 @@ export type NutritionView =
       targetKcal: number
       /** Never negative: going over the target leaves 0 kcal left. */
       kcalLeft: number
+      /** How far past the target, 0 while at or under it. */
+      kcalOver: number
       /** 0 to 1, for the ring. */
       progress: number
       /** The target weight was reached, so the target is for maintaining weight. */
@@ -63,6 +69,7 @@ export function nutritionView(summary: NutritionSummary | null | undefined): Nut
     consumedKcal,
     targetKcal: targets.calorieTargetKcal,
     kcalLeft: Math.max(0, targets.calorieTargetKcal - consumedKcal),
+    kcalOver: Math.max(0, consumedKcal - targets.calorieTargetKcal),
     progress: Math.min(1, consumedKcal / targets.calorieTargetKcal),
     targetReached: summary.targetReached === true,
     macros: [

@@ -11,13 +11,26 @@ const LEN = 2 * Math.PI * R
 
 const ACircle = Animated.createAnimatedComponent(Circle)
 
-export function NutritionRing({ kcalLeft, progress }: { kcalLeft: number; progress: number }) {
+export function NutritionRing({
+  kcal,
+  over = false,
+  progress,
+}: {
+  /** Kcal left, or kcal over the target when `over` is set. */
+  kcal: number
+  over?: boolean
+  progress: number
+}) {
   const anim = useRef(new Animated.Value(0)).current
   const fill = Math.max(0, Math.min(1, progress))
 
   useEffect(() => {
     anim.setValue(0)
-    const t = Animated.timing(anim, { toValue: 1, duration: 900, useNativeDriver: false })
+    const t = Animated.timing(anim, {
+      toValue: 1,
+      duration: 900,
+      useNativeDriver: false,
+    })
     t.start()
     return () => t.stop()
   }, [anim, fill])
@@ -46,8 +59,8 @@ export function NutritionRing({ kcalLeft, progress }: { kcalLeft: number; progre
         />
       </Svg>
       <View style={styles.center}>
-        <Text style={styles.value}>{kcalLeft}</Text>
-        <Text style={styles.label}>kcal left</Text>
+        <Text style={styles.value}>{kcal}</Text>
+        <Text style={styles.label}>{over ? "kcal over" : "kcal left"}</Text>
       </View>
     </View>
   )

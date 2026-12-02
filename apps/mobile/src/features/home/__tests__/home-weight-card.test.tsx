@@ -6,7 +6,10 @@ import { HomeScreen } from "@/features/home/screens/home-screen"
 import { useMeals } from "@/features/meals"
 import { useWorkouts } from "@/features/workout"
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }))
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn() },
+  useFocusEffect: jest.fn(),
+}))
 jest.mock("@/lib/api/client", () => ({
   ...jest.requireActual("@/lib/api/client"),
   apiRequest: jest.fn(),
@@ -32,7 +35,12 @@ const readySummary = {
   profileComplete: true,
   missingFields: [],
   targetReached: false,
-  targets: { calorieTargetKcal: 2190, proteinTargetG: 140, carbsTargetG: 270, fatTargetG: 61 },
+  targets: {
+    calorieTargetKcal: 2190,
+    proteinTargetG: 140,
+    carbsTargetG: 270,
+    fatTargetG: 61,
+  },
   consumed: { caloriesKcal: 650, proteinG: 42.3, carbsG: 80, fatG: 20 },
   remaining: { caloriesKcal: 1540, proteinG: 97.7, carbsG: 190.7, fatG: 40.8 },
   mealCount: 2,
@@ -103,6 +111,16 @@ test("home shows the real daily target, consumed and kcal left", async () => {
   expect(screen.getByText(/650 consumed - 1540 kcal left of 2,190/)).toBeTruthy()
   expect(screen.getByText("42 / 140 g")).toBeTruthy()
   expect(screen.queryByText("Complete profile")).toBeNull()
+})
+
+test("home shows how many kcal over the target instead of 0 left", async () => {
+  const screen = await renderHome({
+    ...readySummary,
+    consumed: { ...readySummary.consumed, caloriesKcal: 2500 },
+  })
+  expect(screen.getAllByText(/310 kcal over/).length).toBeGreaterThan(0)
+  expect(screen.getByText(/2,500 consumed - 310 kcal over the 2,190 target/)).toBeTruthy()
+  expect(screen.queryByText(/kcal left/)).toBeNull()
 })
 
 test("home says when the target weight was reached", async () => {
