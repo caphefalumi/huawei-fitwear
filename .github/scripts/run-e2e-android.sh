@@ -74,7 +74,7 @@ push_fixture() {
   echo "::error::Android did not index the photo fixture $fixture."
   exit 1
 }
-push_fixture pho-bo.jpg
+push_fixture meal-photo.jpg
 sleep 2
 push_fixture hao-hao-barcode.jpg
 

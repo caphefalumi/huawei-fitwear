@@ -18,7 +18,7 @@ import {
 // logged, so the shared account keeps no meal. The pauses are for the recording:
 // each screen stays still long enough to cut a clean frame from the video.
 //
-// CI pushes pho-bo.jpg (Wikimedia Commons, CC BY-SA 3.0, Codename5281) to the
+// CI pushes meal-photo.jpg (a photo taken by the team) to the
 // emulator before hao-hao-barcode.jpg, so the barcode photo is the newest one
 // and this photo is the second in the library.
 test(
@@ -37,7 +37,7 @@ test(
     await waitVisible(byText(screen, "Capture your meal"), 20000)
     await closeCaptureSheet(ui)
 
-    // Pick the pho photo from the library; the photo uploads as soon as it is chosen.
+    // Pick the meal photo from the library; the photo uploads as soon as it is chosen.
     await byText(screen, "Choose from library").tap()
     const photos = screen.getByText(/^Photo taken on/, { visible: true })
     await waitVisible(photos.first(), 15000)
