@@ -63,6 +63,10 @@ export function AddItemScreen() {
   const { matches, error: searchError, loading, retry } = useFoodSearch(query, true)
   const noMatch =
     !selected && query.trim().length > 0 && !loading && !searchError && matches.length === 0
+  const one = matches.length === 1
+  const countLabel = query.trim()
+    ? `${matches.length} ${one ? "match" : "matches"}`
+    : `${matches.length} ${one ? "food" : "foods"}`
 
   function selectFood(food: FoodEntry) {
     const portion = food.servingSize ?? (Number(amount) || 100)
@@ -196,7 +200,7 @@ export function AddItemScreen() {
         <>
           <SectionHeading
             title={query.trim() ? "Database results" : "Food database"}
-            actionLabel={`${matches.length} ${query.trim() ? "matches" : "foods"}`}
+            actionLabel={countLabel}
           />
 
           {matches.map((food) => (

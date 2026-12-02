@@ -169,20 +169,20 @@ test("every day in the week can be opened, including days without meals", async 
 test("searches food names across the whole history", async () => {
   meals()
   const screen = await renderScreen()
-  await fireEvent.changeText(screen.getByLabelText("Search food"), "pho")
+  await fireEvent.changeText(screen.getByLabelText("Search meals"), "pho")
   expect(cardLabels(screen)).toEqual([expect.stringMatching(/^Phở bò/)])
   expect(screen.getByRole("header", { name: "Yesterday" })).toBeTruthy()
   expect(screen.getByText("1 meal")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "Show macro breakdown" })).toBeNull()
 
-  await fireEvent.changeText(screen.getByLabelText("Search food"), "sushi")
+  await fireEvent.changeText(screen.getByLabelText("Search meals"), "sushi")
   expect(screen.getByText("No meals match “sushi”.")).toBeTruthy()
 })
 
 test("the swipe tip can be dismissed and deleting goes through Undo", async () => {
   meals()
   const screen = await renderScreen()
-  expect(screen.getByText("Swipe left on a meal to delete it.")).toBeTruthy()
+  expect(screen.getByText("Swipe left to delete a meal, or right to edit it.")).toBeTruthy()
   await fireEvent.press(screen.getByRole("button", { name: "Dismiss tip" }))
   expect(dismissTip).toHaveBeenCalled()
 
@@ -198,7 +198,7 @@ test("a dismissed tip stays hidden", async () => {
   meals()
   jest.mocked(useDeviceFlag).mockReturnValue([true, dismissTip])
   const screen = await renderScreen()
-  expect(screen.queryByText("Swipe left on a meal to delete it.")).toBeNull()
+  expect(screen.queryByText("Swipe left to delete a meal, or right to edit it.")).toBeNull()
 })
 
 test("an empty journal offers ways to log the first meal", async () => {

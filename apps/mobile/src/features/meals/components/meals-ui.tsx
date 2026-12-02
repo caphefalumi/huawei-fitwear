@@ -153,12 +153,17 @@ export function SearchInput({
   onChangeText,
   onClear,
   placeholder,
+  label = "Search food",
+  clearLabel = "Clear food search",
   size = 19,
 }: {
   value: string
   onChangeText: (text: string) => void
   onClear: () => void
   placeholder: string
+  /** What a screen reader calls the field; the placeholder disappears once typing starts. */
+  label?: string
+  clearLabel?: string
   size?: number
 }) {
   return (
@@ -170,7 +175,7 @@ export function SearchInput({
         contentFit="contain"
       />
       <TextInput
-        accessibilityLabel="Search food"
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -180,7 +185,7 @@ export function SearchInput({
       />
       {value.length > 0 ? (
         <Pressable
-          accessibilityLabel="Clear food search"
+          accessibilityLabel={clearLabel}
           onPress={onClear}
           style={styles.clear}
           hitSlop={15}

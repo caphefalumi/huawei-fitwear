@@ -84,6 +84,8 @@ export function MealsJournalScreen() {
         onChangeText={setQuery}
         onClear={() => setQuery("")}
         placeholder="Search your meals"
+        label="Search meals"
+        clearLabel="Clear meal search"
       />
 
       {searching ? null : (
@@ -144,7 +146,7 @@ export function MealsJournalScreen() {
 
           {day && tipDismissed === false ? (
             <View style={styles.tip}>
-              <Text style={styles.tipText}>Swipe left on a meal to delete it.</Text>
+              <Text style={styles.tipText}>Swipe left to delete a meal, or right to edit it.</Text>
               <Pressable hitSlop={10} accessibilityLabel="Dismiss tip" onPress={dismissTip}>
                 <Text style={styles.tipClose}>✕</Text>
               </Pressable>

@@ -98,24 +98,29 @@ export function ReplaceFoodScreen() {
       ) : null}
 
       <View style={styles.currentCard}>
-        <Text style={styles.currentEyebrow}>CURRENT ITEM · NOT REPLACED YET</Text>
+        <Text style={styles.currentEyebrow}>REPLACING</Text>
         <Text style={styles.currentName}>
           {current ? `${current.name} · ${current.detail}` : "No item selected"}
         </Text>
-        <Text style={styles.currentNote}>Your meal stays unchanged until you confirm.</Text>
+        <Text style={styles.currentNote}>
+          The new food keeps this amount. Tap it in the meal afterwards to change it.
+        </Text>
       </View>
 
       <SearchInput
         value={query}
         onChangeText={setQuery}
         onClear={() => setQuery("")}
-        placeholder="rice"
+        placeholder="Search food"
         size={19}
       />
 
       {matches.length > 0 ? (
         <>
-          <SectionHeading title="Database results" actionLabel={`${matches.length} matches`} />
+          <SectionHeading
+            title="Database results"
+            actionLabel={`${matches.length} ${matches.length === 1 ? "match" : "matches"}`}
+          />
 
           {matches.map((food) => (
             <View key={food.id} style={styles.resultCard}>
@@ -143,10 +148,6 @@ export function ReplaceFoodScreen() {
           ))}
         </>
       ) : null}
-
-      <Text style={styles.footnote}>
-        Select a food, then review its amount before confirming the replacement.
-      </Text>
     </ScrollView>
   )
 }

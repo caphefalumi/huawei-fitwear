@@ -95,14 +95,14 @@ test(
 
     // The swipe tip can be dismissed for good.
     await byText(screen, "Dismiss tip").tap()
-    await expect(byText(screen, "Swipe left on a meal to delete it.")).toBeHidden()
+    await expect(byText(screen, "Swipe left to delete a meal, or right to edit it.")).toBeHidden()
 
     // Search works across days by food name, ignoring case.
-    await field(screen, "Search food").fill("e2e journal")
+    await field(screen, "Search meals").fill("e2e journal")
     await hideKeyboard(device)
     await expect(soup).toBeVisible()
     await expect(byText(screen, "1 meal")).toBeVisible()
-    await byText(screen, "Clear food search").tap()
+    await byText(screen, "Clear meal search").tap()
 
     // Swipe to delete (a full swipe commits, as in Gmail), undo, then delete for good. Clearing the search moves
     // the row, so wait for the day view before measuring it.
@@ -128,7 +128,7 @@ test(
     await relaunch(ui)
     await byId(screen, "tab-meals").tap()
     await waitVisible(byText(screen, "Meals history ›"), 20000)
-    await field(screen, "Search food").fill("e2e journal")
+    await field(screen, "Search meals").fill("e2e journal")
     await hideKeyboard(device)
     await waitVisible(byText(screen, /^No meals match/), 15000)
   },
