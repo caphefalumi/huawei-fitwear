@@ -14,7 +14,7 @@ import {
   WorkoutPlan,
 } from '../link/SyncProtocol';
 import { prefetchAnimations } from '../media/ExerciseMedia';
-import { HAPTIC_ALERT_MS, HAPTIC_SIGNAL_MS, HAPTIC_TICK_MS, vibrate } from '../common/Haptics';
+import { crownTick, HAPTIC_ALERT_MS, HAPTIC_SIGNAL_MS, vibrate } from '../common/Haptics';
 import { pageDots, Palette } from '../common/Ui';
 import { PrivacyView } from '../privacy/PrivacyView';
 import { FoodDay, isoDay } from '../quicklog/FoodDay';
@@ -556,7 +556,7 @@ struct HomePage {
     const page = this.homePage + step;
     if (page >= QUICK_LOG_PAGE && page <= PRIVACY_PAGE) {
       this.homePager.changeIndex(page, true);
-      vibrate(HAPTIC_TICK_MS);
+      crownTick();
     }
   }
 
