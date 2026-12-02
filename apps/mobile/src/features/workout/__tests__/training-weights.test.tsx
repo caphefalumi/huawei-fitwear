@@ -102,7 +102,7 @@ test("guide shows the main muscle first, the rest on Show all, and links weight 
   expect(screen.getByText("Front delt, Triceps")).toBeTruthy()
   expect(screen.getByText("Shoulder, Elbow, Wrist")).toBeTruthy()
 
-  await fireEvent.press(screen.getByLabelText(/^Your weight 42\.5 kg/))
+  await fireEvent.press(screen.getByLabelText(/^Training weight 42\.5 kg/))
   expect(router.push).toHaveBeenCalledWith("/training-weights?edit=bench-press")
 })
 

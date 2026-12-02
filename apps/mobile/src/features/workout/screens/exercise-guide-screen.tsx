@@ -83,12 +83,12 @@ export function ExerciseGuideScreen() {
       {load ? (
         <Pressable
           style={styles.weight}
-          accessibilityLabel={`Your weight ${formatLoad(load.kg)} ${loadUnit(exercise)}. Edit in Profile`}
+          accessibilityLabel={`Training weight ${formatLoad(load.kg)} ${loadUnit(exercise)}. Edit in Profile`}
           onPress={() => router.push(`/training-weights?edit=${exercise.key}`)}
         >
           <View>
             <Text style={styles.detailLabel}>
-              {load.custom ? "Your weight" : "Your weight (suggested)"}
+              {load.custom ? "Training weight" : "Training weight (suggested)"}
             </Text>
             <Text style={styles.weightValue}>
               {formatLoad(load.kg)} <Text style={styles.weightUnit}>{loadUnit(exercise)}</Text>
@@ -133,22 +133,25 @@ export function ExerciseGuideScreen() {
         {[
           { item: previous, label: "‹ Previous", align: styles.pageStart },
           { item: next, label: "Next ›", align: styles.pageEnd },
-        ].map(({ item, label, align }) => (
-          <Pressable
-            key={label}
-            style={[styles.page, align, !item && styles.pageEmpty]}
-            disabled={!item}
-            accessibilityLabel={
-              item ? `${label.replace(/[‹›]/g, "").trim()}: ${item.name}` : undefined
-            }
-            onPress={() => item && router.replace(`/exercise-guide?name=${item.key}`)}
-          >
-            <Text style={styles.pageLabel}>{label}</Text>
-            <Text style={styles.pageName} numberOfLines={1}>
-              {item?.name ?? "None"}
-            </Text>
-          </Pressable>
-        ))}
+        ].map(({ item, label, align }) =>
+          item ? (
+            <Pressable
+              key={label}
+              style={[styles.page, align]}
+              accessibilityLabel={`${label.replace(/[‹›]/g, "").trim()}: ${item.name}`}
+              onPress={() => router.replace(`/exercise-guide?name=${item.key}`)}
+            >
+              <Text style={styles.pageLabel}>{label}</Text>
+              <Text style={styles.pageName} numberOfLines={1}>
+                {item.name}
+              </Text>
+            </Pressable>
+          ) : (
+            // Nothing before the first exercise or after the last: an empty slot, not a
+            // disabled "None" button, keeps the other link on its own side.
+            <View key={label} style={styles.pageSlot} />
+          ),
+        )}
       </View>
     </Screen>
   )
@@ -290,8 +293,8 @@ const styles = StyleSheet.create({
   pageEnd: {
     alignItems: "flex-end",
   },
-  pageEmpty: {
-    opacity: 0.35,
+  pageSlot: {
+    flex: 1,
   },
   pageLabel: {
     fontSize: 11,

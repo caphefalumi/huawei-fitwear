@@ -242,6 +242,10 @@ test("keeps developer options and sign out in settings", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Developer options" }))
   await fireEvent.press(screen.getByRole("button", { name: "Sign out" }))
   expect(router.push).toHaveBeenCalledWith("/developer-options")
+  expect(signOut).not.toHaveBeenCalled()
+  expect(screen.getByRole("header", { name: "Sign out?" })).toBeTruthy()
+  const [, confirm] = screen.getAllByRole("button", { name: "Sign out" })
+  await fireEvent.press(confirm!)
   expect(signOut).toHaveBeenCalledTimes(1)
 })
 
