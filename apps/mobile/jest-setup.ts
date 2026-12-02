@@ -19,8 +19,22 @@ jest.mock("react-native-gesture-handler", () => {
 })
 
 // Swipe rows need the native gesture runtime; Jest renders only the row, never the actions.
+// The stand-in still applies the props check the real component runs in development
+// (ReanimatedSwipeable.tsx, "dragOffsetFromRight should be non-positive"), so a value that
+// crashes the app on a phone fails the tests too.
 jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => children,
+  default: ({
+    children,
+    dragOffsetFromRight,
+  }: {
+    children: React.ReactNode
+    dragOffsetFromRight?: number
+  }) => {
+    if ((dragOffsetFromRight ?? 0) > 0) {
+      throw new Error("[react-native-gesture-handler] dragOffsetFromRight should be non-positive.")
+    }
+    return children
+  },
   SwipeDirection: { LEFT: "left", RIGHT: "right" },
 }))
