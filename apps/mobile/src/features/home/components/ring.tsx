@@ -44,7 +44,8 @@ export function NutritionRing({
 
   return (
     <View style={styles.ring}>
-      <Svg width={SIZE} height={SIZE}>
+      {/* Turned a quarter so the arc starts at 12 o'clock, as Apple's rings do. */}
+      <Svg width={SIZE} height={SIZE} style={styles.fromTop}>
         <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke={C.card} strokeWidth={10} />
         <ACircle
           cx={SIZE / 2}
@@ -56,8 +57,6 @@ export function NutritionRing({
           strokeLinecap="round"
           strokeDasharray={LEN}
           animatedProps={arc}
-          rotation="-90"
-          origin={`${SIZE / 2}, ${SIZE / 2}`}
         />
       </Svg>
       <View style={styles.center}>
@@ -74,6 +73,9 @@ const styles = StyleSheet.create({
     height: SIZE,
     alignItems: "center",
     justifyContent: "center",
+  },
+  fromTop: {
+    transform: [{ rotate: "-90deg" }],
   },
   center: {
     position: "absolute",
