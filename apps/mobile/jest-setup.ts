@@ -17,3 +17,10 @@ jest.mock("react-native-gesture-handler", () => {
     useSimultaneousGestures: jest.fn(),
   }
 })
+
+// Swipe rows need the native gesture runtime; Jest renders only the row, never the actions.
+jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => children,
+  SwipeDirection: { LEFT: "left", RIGHT: "right" },
+}))

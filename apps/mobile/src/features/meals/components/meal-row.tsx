@@ -1,6 +1,9 @@
-import { useMemo, useRef, useState } from "react"
-import { Animated, PanResponder, StyleSheet, Text, View } from "react-native"
-import { useReducedMotion } from "react-native-reanimated"
+import * as Haptics from "expo-haptics"
+import { useRef } from "react"
+import { StyleSheet, Text, View } from "react-native"
+import ReanimatedSwipeable, {
+  type SwipeableMethods,
+} from "react-native-gesture-handler/ReanimatedSwipeable"
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
@@ -9,8 +12,6 @@ import type { MealItem } from "../hooks/meals-hooks"
 import { Glyph } from "./meals-ui"
 
 const ACTION_WIDTH = 88
-
-type SwipeState = "edit" | "delete" | null
 
 export function MealRow({
   item,
@@ -27,44 +28,9 @@ export function MealRow({
   onDelete: () => void
   showConfidence?: boolean
 }) {
-  const [state, setState] = useState<SwipeState>(null)
-  const translateX = useRef(new Animated.Value(0)).current
-  const reducedMotion = useReducedMotion()
-
-  const settle = (next: SwipeState) => {
-    setState(next)
-    if (reducedMotion) {
-      translateX.setValue(next === "edit" ? -ACTION_WIDTH : next === "delete" ? ACTION_WIDTH : 0)
-      return
-    }
-    Animated.timing(translateX, {
-      toValue: next === "edit" ? -ACTION_WIDTH : next === "delete" ? ACTION_WIDTH : 0,
-      duration: 160,
-      useNativeDriver: true,
-    }).start()
-  }
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponderCapture: (_, gesture) =>
-          Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-        onPanResponderMove: (_, gesture) => {
-          translateX.setValue(Math.max(-ACTION_WIDTH, Math.min(ACTION_WIDTH, gesture.dx)))
-        },
-        onPanResponderRelease: (_, gesture) => {
-          if (gesture.dx < -ACTION_WIDTH / 2) settle("edit")
-          else if (gesture.dx > ACTION_WIDTH / 2) settle("delete")
-          else settle(null)
-        },
-      }),
-    // settle/translateX are stable for the lifetime of the row
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
+  // UI-thread swipe: swipe left reveals Edit, swipe right reveals Delete.
+  const swipeable = useRef<SwipeableMethods>(null)
+  const open = useRef(false)
 
   const content = (
     <>
@@ -88,55 +54,66 @@ export function MealRow({
 
   return (
     <View style={[styles.rowWrap, !last && styles.rowDivider]}>
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={styles.rowActions}
+      <ReanimatedSwipeable
+        ref={swipeable}
+        overshootLeft={false}
+        overshootRight={false}
+        leftThreshold={ACTION_WIDTH / 2}
+        rightThreshold={ACTION_WIDTH / 2}
+        dragOffsetFromLeft={12}
+        dragOffsetFromRight={12}
+        onSwipeableWillOpen={() => void Haptics.selectionAsync()}
+        onSwipeableOpen={() => {
+          open.current = true
+        }}
+        onSwipeableClose={() => {
+          open.current = false
+        }}
+        renderLeftActions={(_progress, _translation, methods) => (
+          <Pressable
+            style={styles.deleteAction}
+            onPress={() => {
+              methods.close()
+              onDelete()
+            }}
+          >
+            <Text style={styles.deleteActionLabel}>Delete</Text>
+          </Pressable>
+        )}
+        renderRightActions={(_progress, _translation, methods) => (
+          <Pressable
+            style={styles.editAction}
+            onPress={() => {
+              methods.close()
+              onEdit()
+            }}
+          >
+            <Text style={styles.editActionLabel}>Edit</Text>
+          </Pressable>
+        )}
       >
-        <Pressable
-          style={styles.deleteAction}
-          onPress={() => {
-            settle(null)
-            onDelete()
-          }}
-        >
-          <Text style={styles.deleteActionLabel}>Delete</Text>
-        </Pressable>
-        <Pressable
-          style={styles.editAction}
-          onPress={() => {
-            settle(null)
-            onEdit()
-          }}
-        >
-          <Text style={styles.editActionLabel}>Edit</Text>
-        </Pressable>
-      </View>
-
-      <Animated.View
-        style={[styles.rowSurface, { transform: [{ translateX }] }]}
-        {...panResponder.panHandlers}
-      >
-        <Pressable
-          style={styles.row}
-          accessibilityLabel={`${item.name}, ${item.detail}, ${item.kcal} kilocalories, protein ${item.macros.protein} grams, carbs ${item.macros.carbs} grams, fat ${item.macros.fat} grams`}
-          accessibilityHint="Opens food options"
-          accessibilityActions={[
-            { name: "edit", label: `Edit ${item.name}` },
-            { name: "delete", label: `Delete ${item.name}` },
-          ]}
-          onAccessibilityAction={({ nativeEvent }) => {
-            if (nativeEvent.actionName === "edit") onEdit()
-            if (nativeEvent.actionName === "delete") onDelete()
-          }}
-          onPress={() => {
-            if (state) settle(null)
-            else onPress()
-          }}
-        >
-          {content}
-        </Pressable>
-      </Animated.View>
+        <View style={styles.rowSurface}>
+          <Pressable
+            style={styles.row}
+            accessibilityLabel={`${item.name}, ${item.detail}, ${item.kcal} kilocalories, protein ${item.macros.protein} grams, carbs ${item.macros.carbs} grams, fat ${item.macros.fat} grams`}
+            accessibilityHint="Opens food options"
+            accessibilityActions={[
+              { name: "edit", label: `Edit ${item.name}` },
+              { name: "delete", label: `Delete ${item.name}` },
+            ]}
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (nativeEvent.actionName === "edit") onEdit()
+              if (nativeEvent.actionName === "delete") onDelete()
+            }}
+            onPress={() => {
+              if (open.current) swipeable.current?.close()
+              else onPress()
+            }}
+          >
+            {content}
+          </Pressable>
+        </View>
+      </ReanimatedSwipeable>
     </View>
   )
 }
@@ -148,15 +125,6 @@ const styles = StyleSheet.create({
   rowDivider: {
     borderBottomWidth: 1,
     borderBottomColor: C.border,
-  },
-  rowActions: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    justifyContent: "space-between",
   },
   deleteAction: {
     width: ACTION_WIDTH,
@@ -182,7 +150,6 @@ const styles = StyleSheet.create({
   },
   rowSurface: {
     backgroundColor: C.surface,
-    zIndex: 1,
   },
   row: {
     flexDirection: "row",

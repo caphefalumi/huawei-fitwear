@@ -1,6 +1,9 @@
-import { useMemo, useRef, useState } from "react"
-import { Animated, PanResponder, StyleSheet, Text, View } from "react-native"
-import { useReducedMotion } from "react-native-reanimated"
+import * as Haptics from "expo-haptics"
+import { useRef } from "react"
+import { StyleSheet, Text, View } from "react-native"
+import ReanimatedSwipeable, {
+  type SwipeableMethods,
+} from "react-native-gesture-handler/ReanimatedSwipeable"
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
@@ -21,104 +24,85 @@ export function MealHistoryCard({
   onPress: () => void
   onDelete?: () => void
 }) {
-  // The Delete action is mounted only while a swipe shows it, so a tap's press
-  // feedback never lets it show through the card.
-  const [revealed, setRevealed] = useState(false)
-  const [open, setOpen] = useState(false)
-  const translateX = useRef(new Animated.Value(0)).current
-  const reducedMotion = useReducedMotion()
+  // The swipe runs on the UI thread (gesture handler + Reanimated), so it tracks the finger
+  // without waiting on JS and settles with a velocity-aware spring, like iOS Mail rows.
+  const swipeable = useRef<SwipeableMethods>(null)
+  const open = useRef(false)
   const title = mealTitle(meal)
   const type = mealTypeLabel(meal.mealType)
 
-  const settle = (next: boolean) => {
-    setOpen(next)
-    const toValue = next ? -ACTION_WIDTH : 0
-    const done = () => {
-      if (!next) setRevealed(false)
-    }
-    if (reducedMotion) {
-      translateX.setValue(toValue)
-      done()
-    } else
-      Animated.timing(translateX, { toValue, duration: 160, useNativeDriver: true }).start(done)
-  }
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-        onPanResponderGrant: () => setRevealed(true),
-        onPanResponderMove: (_, gesture) => {
-          translateX.setValue(Math.max(-ACTION_WIDTH, Math.min(0, gesture.dx)))
-        },
-        onPanResponderRelease: (_, gesture) => settle(gesture.dx < -ACTION_WIDTH / 2),
-        onPanResponderTerminate: () => settle(false),
-      }),
-    // settle and translateX are stable for the lifetime of the card.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+  const card = (
+    <Pressable
+      style={styles.card}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${type} at ${meal.time}, ${meal.kcal} kilocalories`}
+      accessibilityHint="Opens the meal"
+      accessibilityActions={onDelete ? [{ name: "delete", label: "Delete meal" }] : undefined}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === "delete") onDelete?.()
+      }}
+      onPress={() => {
+        if (open.current) swipeable.current?.close()
+        else onPress()
+      }}
+    >
+      <MealPhoto
+        mealId={meal.id}
+        mealName={title}
+        imageUrl={meal.imageUrl}
+        photoUnavailableOffline={meal.photoUnavailableOffline}
+        style={styles.photo}
+        compact
+        interactive={false}
+      />
+      <View style={styles.copy}>
+        <Text style={styles.title} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={styles.meta}>
+          {meal.time} - {type}
+        </Text>
+      </View>
+      <View style={styles.energy}>
+        <Text style={styles.kcal}>{meal.kcal}</Text>
+        <Text style={styles.kcalUnit}>kcal</Text>
+      </View>
+    </Pressable>
   )
 
   return (
     <View style={styles.wrap} testID={`meal-card-${meal.id}`}>
-      {onDelete && revealed ? (
-        <View style={styles.actions}>
-          <Pressable
-            style={styles.deleteAction}
-            accessibilityLabel={`Delete ${title}`}
-            onPress={() => {
-              settle(false)
-              onDelete()
-            }}
-          >
-            <Text style={styles.deleteLabel}>Delete</Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      <Animated.View
-        style={[styles.surface, { transform: [{ translateX }] }]}
-        {...(onDelete ? panResponder.panHandlers : {})}
-      >
-        <Pressable
-          style={styles.card}
-          accessibilityRole="button"
-          accessibilityLabel={`${title}, ${type} at ${meal.time}, ${meal.kcal} kilocalories`}
-          accessibilityHint="Opens the meal"
-          accessibilityActions={onDelete ? [{ name: "delete", label: "Delete meal" }] : undefined}
-          onAccessibilityAction={({ nativeEvent }) => {
-            if (nativeEvent.actionName === "delete") onDelete?.()
+      {onDelete ? (
+        <ReanimatedSwipeable
+          ref={swipeable}
+          overshootRight={false}
+          rightThreshold={ACTION_WIDTH / 2}
+          dragOffsetFromRight={12}
+          onSwipeableWillOpen={() => void Haptics.selectionAsync()}
+          onSwipeableOpen={() => {
+            open.current = true
           }}
-          onPress={() => {
-            if (open) settle(false)
-            else onPress()
+          onSwipeableClose={() => {
+            open.current = false
           }}
+          renderRightActions={(_progress, _translation, methods) => (
+            <Pressable
+              style={styles.deleteAction}
+              accessibilityLabel={`Delete ${title}`}
+              onPress={() => {
+                methods.close()
+                onDelete()
+              }}
+            >
+              <Text style={styles.deleteLabel}>Delete</Text>
+            </Pressable>
+          )}
         >
-          <MealPhoto
-            mealId={meal.id}
-            mealName={title}
-            imageUrl={meal.imageUrl}
-            photoUnavailableOffline={meal.photoUnavailableOffline}
-            style={styles.photo}
-            compact
-            interactive={false}
-          />
-          <View style={styles.copy}>
-            <Text style={styles.title} numberOfLines={2}>
-              {title}
-            </Text>
-            <Text style={styles.meta}>
-              {meal.time} - {type}
-            </Text>
-          </View>
-          <View style={styles.energy}>
-            <Text style={styles.kcal}>{meal.kcal}</Text>
-            <Text style={styles.kcalUnit}>kcal</Text>
-          </View>
-        </Pressable>
-      </Animated.View>
+          {card}
+        </ReanimatedSwipeable>
+      ) : (
+        card
+      )}
     </View>
   )
 }
@@ -127,11 +111,6 @@ const styles = StyleSheet.create({
   wrap: {
     borderRadius: 18,
     overflow: "hidden",
-  },
-  actions: {
-    ...StyleSheet.absoluteFill,
-    flexDirection: "row",
-    justifyContent: "flex-end",
   },
   deleteAction: {
     width: ACTION_WIDTH,
@@ -143,11 +122,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: C.onAccent,
-  },
-  surface: {
-    zIndex: 1,
-    borderRadius: 18,
-    backgroundColor: C.background,
   },
   card: {
     flexDirection: "row",
