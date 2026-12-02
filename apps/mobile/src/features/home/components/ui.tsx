@@ -1,7 +1,15 @@
-import { useEffect, useRef } from "react"
-import { Animated, StyleSheet, Text, View } from "react-native"
+import { useEffect } from "react"
+import { StyleSheet, Text, View } from "react-native"
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated"
 
 import { Palette as C } from "@/theme"
+import { EASE_OUT } from "@/theme/easing"
+import { Motion } from "@/theme/motion"
 
 export function MacroBar({
   label,
@@ -17,15 +25,18 @@ export function MacroBar({
   note?: string
 }) {
   const fill = Math.max(0, Math.min(1, value / target))
-  const anim = useRef(new Animated.Value(0)).current
+  const reduced = useReducedMotion()
+  const shown = useSharedValue(0)
 
   useEffect(() => {
-    const t = Animated.timing(anim, { toValue: fill, duration: 500, useNativeDriver: false })
-    t.start()
-    return () => t.stop()
-  }, [anim, fill])
+    shown.set(
+      reduced ? fill : withTiming(fill, { duration: Motion.duration.slow, easing: EASE_OUT }),
+    )
+  }, [fill, reduced, shown])
 
-  const barWidth = anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] })
+  // The fill is the track's only child, so animating its width re-lays-out nothing else, and
+  // keeps the rounded end that a horizontal scale would squash.
+  const fillStyle = useAnimatedStyle(() => ({ width: `${shown.get() * 100}%` }))
   return (
     <View style={styles.macro}>
       <View style={styles.macroRow}>
@@ -35,7 +46,7 @@ export function MacroBar({
         </Text>
       </View>
       <View style={styles.track}>
-        <Animated.View style={[styles.fill, { width: barWidth }]} />
+        <Animated.View style={[styles.fill, fillStyle]} />
       </View>
       {note ? <Text style={styles.macroNote}>{note}</Text> : null}
     </View>

@@ -2,7 +2,12 @@ import { Image } from "expo-image"
 import { router } from "expo-router"
 import { useEffect, useRef, useState } from "react"
 import { ScrollView, StyleSheet, Text, View } from "react-native"
-import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated"
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
+  LinearTransition,
+} from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { FetchErrorState } from "@/components/feedback/fetch-states"
@@ -132,7 +137,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
         ]}
       >
         <BackHeader
-          label="Meal"
+          label="Meals"
           onPress={() => router.back()}
           actionLabel="Delete"
           onAction={() => {
@@ -177,7 +182,9 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             </Pressable>
           ) : null}
           <Text style={styles.subtitle}>
-            {log ? itemCount : `${new Date().toLocaleString()} - ${itemCount}`}
+            {log
+              ? itemCount
+              : `Today at ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} - ${itemCount}`}
           </Text>
         </View>
 
@@ -275,52 +282,55 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
         </View>
 
         <SectionHeading
-          title="Meal Details"
+          title="Meal details"
           actionLabel="+ Add item"
           onPress={() => router.push(log ? `/add-item?log=${log.id}` : "/add-item")}
         />
 
-        <View style={styles.list}>
-          {items.length === 0 ? (
-            <Text style={styles.empty}>
-              No items yet. Add a food or drink to estimate this meal.
-            </Text>
-          ) : (
-            items.map((item, index) => (
-              // Rows fade out on delete and the rest slide up to close the gap, like iOS lists.
-              <Animated.View
-                key={item.id}
-                entering={FadeIn.duration(Motion.duration.base)}
-                exiting={FadeOut.duration(Motion.duration.fast)}
-                layout={LinearTransition.duration(Motion.duration.base)}
-              >
-                <MealRow
-                  item={item}
-                  showConfidence={developerMode}
-                  last={index === items.length - 1}
-                  onPress={() => openEditor(item)}
-                  onEdit={() => openEditor(item)}
-                  onDelete={() => {
-                    // A swipe can be a slip, so offer Undo, as the journal does. Removing the
-                    // last food of a logged meal leaves the screen instead.
-                    const leaves = !!log && items.length === 1
-                    void perform(
-                      () => removeItem(item.id, log?.id),
-                      leaves
-                        ? () => router.back()
-                        : () =>
-                            showToast({
-                              message: `Removed ${item.name}`,
-                              actionLabel: "Undo",
-                              onAction: () => void perform(() => addItem(item, log?.id)),
-                            }),
-                    )
-                  }}
-                />
-              </Animated.View>
-            ))
-          )}
-        </View>
+        {/* Rows already there when the screen opens are simply shown; only added rows fade in. */}
+        <LayoutAnimationConfig skipEntering>
+          <View style={styles.list}>
+            {items.length === 0 ? (
+              <Text style={styles.empty}>
+                No items yet. Add a food or drink to estimate this meal.
+              </Text>
+            ) : (
+              items.map((item, index) => (
+                // Rows fade out on delete and the rest slide up to close the gap, like iOS lists.
+                <Animated.View
+                  key={item.id}
+                  entering={FadeIn.duration(Motion.duration.base)}
+                  exiting={FadeOut.duration(Motion.duration.fast)}
+                  layout={LinearTransition.duration(Motion.duration.base)}
+                >
+                  <MealRow
+                    item={item}
+                    showConfidence={developerMode}
+                    last={index === items.length - 1}
+                    onPress={() => openEditor(item)}
+                    onEdit={() => openEditor(item)}
+                    onDelete={() => {
+                      // A swipe can be a slip, so offer Undo, as the journal does. Removing the
+                      // last food of a logged meal leaves the screen instead.
+                      const leaves = !!log && items.length === 1
+                      void perform(
+                        () => removeItem(item.id, log?.id),
+                        leaves
+                          ? () => router.back()
+                          : () =>
+                              showToast({
+                                message: `Removed ${item.name}`,
+                                actionLabel: "Undo",
+                                onAction: () => void perform(() => addItem(item, log?.id)),
+                              }),
+                      )
+                    }}
+                  />
+                </Animated.View>
+              ))
+            )}
+          </View>
+        </LayoutAnimationConfig>
 
         <Text style={styles.footnote}>
           Nutrition values are estimates. Review portions and label values as needed.
@@ -328,7 +338,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
 
         {log ? null : (
           <Button
-            label="Log Meal"
+            label="Log meal"
             disabled={items.length === 0 || pending || meals.busy}
             busy={pending || meals.busy}
             onPress={() => {

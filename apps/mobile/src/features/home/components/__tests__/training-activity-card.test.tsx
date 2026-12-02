@@ -4,8 +4,6 @@ import { Animated } from "react-native"
 import { TrainingActivityCard } from "@/features/home/components/training-activity-card"
 import { formatTraining } from "@/features/home/utils/training-activity"
 
-jest.mock("react-native-reanimated", () => ({ useReducedMotion: () => true }))
-
 const bar = (key: string, label: string, seconds: number, extra = {}) => ({
   key,
   label,

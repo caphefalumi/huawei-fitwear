@@ -6,14 +6,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native"
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated"
+import Animated, { useReducedMotion } from "react-native-reanimated"
 
-import { Motion } from "@/theme/motion"
+import { cssCurve, Motion } from "@/theme/motion"
 
 // Tests that stub Reanimated partially have no createAnimatedComponent; those stubs also report
 // Reduce Motion, so the scaling pressable is never rendered there.
@@ -24,8 +19,8 @@ const AnimatedPressable =
 
 type Props = PressableProps & {
   /**
-   * Shrink to this scale while held, with a spring back on release — the press feedback iOS and
-   * Material use for buttons and cards. Leave unset for rows and icons, which dim instead.
+   * Shrink to this scale while held — the press feedback iOS and Material use for buttons and
+   * cards. Leave unset for rows and icons, which dim instead.
    */
   pressScale?: number
 }
@@ -72,10 +67,8 @@ function DimPressable(props: PressableProps) {
 function ScalePressable({ pressScale, ...props }: PressableProps & { pressScale: number }) {
   const { style, disabled, onPress, onPressIn, onPressOut, onHoverIn, onHoverOut } = props
   const interactive = !disabled && !!onPress
-  const scale = useSharedValue(1)
   const [pressed, setPressed] = useState(false)
   const [hovered, setHovered] = useState(false)
-  const scaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
 
   // Animated components take a plain style, so press and hover are tracked here.
   const resolved: StyleProp<ViewStyle> =
@@ -87,12 +80,10 @@ function ScalePressable({ pressScale, ...props }: PressableProps & { pressScale:
       {...a11y(props)}
       onPressIn={(event) => {
         setPressed(true)
-        if (interactive) scale.value = withSpring(pressScale, Motion.spring.press)
         onPressIn?.(event)
       }}
       onPressOut={(event) => {
         setPressed(false)
-        scale.value = withSpring(1, Motion.spring.press)
         onPressOut?.(event)
       }}
       onHoverIn={(event) => {
@@ -103,7 +94,13 @@ function ScalePressable({ pressScale, ...props }: PressableProps & { pressScale:
         setHovered(false)
         onHoverOut?.(event)
       }}
-      style={[styles.target, resolved, interactive && hovered && styles.hovered, scaleStyle]}
+      style={[
+        styles.target,
+        resolved,
+        interactive && hovered && styles.hovered,
+        styles.scaling,
+        { transform: [{ scale: interactive && pressed ? pressScale : 1 }] },
+      ]}
     />
   )
 }
@@ -116,6 +113,12 @@ const styles = StyleSheet.create({
   },
   hovered: {
     opacity: 0.85,
+  },
+  // A press is a discrete change, so it eases rather than springs, inside the 100-150 ms budget.
+  scaling: {
+    transitionProperty: "transform",
+    transitionDuration: Motion.duration.press,
+    transitionTimingFunction: cssCurve(Motion.curve.out),
   },
   pressed: {
     opacity: 0.7,

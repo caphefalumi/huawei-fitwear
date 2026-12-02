@@ -10,10 +10,17 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native"
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated"
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated"
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { EASE_IN_OUT } from "@/theme/easing"
+import { Motion } from "@/theme/motion"
 
 import type { MealGlyph } from "../hooks/meals-hooks"
 
@@ -172,7 +179,12 @@ export function SearchInput({
         autoCapitalize="none"
       />
       {value.length > 0 ? (
-        <Pressable accessibilityLabel="Clear food search" onPress={onClear} hitSlop={10}>
+        <Pressable
+          accessibilityLabel="Clear food search"
+          onPress={onClear}
+          style={styles.clear}
+          hitSlop={15}
+        >
           <Image
             accessible={false}
             source={icons.close}
@@ -260,18 +272,22 @@ export function SegmentedChoice<T extends string>({
   disabled?: boolean
 }) {
   const [width, setWidth] = useState(0)
-  const progress = useSharedValue(0)
+  const reduced = useReducedMotion()
   const index = Math.max(
     0,
     options.findIndex((option) => option.value === value),
   )
+  const progress = useSharedValue(index)
+  // The pill slides between options, so it eases in and out; Reduce Motion moves it at once.
   useEffect(() => {
-    progress.value = withTiming(index, { duration: 250 })
-  }, [index, progress])
+    progress.set(
+      reduced ? index : withTiming(index, { duration: Motion.duration.base, easing: EASE_IN_OUT }),
+    )
+  }, [index, progress, reduced])
   const cell = width > 0 ? (width - 8) / options.length : 0
 
   const bubbleStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * cell }],
+    transform: [{ translateX: progress.get() * cell }],
     width: cell,
     opacity: width > 0 ? 1 : 0,
   }))
@@ -350,6 +366,11 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     paddingVertical: 12,
+  },
+  // The 18 pt icon plus its hit slop is the touch target; a 48 pt minimum would stretch the box.
+  clear: {
+    minWidth: 0,
+    minHeight: 0,
   },
   searchInput: {
     flex: 1,

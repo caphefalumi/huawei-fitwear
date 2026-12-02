@@ -1,14 +1,25 @@
-import { useEffect, useRef, useState } from "react"
-import { Animated, Easing, StyleSheet, Text, View } from "react-native"
+import { useEffect, useState } from "react"
+import { StyleSheet, Text, View } from "react-native"
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from "react-native-reanimated"
 
 import { Card } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { EASE_OUT } from "@/theme/easing"
+import { Motion } from "@/theme/motion"
 
 import type { Range } from "../utils/progress-data"
 import { formatTraining, type TrainingActivity } from "../utils/training-activity"
 
 const BAR_HEIGHT = 88
+/** The whole row grows in within this, however many bars there are. */
+const STAGGER_TOTAL_MS = 160
 /** Above this many bars only the busiest and the current bar carry a value. */
 const MAX_LABELLED_BARS = 8
 
@@ -19,29 +30,33 @@ const PREVIOUS: Record<Range, string> = {
   Year: "previous year",
 }
 
-/** Bar grows into place each time the range changes. */
+/**
+ * Bar grows into place each time the range changes, on the UI thread. The bars are few and
+ * empty, so their height is animated directly; the value above each one rides up with it.
+ */
 function GrowingBar({
   height,
   index,
+  count,
   current,
 }: {
   height: number
   index: number
+  count: number
   current: boolean
 }) {
-  const anim = useRef(new Animated.Value(0)).current
+  const reduced = useReducedMotion()
+  const shown = useSharedValue(reduced ? height : 0)
   useEffect(() => {
-    const timing = Animated.timing(anim, {
-      toValue: height,
-      duration: 500,
-      delay: index * 40,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      useNativeDriver: false,
-    })
-    timing.start()
-    return () => timing.stop()
-  }, [anim, height, index])
-  return <Animated.View style={[styles.bar, current && styles.barCurrent, { height: anim }]} />
+    if (reduced) {
+      shown.set(height)
+      return
+    }
+    const delay = index * Math.min(Motion.stagger, STAGGER_TOTAL_MS / Math.max(1, count))
+    shown.set(withDelay(delay, withTiming(height, { duration: 300, easing: EASE_OUT })))
+  }, [count, height, index, reduced, shown])
+  const barStyle = useAnimatedStyle(() => ({ height: shown.get() }))
+  return <Animated.View style={[styles.bar, current && styles.barCurrent, barStyle]} />
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
@@ -121,6 +136,7 @@ export function TrainingActivityCard({
                     key={`${range}-${bar.key}`}
                     height={Math.max(3, (bar.seconds / max) * BAR_HEIGHT)}
                     index={index}
+                    count={bars.length}
                     current={bar.current || picked === bar.key}
                   />
                   <Text style={styles.label} numberOfLines={1}>

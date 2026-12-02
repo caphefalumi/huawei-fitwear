@@ -1,8 +1,7 @@
 import { Image } from "expo-image"
-import { router, useFocusEffect } from "expo-router"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { router } from "expo-router"
+import { useEffect, useRef, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
-import Animated, { FadeInUp } from "react-native-reanimated"
 
 import { Card, PageHeading, Screen, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
@@ -28,37 +27,17 @@ const icons = {
   check: require("@/assets/images/home/check.svg"),
 }
 
-/** Ease-out count-up for hero numbers. */
-function useCountUp(target: number, duration = 600) {
-  const [val, setVal] = useState(0)
-  useEffect(() => {
-    let raf = 0
-    const start = Date.now()
-    const tick = () => {
-      const p = Math.min(1, (Date.now() - start) / duration)
-      setVal(Math.round(target * (1 - Math.pow(1 - p, 3))))
-      if (p < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [target, duration])
-  return val
-}
-
 export function HomeScreen() {
   const { weights, loading: weightsLoading, error: weightsError } = useHealth()
   const injuries = useActiveInjuries()
   const { summary, error: mealsError } = useMeals()
-  const [visit, setVisit] = useState(0)
-
-  useFocusEffect(useCallback(() => setVisit((v) => v + 1), []))
-
   const nutrition = nutritionView(summary)
   const targetKcal = nutrition.status === "ready" ? nutrition.targetKcal : null
   const over = nutrition.status === "ready" && nutrition.kcalOver > 0
-  const kcalShown = useCountUp(
-    nutrition.status === "ready" ? (over ? nutrition.kcalOver : nutrition.kcalLeft) : 0,
-  )
+  // Home is opened many times a day, so its numbers and cards are simply there: no count-up and
+  // no entrance. The ring still moves when a logged meal changes it.
+  const kcalShown =
+    nutrition.status === "ready" ? (over ? nutrition.kcalOver : nutrition.kcalLeft) : 0
 
   // Tell the user when a profile change moved their daily target.
   const previousTargetKcal = useRef<number | null>(null)
@@ -91,7 +70,7 @@ export function HomeScreen() {
 
       <PageHeading title="Today" style={styles.heading} />
 
-      <Animated.View entering={FadeInUp.duration(250)}>
+      <View>
         <Card style={styles.focus}>
           <Text style={styles.focusLine} numberOfLines={1}>
             Today: {today.name}
@@ -99,7 +78,7 @@ export function HomeScreen() {
           </Text>
           {nutrition.status === "ready" ? (
             <Text style={styles.focusMuted} numberOfLines={1}>
-              {kcalShown} kcal {over ? "over" : "left"}
+              {kcalShown.toLocaleString("en-US")} kcal {over ? "over" : "left"}
             </Text>
           ) : nutrition.status === "incomplete" ? (
             <Text style={styles.focusMuted} numberOfLines={1}>
@@ -111,7 +90,7 @@ export function HomeScreen() {
             <Text style={styles.focusMuted}>Watch - {watch.summary}</Text>
           </Pressable>
         </Card>
-      </Animated.View>
+      </View>
 
       {targetsUpdated ? (
         <View style={styles.banner}>
@@ -127,7 +106,7 @@ export function HomeScreen() {
         </View>
       ) : null}
 
-      <Animated.View key={visit} entering={FadeInUp.delay(60).duration(250)}>
+      <View>
         {nutrition.status === "ready" ? (
           <Pressable onPress={() => router.push("/nutrition")}>
             <Card>
@@ -150,8 +129,9 @@ export function HomeScreen() {
               </View>
 
               <Text style={styles.consumedLine}>
-                {nutrition.consumedKcal.toLocaleString("en-US")} consumed - {kcalShown} kcal{" "}
-                {over ? "over the" : "left of"} {nutrition.targetKcal.toLocaleString("en-US")}
+                {nutrition.consumedKcal.toLocaleString("en-US")} consumed -{" "}
+                {kcalShown.toLocaleString("en-US")} kcal {over ? "over the" : "left of"}{" "}
+                {nutrition.targetKcal.toLocaleString("en-US")}
                 {over ? " target" : ""}
               </Text>
               {nutrition.targetReached ? (
@@ -176,13 +156,9 @@ export function HomeScreen() {
             )}
           </Card>
         )}
-      </Animated.View>
+      </View>
 
-      <Animated.View
-        key={`progress-${visit}`}
-        entering={FadeInUp.delay(120).duration(250)}
-        style={styles.section}
-      >
+      <View style={styles.section}>
         <SectionHeading title="Progress" />
         <Pressable onPress={() => router.push("/progress")}>
           <Card>
@@ -209,7 +185,7 @@ export function HomeScreen() {
             ) : null}
           </Card>
         </Pressable>
-      </Animated.View>
+      </View>
 
       {injuries.length ? (
         <Pressable style={styles.recovery} onPress={() => router.push("/injuries")}>

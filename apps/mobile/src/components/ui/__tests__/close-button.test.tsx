@@ -7,7 +7,6 @@ import { Sheet } from "@/components/ui/sheet"
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
-jest.mock("react-native-reanimated", () => ({ useReducedMotion: () => true }))
 jest.mock("react-native-keyboard-controller", () => {
   const { View } = require("react-native")
   return { KeyboardAvoidingView: View }
