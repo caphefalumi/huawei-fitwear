@@ -31,7 +31,6 @@ test("grouped routes remain at the root navigator with their original URLs", () 
       "(modals)/review-item",
       "(settings)/account-data",
       "(settings)/developer-options",
-      "(workout)/chest-plan",
       "(workout)/exercise-guide",
       "(workout)/exercise-preferences",
       "(workout)/plan",

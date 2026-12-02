@@ -353,6 +353,7 @@ export function FrequencySheet({ visible, onClose, onDismiss, onSaved }: SheetPr
         value={draft}
         onChange={setDraft}
         format={(value) => `${value} ${value === 1 ? "session" : "sessions"}/week`}
+        showActions={false}
       />
       {action.error ? <Text accessibilityRole="alert">{action.error}</Text> : null}
       <SheetActions
@@ -382,6 +383,7 @@ export function SessionLengthSheet({ visible, onClose, onDismiss, onSaved }: She
         value={draft}
         onChange={setDraft}
         format={(value) => `${value} min`}
+        showActions={false}
       />
       <SheetActions
         primaryDisabled={action.pending}

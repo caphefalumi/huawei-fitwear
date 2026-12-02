@@ -7,6 +7,7 @@ import { type PropsWithChildren, useEffect } from "react"
 import { Text, useColorScheme, View } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { KeyboardProvider } from "react-native-keyboard-controller"
+import { useReducedMotion } from "react-native-reanimated"
 
 import { AnimatedSplashOverlay } from "@/components/animated-icon"
 import { NetworkStatusBanner } from "@/components/feedback/network-status"
@@ -16,7 +17,7 @@ import { HealthProvider } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
 import { WatchBridge } from "@/features/watch"
-import { PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
+import { KeepSettings, PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
 import { posthog } from "@/lib/analytics/posthog"
 import { queryClient } from "@/lib/query/client"
 
@@ -51,12 +52,13 @@ function AppRoot() {
   )
 }
 
-function AccountProviders({ children }: PropsWithChildren) {
+function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string }>) {
   return (
     <HealthProvider>
       <MealsProvider>
         <WorkoutProvider>
           <WatchBridge />
+          <KeepSettings owner={owner} />
           <PrefetchExerciseLoops />
           <HealthPrompt />
           {children}
@@ -66,16 +68,17 @@ function AccountProviders({ children }: PropsWithChildren) {
   )
 }
 
-/** Task screens rise from the bottom, as modals do on iOS and Android, instead of pushing in. */
-const MODAL_OPTIONS = { animation: "slide_from_bottom" } as const
-
 function RootNavigator() {
   const { user, loading } = useAuth()
+  const reduced = useReducedMotion()
+  // Screens push with the platform transition. Task screens rise from the bottom, as modals do on
+  // iOS and Android. Under Reduce Motion both cross-fade instead of sliding.
+  const modalOptions = { animation: reduced ? "fade" : "slide_from_bottom" } as const
   if (loading) return null
   const navigation = (
     <>
       <AnimatedSplashOverlay />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, animation: reduced ? "fade" : "default" }}>
         <Stack.Protected guard={!!user} redirectTo={APP_ROUTES.login}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="(settings)/account-data" />
@@ -86,8 +89,7 @@ function RootNavigator() {
           <Stack.Screen name="(settings)/developer-options" />
           <Stack.Screen name="(details)/nutrition" />
           <Stack.Screen name="(details)/progress" />
-          <Stack.Screen name="(modals)/capture" options={MODAL_OPTIONS} />
-          <Stack.Screen name="(workout)/chest-plan" />
+          <Stack.Screen name="(modals)/capture" options={modalOptions} />
           <Stack.Screen name="(workout)/exercise-guide" />
           <Stack.Screen name="(workout)/exercise-preferences" />
           <Stack.Screen name="(workout)/training-weights" />
@@ -100,9 +102,9 @@ function RootNavigator() {
           <Stack.Screen name="(details)/injuries" />
           <Stack.Screen name="(details)/meal" />
           <Stack.Screen name="(details)/meals-history" />
-          <Stack.Screen name="(modals)/add-item" options={MODAL_OPTIONS} />
-          <Stack.Screen name="(modals)/review-item" options={MODAL_OPTIONS} />
-          <Stack.Screen name="(modals)/replace-food" options={MODAL_OPTIONS} />
+          <Stack.Screen name="(modals)/add-item" options={modalOptions} />
+          <Stack.Screen name="(modals)/review-item" options={modalOptions} />
+          <Stack.Screen name="(modals)/replace-food" options={modalOptions} />
           <Stack.Screen name="(details)/watch" />
         </Stack.Protected>
         <Stack.Protected guard={!user} redirectTo={APP_ROUTES.home}>
@@ -112,7 +114,13 @@ function RootNavigator() {
       <ToastHost />
     </>
   )
-  return user ? <AccountProviders key={user.id}>{navigation}</AccountProviders> : navigation
+  return user ? (
+    <AccountProviders key={user.id} owner={user.id}>
+      {navigation}
+    </AccountProviders>
+  ) : (
+    navigation
+  )
 }
 
 function StartupErrorFallback() {

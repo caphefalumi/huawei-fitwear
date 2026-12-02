@@ -217,9 +217,9 @@ export function ProgressScreen() {
         ) : composition.status === "incomplete" ? (
           <>
             <Text style={styles.cardNote}>
-              {`Add your ${composition.missing.join(", ")} in Profile to see an estimate.`}
+              {`Add your ${composition.missing.join(", ")} in Body & goals to see an estimate.`}
             </Text>
-            <Pressable onPress={() => router.push("/profile")} hitSlop={8}>
+            <Pressable onPress={() => router.push("/body-profile")} hitSlop={8}>
               <Text style={styles.link}>Complete profile</Text>
             </Pressable>
           </>

@@ -60,7 +60,8 @@ export function MealRow({
         leftThreshold={SWIPE_COMMIT}
         rightThreshold={SWIPE_COMMIT}
         dragOffsetFromLeft={12}
-        dragOffsetFromRight={12}
+        // Gesture Handler takes the right-hand offset as a negative distance.
+        dragOffsetFromRight={-12}
         onSwipeableWillOpen={(direction) => {
           if (direction !== SwipeDirection.RIGHT) return
           onEdit()

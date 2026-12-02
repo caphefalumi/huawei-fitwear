@@ -21,7 +21,7 @@ test("toggles a developer feature and returns to Profile", async () => {
   await fireEvent(screen.getByRole("switch", { name: "Send test error" }), "valueChange", true)
   expect(useDeveloperMode.getState().features.testError).toBe(true)
 
-  await fireEvent.press(screen.getByRole("button", { name: "Back to Profile" }))
+  await fireEvent.press(screen.getByRole("button", { name: "Back to Settings" }))
   expect(router.back).toHaveBeenCalledTimes(1)
 })
 

@@ -68,7 +68,8 @@ export function MealHistoryCard({
         <ReanimatedSwipeable
           overshootRight={false}
           rightThreshold={SWIPE_COMMIT}
-          dragOffsetFromRight={12}
+          // Gesture Handler takes the right-hand offset as a negative distance.
+          dragOffsetFromRight={-12}
           // Letting go past the commit distance carries the row off screen and deletes it;
           // the journal then offers Undo.
           onSwipeableOpen={(direction) => {

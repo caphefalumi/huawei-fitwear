@@ -55,7 +55,7 @@ test(
     await expect(byText(screen, "Protein")).toBeVisible()
     await expect(byText(screen, "Carbs")).toBeVisible()
     await expect(byText(screen, "Fat")).toBeVisible()
-    await expect(byText(screen, "Meal Details")).toBeVisible()
+    await expect(byText(screen, "Meal details")).toBeVisible()
     await expect(
       byText(screen, "No items yet. Add a food or drink to estimate this meal."),
     ).toBeHidden()

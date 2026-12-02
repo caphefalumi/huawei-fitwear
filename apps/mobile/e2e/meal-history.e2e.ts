@@ -57,8 +57,8 @@ test(
     await scrollTo(screen, byText(screen, "Add item"), "down")
     await byText(screen, "Add item").tap()
     await waitVisible(byText(screen, "E2E Journal Soup"), 15000)
-    await scrollTo(screen, byText(screen, "Log Meal"), "down")
-    await byText(screen, "Log Meal").tap()
+    await scrollTo(screen, byText(screen, "Log meal"), "down")
+    await byText(screen, "Log meal").tap()
 
     // The save is confirmed, and View opens the saved meal.
     await waitVisible(byText(screen, "Saved E2E Journal Soup"), 20000)

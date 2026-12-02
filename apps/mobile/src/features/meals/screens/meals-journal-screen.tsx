@@ -83,7 +83,7 @@ export function MealsJournalScreen() {
         value={query}
         onChangeText={setQuery}
         onClear={() => setQuery("")}
-        placeholder="Search foods"
+        placeholder="Search your meals"
       />
 
       {searching ? null : (

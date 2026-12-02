@@ -20,7 +20,7 @@ export function CompleteProfileCard({ missing }: { missing: string[] }) {
       ) : null}
       <Button
         label="Complete profile"
-        onPress={() => router.push("/profile")}
+        onPress={() => router.push("/body-profile")}
         accessibilityLabel="Complete profile"
       />
     </View>

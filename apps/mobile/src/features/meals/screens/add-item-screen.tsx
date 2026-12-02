@@ -130,7 +130,7 @@ export function AddItemScreen() {
       ]}
     >
       <BackHeader
-        label="Lunch"
+        label="Meal"
         onPress={() => router.back()}
         actionLabel="Cancel"
         onAction={() => router.back()}
@@ -138,7 +138,7 @@ export function AddItemScreen() {
 
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
-          {noMatch ? "Add Item" : "Add Item · Database"}
+          Add food
         </Text>
         <Text style={styles.subtitle}>
           {noMatch
@@ -309,7 +309,7 @@ export function AddItemScreen() {
             needed.
           </Text>
 
-          <Button label="Add Item" disabled={saving} busy={saving} onPress={handleAdd} />
+          <Button label="Add to meal" disabled={saving} busy={saving} onPress={handleAdd} />
         </>
       ) : null}
     </ScrollView>

@@ -76,7 +76,7 @@ export function ReplaceFoodScreen() {
       ]}
     >
       <BackHeader
-        label="Lunch"
+        label="Meal"
         onPress={() => router.back()}
         actionLabel="Cancel"
         onAction={() => router.back()}

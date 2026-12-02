@@ -151,6 +151,7 @@ export function SignUpScreen({ onSignIn }: { onSignIn?: () => void } = {}) {
 
       <View style={styles.form}>
         <AuthField
+          colors={AuthColors}
           label="Username"
           inputRef={nameInput}
           value={name}
@@ -170,6 +171,7 @@ export function SignUpScreen({ onSignIn }: { onSignIn?: () => void } = {}) {
           editable={!pending}
         />
         <AuthField
+          colors={AuthColors}
           label="Email"
           inputRef={emailInput}
           value={email}
@@ -204,6 +206,7 @@ export function SignUpScreen({ onSignIn }: { onSignIn?: () => void } = {}) {
           editable={!pending}
         />
         <AuthField
+          colors={AuthColors}
           testID="sign-up-password"
           label="Password"
           inputRef={passwordInput}
@@ -317,6 +320,7 @@ const styles = StyleSheet.create({
   back: {
     flexDirection: "row",
     alignItems: "center",
+    alignSelf: "flex-start",
     gap: 6,
   },
   backLabel: {
