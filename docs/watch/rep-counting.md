@@ -18,7 +18,7 @@ pauses, the form screen and exercises whose reps the wrist cannot see do not cou
   `floor(0.1 · Σ p·r + 0.7)`.
 - `RepNet.ets` runs `resources/rawfile/repnet/imu_repnet.ms` on MindSpore Lite Kit
   (CPU, fp32). If the model cannot load or run, reps stay manual.
-- Counted reps are added to the set, so −/+ and the crown still correct it. Reaching
+- Counted reps are added to the set, so −/+ still corrects it. The crown does not change reps. Reaching
   the target vibrates once.
 
 ## What the screen shows
@@ -76,7 +76,7 @@ counts if either reaches its threshold.
   Presses, push-ups and lunges move the wrist too little for a higher floor. MM-Fit's
   curls alternate arms, so the watch arm rests half the set, and any floor above Base
   dropped reps. Exercises with no close MM-Fit match also get Base.
-- Not counted from the wrist, so reps stay on −/+ and the crown:
+- Not counted from the wrist, so reps stay on −/+:
   - Leg press, seated leg curl, leg extension, hip abduction machine and cable glute
     kickback: the machine holds the hands still.
   - Calf raises and hanging leg raises: the reps barely move the wrist.
@@ -285,7 +285,7 @@ the 2.5 s confirmation, the 2.5 reps that find a set and the profiles.
   - A set's first reps show together, once it is found: 2.5 s after the gate opens, or
     once 2.5 reps are in. After that, each rep shows about 0.5 s after it ends, though
     **Done set** records it sooner.
-  - A set of one or two reps counts nothing; −/+ and the crown still set it.
+  - A set of one or two reps counts nothing; −/+ still sets it.
   - Rhythmic movement that is not a set, such as walking or several fidgets in a row,
     can still count, most often for Base exercises. On MM-Fit, 8.2% of rests would
     record a false rep.
