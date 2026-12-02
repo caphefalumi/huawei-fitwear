@@ -29,6 +29,7 @@ export {
   type StrengthLevel,
 } from "./store/training-weights.store"
 export { WorkoutHistoryCard } from "./components/workout-history-card"
+export { KeepSettings } from "./components/keep-settings"
 export { PrefetchExerciseLoops } from "./components/prefetch-exercise-loops"
 export {
   WorkoutProvider,

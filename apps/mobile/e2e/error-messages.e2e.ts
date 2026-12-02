@@ -181,7 +181,7 @@ test(
     await waitVisible(byText(screen, "Capture your meal"), 20000)
     await closeCaptureSheet(ui)
     await byText(screen, "Manual").tap()
-    await waitVisible(byText(screen, "Log Meal"), 20000)
+    await waitVisible(byText(screen, "Log meal"), 20000)
     await byText(screen, "+ Add item").tap()
     await waitVisible(byText(screen, "Enter nutrition manually"), 20000)
     await byText(screen, "Enter nutrition manually").tap()
@@ -207,9 +207,9 @@ test(
     }
     await scrollTo(screen, byText(screen, "Add item"), "down")
     await byText(screen, "Add item").tap()
-    await waitVisible(byText(screen, "Log Meal"), 20000)
+    await waitVisible(byText(screen, "Log meal"), 20000)
     await setOffline(ui, true)
-    await byText(screen, "Log Meal").tap()
+    await byText(screen, "Log meal").tap()
     await screen.scrollUntilVisible(byText(screen, "Could not save your meal"), {
       direction: "up",
       timeout: 30000,
@@ -247,7 +247,7 @@ test(
 
     // Remove the logged meal so later flows still see the account's empty history.
     await meal.tap()
-    await waitVisible(byText(screen, "Back to Meal"), 10000)
+    await waitVisible(byText(screen, "Back to Meals"), 10000)
     await byText(screen, "Delete").tap()
     await waitHidden(meal, 30000)
     await device.closeApp()

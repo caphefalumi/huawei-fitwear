@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState } from "react"
-import { Animated, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native"
+import { useState } from "react"
+import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native"
 import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg"
 
 import { Palette as C } from "@/theme"
-
-const APolyline = Animated.createAnimatedComponent(Polyline)
-const ACircle = Animated.createAnimatedComponent(Circle)
 
 const CHART_HEIGHT = 124
 const GRID_INSET = 12
@@ -16,7 +13,8 @@ const GOAL_REACH_KG = 5
 
 /**
  * Weight line over three gridlines; the y-axis rounds to whole kilograms around the data, and
- * stretches to include the goal when it is near enough.
+ * stretches to include the goal when it is near enough. It is drawn still, as health apps draw
+ * trend charts: Home is opened many times a day, and a line that redraws on every visit is noise.
  */
 export function WeightChart({
   weights,
@@ -26,24 +24,6 @@ export function WeightChart({
   goalKg?: number | null
 }) {
   const [width, setWidth] = useState(0)
-  const draw = useRef(new Animated.Value(0)).current
-  const pulse = useRef(new Animated.Value(0)).current
-
-  useEffect(() => {
-    const t = Animated.timing(draw, { toValue: 1, duration: 900, useNativeDriver: false })
-    t.start()
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 1200, useNativeDriver: false }),
-        Animated.timing(pulse, { toValue: 0, duration: 0, useNativeDriver: false }),
-      ]),
-    )
-    loop.start()
-    return () => {
-      t.stop()
-      loop.stop()
-    }
-  }, [draw, pulse])
 
   if (weights.length === 0) {
     return (
@@ -52,10 +32,6 @@ export function WeightChart({
       </View>
     )
   }
-
-  const dashOffset = draw.interpolate({ inputRange: [0, 1], outputRange: [800, 0] })
-  const pulseR = pulse.interpolate({ inputRange: [0, 1], outputRange: [5, 12] })
-  const pulseOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] })
 
   const high = Math.max(...weights)
   const low = Math.min(...weights)
@@ -109,26 +85,17 @@ export function WeightChart({
                 </SvgText>
               </>
             ) : null}
-            <APolyline
+            <Polyline
               points={points.map((point) => `${point.x},${point.y}`).join(" ")}
               fill="none"
               stroke={C.accent}
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
-              strokeDasharray="800"
-              strokeDashoffset={dashOffset}
             />
             {points.slice(0, -1).map((point) => (
               <Circle key={`${point.x}`} cx={point.x} cy={point.y} r={3} fill={C.accentBorder} />
             ))}
-            <ACircle
-              cx={last.x}
-              cy={last.y}
-              r={pulseR}
-              fill={C.accentBorder}
-              opacity={pulseOpacity}
-            />
             <Circle
               cx={last.x}
               cy={last.y}

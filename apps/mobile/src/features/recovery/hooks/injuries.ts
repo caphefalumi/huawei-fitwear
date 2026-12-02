@@ -1,6 +1,7 @@
 import { create } from "zustand"
 
 import { dateKey } from "@/features/health"
+import { isRecord, keepForAccount } from "@/lib/storage/account-file"
 import { planNow, usePlanNow } from "@/lib/time/demo-clock"
 
 export type Joint =
@@ -175,7 +176,7 @@ type InjuriesState = {
   remove: (area: InjuryArea) => void
 }
 
-/** Session-scoped mock until injuries are stored on the server. */
+/** The user's injuries, kept on this device by `keepInjuries`. */
 export const useInjuries = create<InjuriesState>((set) => ({
   injuries: [],
   save: (injuries) => set({ injuries }),
@@ -188,6 +189,26 @@ export const useInjuries = create<InjuriesState>((set) => ({
   remove: (area) =>
     set((state) => ({ injuries: state.injuries.filter((injury) => injury.area !== area) })),
 }))
+
+const AREAS = new Set<unknown>(AREA_GROUPS.flatMap((group) => group.areas))
+const isDays = (value: unknown) => Number.isInteger(value) && (value as number) >= 0
+
+const isInjury = (value: unknown): value is Injury =>
+  isRecord(value) &&
+  AREAS.has(value.area) &&
+  typeof value.startDate === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value.startDate) &&
+  isDays(value.excludeDays) &&
+  isDays(value.lightDays) &&
+  (value.permanent === null || value.permanent === "exclude" || value.permanent === "light")
+
+/** Keeps the signed-in account's injuries on this device, across launches. */
+export const keepInjuries = (owner: string) =>
+  keepForAccount(useInjuries, owner, "injuries", ["injuries"], (saved) =>
+    Array.isArray(saved.injuries) && saved.injuries.every(isInjury)
+      ? { injuries: saved.injuries }
+      : {},
+  )
 
 export function useActiveInjuries(today?: string) {
   const now = dateKey(usePlanNow())

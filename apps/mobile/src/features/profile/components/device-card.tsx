@@ -56,7 +56,7 @@ export function WatchDeviceRow({
         ) : null}
         <View style={styles.state}>
           <View style={[styles.dot, connected && styles.dotOn, busy && styles.dotBusy]} />
-          <Text style={[styles.stateText, connected && styles.stateOn]} numberOfLines={1}>
+          <Text style={[styles.stateText, connected && styles.stateOn]} numberOfLines={2}>
             {hint ?? label}
           </Text>
         </View>
@@ -96,11 +96,12 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: "600", color: C.text },
   detail: { fontSize: 14, color: C.text },
-  state: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.track },
+  state: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 2 },
+  // Centred on the first line, so a hint that wraps keeps its dot by the first word.
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 5, backgroundColor: C.track },
   dotBusy: { backgroundColor: C.accentSoft },
   dotOn: { backgroundColor: C.accent },
-  stateText: { flexShrink: 1, fontSize: 13, color: C.textMuted },
+  stateText: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: C.textMuted },
   stateOn: { color: C.accent, fontWeight: "500" },
   chevron: { width: 16, height: 16 },
   cta: {

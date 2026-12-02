@@ -30,7 +30,7 @@ jest.mock("react-native-reanimated", () => {
     __esModule: true,
     default: { View: RNView },
     Keyframe,
-    Easing: { elastic: () => 0 },
+    Easing: { bezier: () => 0 },
   }
 })
 

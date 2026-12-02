@@ -13,6 +13,9 @@ jest.mock("@/features/meals/hooks/meals-hooks", () => ({
   },
   useMeals: jest.fn(),
 }))
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}))
 jest.mock("@/features/auth/hooks/auth-hooks", () => ({
   useAuth: () => ({ user: { id: "member-a" } }),
 }))

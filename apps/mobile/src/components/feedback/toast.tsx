@@ -1,11 +1,12 @@
 import { useEffect } from "react"
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native"
-import Animated, { Easing, Keyframe } from "react-native-reanimated"
+import Animated, { Keyframe } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { create } from "zustand"
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { EASE_OUT } from "@/theme/easing"
 import { Motion } from "@/theme/motion"
 
 export const TOAST_DURATION_MS = 5000
@@ -27,17 +28,17 @@ type ToastState = {
 
 let nextId = 1
 
-// Material snackbars fade and rise a short distance with an ease-out curve (no overshoot) and
-// leave faster than they arrive. Sliding in from off-screen with a spring reads as jumping.
+// Material snackbars fade and rise a short distance with no overshoot, and leave the way they
+// came, a little faster than they arrived. Both use ease-out: an ease-in exit starts slow.
 const RISE = 16
 const enterAnimation = new Keyframe({
   0: { opacity: 0, transform: [{ translateY: RISE }] },
-  100: { opacity: 1, transform: [{ translateY: 0 }], easing: Easing.out(Easing.cubic) },
+  100: { opacity: 1, transform: [{ translateY: 0 }], easing: EASE_OUT },
 }).duration(Motion.duration.base)
 const exitAnimation = new Keyframe({
   0: { opacity: 1, transform: [{ translateY: 0 }] },
-  100: { opacity: 0, transform: [{ translateY: RISE / 2 }], easing: Easing.in(Easing.quad) },
-}).duration(Motion.duration.fast)
+  100: { opacity: 0, transform: [{ translateY: RISE }], easing: EASE_OUT },
+}).duration(200)
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toast: null,

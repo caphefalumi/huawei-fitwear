@@ -12,6 +12,7 @@ export {
   injuryTitle,
   isActive,
   isWholeBody,
+  keepInjuries,
   phaseEnd,
   phaseOn,
   shortDate,

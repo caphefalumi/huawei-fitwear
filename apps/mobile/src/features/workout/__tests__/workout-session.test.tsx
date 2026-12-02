@@ -224,6 +224,33 @@ test("runs set by set with rest, then sums up and keeps the new reps", async () 
   expect(router.dismissTo).toHaveBeenCalledWith("/workout")
 })
 
+test("asks before finishing with sets left, and sums up only what was trained", async () => {
+  const routine = routineOn(planNow(), input)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const screen = await render(
+    <QueryClientProvider client={queryClient}>
+      <SessionScreen />
+    </QueryClientProvider>,
+  )
+  await screen.findByRole("header", { name: routine.exercises[0]!.name })
+  await fireEvent.press(screen.getByText("Done set"))
+
+  await fireEvent.press(screen.getByText("Finish"))
+  expect(screen.getByText("Finish workout?")).toBeTruthy()
+  await fireEvent.press(screen.getByText("Keep going"))
+  expect(screen.queryByText("Finish workout?")).toBeNull()
+  expect(screen.queryByText("Great work!")).toBeNull()
+
+  await fireEvent.press(screen.getByText("Finish"))
+  await fireEvent.press(screen.getAllByText("Finish").at(-1)!)
+  expect(screen.getByText("Great work!")).toBeTruthy()
+  expect(
+    screen.getByText(`You trained 1 of ${routine.exercises.length} exercises in ${routine.name}.`),
+  ).toBeTruthy()
+  await screen.unmount()
+  queryClient.clear()
+})
+
 test("autosaves progress after each set without leaving", async () => {
   const routine = routineOn(planNow(), input)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

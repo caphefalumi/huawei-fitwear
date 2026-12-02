@@ -10,13 +10,13 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
+  Keyframe,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -31,11 +31,11 @@ import { posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage, apiRequest } from "@/lib/api/client"
 import { planNow, usePlanNow } from "@/lib/time/demo-clock"
 import { Palette as C } from "@/theme"
+import { EASE_IN_OUT, EASE_OUT } from "@/theme/easing"
 import { Motion } from "@/theme/motion"
 
 import { writeWorkout } from "../api/workout-api"
 import {
-  EASE_OUT,
   ExerciseProgress,
   ExerciseThumb,
   glyphs,
@@ -78,6 +78,14 @@ import {
 
 const REST_EXTRA_SECONDS = 15
 const TICK_MS = 250
+
+// The finish badge is a rare, earned moment, so it may settle past full size once. It grows from
+// 0.8, not from nothing; Reduce Motion skips it, as it does every layout animation.
+const BADGE_ENTER = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.8 }] },
+  60: { opacity: 1, transform: [{ scale: 1.04 }], easing: EASE_OUT },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: EASE_IN_OUT },
+}).duration(Motion.duration.slow)
 
 export const formatClock = (totalSeconds: number) => {
   const seconds = Math.max(0, Math.ceil(totalSeconds))
@@ -297,6 +305,7 @@ function ActiveSession({
   )
   const [keepReps, setKeepReps] = useState(true)
   const [repeatExit, setRepeatExit] = useState<(() => void) | null>(null)
+  const [confirmingFinish, setConfirmingFinish] = useState(false)
   const [exitApproved, setExitApproved] = useState(false)
   // Shared with the watch, so either device's copy saves the same workout once.
   const [saveId, setSaveId] = useState(() => adopted?.session.id ?? Crypto.randomUUID())
@@ -847,6 +856,27 @@ function ActiveSession({
       </Screen>
     )
 
+  /** Sets neither logged nor in a skipped exercise. */
+  const setsLeft = slots.filter(
+    ({ index, set }) => !skipped.includes(index) && !logged[index]?.[set],
+  ).length
+  // Finishing with sets still to do asks first, as Hevy and Strong do and as the watch does.
+  const askFinish = () => (setsLeft ? setConfirmingFinish(true) : finish())
+  const finishDialog = (
+    <ConfirmDialog
+      visible={confirmingFinish}
+      title="Finish workout?"
+      message={`${setsLeft} ${setsLeft === 1 ? "set is" : "sets are"} not done yet. Sets you finished are kept.`}
+      cancelLabel="Keep going"
+      confirmLabel="Finish"
+      onCancel={() => setConfirmingFinish(false)}
+      onConfirm={() => {
+        setConfirmingFinish(false)
+        finish()
+      }}
+    />
+  )
+
   const exitDialog = (
     <ConfirmDialog
       visible={repeatExit !== null}
@@ -872,19 +902,18 @@ function ActiveSession({
         >
           <View style={styles.celebrate}>
             {/* The finish badge pops in and the results follow it, like Apple Fitness and Hevy. */}
-            <Animated.View
-              entering={ZoomIn.springify()
-                .damping(Motion.spring.enter.damping)
-                .stiffness(Motion.spring.enter.stiffness)}
-              style={styles.doneBadge}
-            >
+            <Animated.View entering={BADGE_ENTER} style={styles.doneBadge}>
               <SymbolView name={glyphs.check} size={30} tintColor={C.onAccent} />
             </Animated.View>
             <Text style={styles.celebrateTitle} accessibilityRole="header">
               {totalSets ? "Great work!" : "Workout ended"}
             </Text>
             <Text style={styles.celebrateSub}>
-              {totalSets ? `You finished ${routine.name}.` : "No sets were logged this time."}
+              {!totalSets
+                ? "No sets were logged this time."
+                : done.length < routine.exercises.length
+                  ? `You trained ${done.length} of ${routine.exercises.length} exercises in ${routine.name}.`
+                  : `You finished ${routine.name}.`}
             </Text>
           </View>
 
@@ -1180,7 +1209,7 @@ function ActiveSession({
       <TopBar
         title={routine.name}
         elapsed={formatClock((now - startedAt) / 1000)}
-        onFinish={finish}
+        onFinish={askFinish}
       />
       <View
         style={styles.progressArea}
@@ -1210,6 +1239,7 @@ function ActiveSession({
       </Footer>
       {exitDialog}
       {saveDialog}
+      {finishDialog}
     </View>
   )
 }

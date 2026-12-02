@@ -107,8 +107,8 @@ test("home does not invent a weight when there are no logs", async () => {
 
 test("home shows the real daily target, consumed and kcal left", async () => {
   const screen = await renderHome(readySummary)
-  expect(screen.getAllByText(/1540 kcal left/).length).toBeGreaterThan(0)
-  expect(screen.getByText(/650 consumed - 1540 kcal left of 2,190/)).toBeTruthy()
+  expect(screen.getAllByText(/1,540 kcal left/).length).toBeGreaterThan(0)
+  expect(screen.getByText(/650 consumed - 1,540 kcal left of 2,190/)).toBeTruthy()
   expect(screen.getByText("42 / 140 g")).toBeTruthy()
   expect(screen.queryByText("Complete profile")).toBeNull()
 })
@@ -136,5 +136,5 @@ test("home asks to complete the profile instead of showing targets", async () =>
   expect(screen.queryByText(/kcal left/)).toBeNull()
 
   fireEvent.press(screen.getByLabelText("Complete profile"))
-  expect(router.push).toHaveBeenCalledWith("/profile")
+  expect(router.push).toHaveBeenCalledWith("/body-profile")
 })

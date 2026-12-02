@@ -20,9 +20,6 @@ import { Palette as C } from "@/theme"
 
 import { exerciseLoops } from "../utils/exercise-loops"
 
-/** Strong ease-out for state changes; the built-in curves are too weak. */
-export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
-
 export const glyphs = {
   back: { ios: "chevron.left", android: "chevron_left", web: "chevron_left" },
   minus: { ios: "minus", android: "remove", web: "remove" },

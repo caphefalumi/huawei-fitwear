@@ -280,7 +280,7 @@ export function ReviewItemScreen() {
         ]}
       >
         <BackHeader
-          label={barcode ? "Capture" : "Search"}
+          label={existing ? "Meal" : barcode ? "Capture" : "Add food"}
           onPress={() => router.back()}
           actionLabel="Cancel"
           onAction={() => router.back()}

@@ -1,6 +1,7 @@
 import { create } from "zustand"
 
 import { useHealth, type Sex } from "@/features/health"
+import { keepForAccount, numberRecord } from "@/lib/storage/account-file"
 
 import type { CatalogExercise, MuscleGroup } from "../utils/catalog"
 import type { Experience } from "../utils/routines"
@@ -101,7 +102,7 @@ type TrainingWeightsState = Snapshot & {
   restore: (snapshot: Snapshot) => void
 }
 
-/** Session-scoped mock until training weights are stored on the server. */
+/** The user's strength level and own loads, kept on this device by `keepTrainingWeights`. */
 export const useTrainingWeights = create<TrainingWeightsState>((set, get) => ({
   level: null,
   custom: {},
@@ -120,6 +121,18 @@ export const useTrainingWeights = create<TrainingWeightsState>((set, get) => ({
   },
   restore: (snapshot) => set(snapshot),
 }))
+
+/** Keeps the signed-in account's level and loads on this device, across launches. */
+export const keepTrainingWeights = (owner: string) =>
+  keepForAccount(useTrainingWeights, owner, "training-weights", ["level", "custom"], (saved) => {
+    const custom = numberRecord(saved.custom, 0, 1000)
+    return {
+      ...(STRENGTH_LEVELS.some(({ level }) => level === saved.level)
+        ? { level: saved.level as StrengthLevel }
+        : {}),
+      ...(custom ? { custom } : {}),
+    }
+  })
 
 export type ExerciseLoad = { kg: number; suggested: number; custom: boolean }
 

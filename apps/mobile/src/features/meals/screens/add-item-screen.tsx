@@ -63,6 +63,10 @@ export function AddItemScreen() {
   const { matches, error: searchError, loading, retry } = useFoodSearch(query, true)
   const noMatch =
     !selected && query.trim().length > 0 && !loading && !searchError && matches.length === 0
+  const one = matches.length === 1
+  const countLabel = query.trim()
+    ? `${matches.length} ${one ? "match" : "matches"}`
+    : `${matches.length} ${one ? "food" : "foods"}`
 
   function selectFood(food: FoodEntry) {
     const portion = food.servingSize ?? (Number(amount) || 100)
@@ -130,7 +134,7 @@ export function AddItemScreen() {
       ]}
     >
       <BackHeader
-        label="Lunch"
+        label="Meal"
         onPress={() => router.back()}
         actionLabel="Cancel"
         onAction={() => router.back()}
@@ -138,7 +142,7 @@ export function AddItemScreen() {
 
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
-          {noMatch ? "Add Item" : "Add Item · Database"}
+          Add food
         </Text>
         <Text style={styles.subtitle}>
           {noMatch
@@ -196,7 +200,7 @@ export function AddItemScreen() {
         <>
           <SectionHeading
             title={query.trim() ? "Database results" : "Food database"}
-            actionLabel={`${matches.length} ${query.trim() ? "matches" : "foods"}`}
+            actionLabel={countLabel}
           />
 
           {matches.map((food) => (
@@ -309,7 +313,7 @@ export function AddItemScreen() {
             needed.
           </Text>
 
-          <Button label="Add Item" disabled={saving} busy={saving} onPress={handleAdd} />
+          <Button label="Add to meal" disabled={saving} busy={saving} onPress={handleAdd} />
         </>
       ) : null}
     </ScrollView>

@@ -63,18 +63,6 @@ jest.mock("@/features/meals/hooks/meals-hooks", () => ({ useMeals: jest.fn() }))
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
-jest.mock("react-native-reanimated", () => {
-  const { View } = require("react-native")
-  const fade = { duration: () => undefined }
-  return {
-    __esModule: true,
-    default: { View },
-    FadeIn: fade,
-    FadeOut: fade,
-    useReducedMotion: () => true,
-    Easing: { bezier: () => undefined },
-  }
-})
 jest.mock("expo-haptics", () => ({
   impactAsync: jest.fn(async () => undefined),
   notificationAsync: jest.fn(async () => undefined),

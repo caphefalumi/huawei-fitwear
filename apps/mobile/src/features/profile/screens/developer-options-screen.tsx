@@ -30,7 +30,7 @@ export function DeveloperOptionsScreen() {
 
   return (
     <Screen>
-      <BackHeader label="Profile" onPress={() => router.back()} />
+      <BackHeader label="Settings" onPress={() => router.back()} />
       <PageHeading
         title="Developer options"
         subtitle="Choose which developer tools appear in Profile."

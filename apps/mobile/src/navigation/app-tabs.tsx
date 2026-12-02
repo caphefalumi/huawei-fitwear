@@ -5,14 +5,14 @@ import { useEffect, useState } from "react"
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native"
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
-  withSequence,
-  withSpring,
   withTiming,
 } from "react-native-reanimated"
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { EASE_IN_OUT, EASE_OUT } from "@/theme/easing"
 
 type TabBarRenderer = NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 type TabBarProps = Parameters<TabBarRenderer>[0]
@@ -32,6 +32,9 @@ type TabDef = (typeof LEFT_TABS)[number]
 const BUBBLE_DURATION = 250
 const CONTENT_DURATION = 200
 const LABEL_HEIGHT = 15
+const LABEL_GAP = 4
+/** The capture button is small, so it needs a deeper press than a card to read as one. */
+const CAPTURE_PRESS_SCALE = 0.94
 const BUBBLE_INSET_X = 8
 const BUBBLE_HEIGHT = 44
 
@@ -47,22 +50,29 @@ function TabButton({
   onLayout: (e: LayoutChangeEvent) => void
 }) {
   const color = active ? C.accent : C.textMuted
+  const reduced = useReducedMotion()
   const progress = useSharedValue(active ? 1 : 0)
 
   useEffect(() => {
-    progress.value = withTiming(active ? 1 : 0, { duration: CONTENT_DURATION })
-  }, [active, progress])
+    const target = active ? 1 : 0
+    progress.set(
+      reduced ? target : withTiming(target, { duration: CONTENT_DURATION, easing: EASE_OUT }),
+    )
+  }, [active, progress, reduced])
 
+  // The label keeps its space and the icon slides down into it, so switching tabs moves only
+  // transforms and opacity, never the layout.
   const contentStyle = useAnimatedStyle(() => ({
-    opacity: 0.55 + 0.45 * progress.value,
-    transform: [{ scale: 0.96 + 0.04 * progress.value }],
+    opacity: 0.55 + 0.45 * progress.get(),
+    transform: [
+      { translateY: ((1 - progress.get()) * (LABEL_HEIGHT + LABEL_GAP)) / 2 },
+      { scale: 0.96 + 0.04 * progress.get() },
+    ],
   }))
 
   const labelStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    height: progress.value * LABEL_HEIGHT,
-    marginTop: progress.value * 4,
-    transform: [{ scale: 0.9 + 0.1 * progress.value }],
+    opacity: progress.get(),
+    transform: [{ scale: 0.9 + 0.1 * progress.get() }],
   }))
 
   return (
@@ -85,46 +95,35 @@ function TabButton({
 
 function AppTabBar({ state, emitter, navigateToTab, insets }: TabBarProps) {
   const activeName = state.routes[state.index]?.name
+  const reduced = useReducedMotion()
   const [layouts, setLayouts] = useState<Record<string, { x: number; width: number }>>({})
   const bubbleX = useSharedValue(0)
   const bubbleW = useSharedValue(0)
-  const pop = useSharedValue(1)
-  const ripple = useSharedValue(0)
+  const placed = useSharedValue(false)
 
   const target = activeName ? layouts[activeName] : undefined
   const targetX = target ? target.x + BUBBLE_INSET_X : null
   const targetW = target ? target.width - BUBBLE_INSET_X * 2 : null
 
+  // The pill moves across the bar, so it eases in and out. It appears in place the first time,
+  // and jumps under Reduce Motion. Width is safe to animate: the pill is absolute and empty.
   useEffect(() => {
-    if (targetX !== null && targetW !== null) {
-      bubbleX.value = withTiming(targetX, { duration: BUBBLE_DURATION })
-      bubbleW.value = withTiming(targetW, { duration: BUBBLE_DURATION })
+    if (targetX === null || targetW === null) return
+    if (reduced || !placed.get()) {
+      bubbleX.set(targetX)
+      bubbleW.set(targetW)
+      placed.set(true)
+      return
     }
-  }, [targetX, targetW, bubbleX, bubbleW])
+    const timing = { duration: BUBBLE_DURATION, easing: EASE_IN_OUT }
+    bubbleX.set(withTiming(targetX, timing))
+    bubbleW.set(withTiming(targetW, timing))
+  }, [targetX, targetW, bubbleX, bubbleW, placed, reduced])
 
   const bubbleStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: bubbleX.value }],
-    width: bubbleW.value,
+    transform: [{ translateX: bubbleX.get() }],
+    width: bubbleW.get(),
   }))
-
-  const popStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pop.value }],
-  }))
-
-  const rippleStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + ripple.value * 0.8 }],
-    opacity: 0.45 * (1 - ripple.value),
-  }))
-
-  function handleCapture() {
-    pop.value = withSequence(
-      withTiming(0.88, { duration: 90 }),
-      withSpring(1, { damping: 11, stiffness: 320 }),
-    )
-    ripple.value = 0
-    ripple.value = withTiming(1, { duration: 450 })
-    router.push("/capture")
-  }
 
   function renderTab(tab: TabDef) {
     const route = state.routes.find((item) => item.name === tab.name)
@@ -164,17 +163,17 @@ function AppTabBar({ state, emitter, navigateToTab, insets }: TabBarProps) {
       />
       {LEFT_TABS.map(renderTab)}
       <View style={styles.centerSlot}>
-        <Animated.View style={[styles.captureWrap, popStyle]}>
-          <Animated.View pointerEvents="none" style={[styles.ripple, rippleStyle]} />
+        <View style={styles.captureWrap}>
           <Pressable
             style={styles.capture}
             accessibilityLabel="Capture meal"
-            onPress={handleCapture}
+            pressScale={CAPTURE_PRESS_SCALE}
+            onPress={() => router.push("/capture")}
           >
             <View style={styles.plusHorizontal} />
             <View style={styles.plusVertical} />
           </Pressable>
-        </Animated.View>
+        </View>
       </View>
       {RIGHT_TABS.map(renderTab)}
     </View>
@@ -215,9 +214,10 @@ const styles = StyleSheet.create({
     height: 22,
   },
   label: {
+    height: LABEL_HEIGHT,
+    marginTop: LABEL_GAP,
     fontSize: 11,
     fontWeight: "500",
-    overflow: "hidden",
   },
   bubble: {
     position: "absolute",
@@ -231,15 +231,6 @@ const styles = StyleSheet.create({
     width: 72,
     height: 58,
     alignItems: "center",
-  },
-  ripple: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: C.accent,
   },
   captureWrap: {
     width: 60,

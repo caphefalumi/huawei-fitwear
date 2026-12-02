@@ -2,7 +2,6 @@ import { Image } from "expo-image"
 import { router, useFocusEffect, type Href } from "expo-router"
 import { useCallback, useEffect, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
-import Animated, { FadeInUp } from "react-native-reanimated"
 
 import { Card, PageHeading, Screen, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
@@ -11,7 +10,9 @@ import { injuryEffect, useActiveInjuries } from "@/features/recovery"
 import { usePlanNow } from "@/lib/time/demo-clock"
 import { Palette as C } from "@/theme"
 
+import { useWorkouts } from "../hooks/workout-hooks"
 import { usePlanInput, usePlanPreferences, useRoutines } from "../store/plan-preferences.store"
+import { useWorkoutLog } from "../store/workout-log.store"
 import { MUSCLE_GROUPS } from "../utils/muscle-groups"
 import { routineOn, type PlanInput, type Routine } from "../utils/routines"
 
@@ -86,6 +87,7 @@ function ExerciseRows({ routine }: { routine: Routine }) {
   )
 }
 
+// The plan is a tab opened many times a day, so its cards are simply there, with no entrance.
 export function WorkoutPlanScreen() {
   const { plan } = useHealth()
   const minutes = usePlanPreferences((state) => state.minutes)
@@ -102,6 +104,20 @@ export function WorkoutPlanScreen() {
     week.find(({ date }) => dateKey(date) === todayKey)!
   const isToday = dateKey(selected.date) === todayKey
   const shown = isToday ? today : selected.routine
+  // Today's routine shows as done once it is saved, as Fitbod and Apple Fitness mark it: from
+  // this run's log (on the planner's clock) or from the account's saved workouts.
+  const finished = useWorkoutLog((state) => state.finished)
+  const { sessions } = useWorkouts()
+  const doneToday =
+    isToday &&
+    shown.exercises.length > 0 &&
+    (finished.some((entry) => entry.date === todayKey && entry.routine === shown.name) ||
+      sessions.some(
+        (session) =>
+          session.completedAt !== null &&
+          session.sessionTitle === shown.name &&
+          dateKey(new Date(session.completedAt)) === todayKey,
+      ))
 
   // Tell the user what changed when they come back after editing their plan.
   const [toast, setToast] = useState<string | null>(null)
@@ -177,7 +193,7 @@ export function WorkoutPlanScreen() {
         </View>
 
         {injuries.length ? (
-          <Animated.View entering={FadeInUp.duration(220)}>
+          <View>
             <Pressable style={styles.recoveryCard} onPress={() => router.push("/injuries")}>
               <Image source={icons.shieldCheck} style={styles.recoveryIcon} contentFit="contain" />
               <View style={styles.recoveryCopy}>
@@ -187,7 +203,7 @@ export function WorkoutPlanScreen() {
                 </Text>
               </View>
             </Pressable>
-          </Animated.View>
+          </View>
         ) : null}
 
         <View style={styles.section}>
@@ -195,12 +211,12 @@ export function WorkoutPlanScreen() {
             title={
               isToday ? "Today" : selected.date.toLocaleDateString("en-US", { weekday: "long" })
             }
-            actionLabel="Plan Preferences"
+            actionLabel="Exercise preferences"
             onPress={() => router.push("/exercise-preferences")}
           />
-          <Animated.View entering={FadeInUp.delay(50).duration(220)}>
+          <View>
             <Pressable
-              accessibilityLabel={`${isToday ? "Current routine" : "Planned"}, ${summary(shown)}`}
+              accessibilityLabel={`${isToday ? "Current routine" : "Planned"}, ${summary(shown)}${doneToday ? ", done" : ""}`}
               accessibilityHint="Opens the routine"
               onPress={() => router.push(`/routine?date=${dateKey(selected.date)}`)}
             >
@@ -210,8 +226,10 @@ export function WorkoutPlanScreen() {
                     <Text style={styles.todayTitle}>{isToday ? "Current routine" : "Planned"}</Text>
                     <Text style={styles.cardSub}>{summary(shown)}</Text>
                   </View>
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeLabel}>{shortDate(selected.date).toUpperCase()}</Text>
+                  <View style={[styles.badge, doneToday && styles.badgeDone]}>
+                    <Text style={[styles.badgeLabel, doneToday && styles.badgeLabelDone]}>
+                      {doneToday ? "DONE ✓" : shortDate(selected.date).toUpperCase()}
+                    </Text>
                   </View>
                 </View>
                 <ExerciseRows routine={shown} />
@@ -220,17 +238,17 @@ export function WorkoutPlanScreen() {
                 ) : null}
                 {shown.exercises.length ? (
                   <Text style={styles.viewLink}>
-                    {isToday ? "View and start ›" : "View routine ›"}
+                    {isToday && !doneToday ? "View and start ›" : "View routine ›"}
                   </Text>
                 ) : null}
               </Card>
             </Pressable>
-          </Animated.View>
+          </View>
         </View>
 
         <View style={styles.section}>
           <SectionHeading title="Upcoming" />
-          <Animated.View entering={FadeInUp.delay(100).duration(220)}>
+          <View>
             <Pressable
               accessibilityLabel={`Next routine, ${summary(next)}`}
               accessibilityHint="Opens the routine"
@@ -253,12 +271,12 @@ export function WorkoutPlanScreen() {
                 <Text style={styles.viewLink}>View routine ›</Text>
               </Card>
             </Pressable>
-          </Animated.View>
+          </View>
         </View>
 
         <View style={styles.section}>
           <SectionHeading title="Browse muscle groups" actionLabel="6 groups" />
-          <Animated.View entering={FadeInUp.delay(150).duration(220)}>
+          <View>
             <View style={styles.groups}>
               {MUSCLE_GROUPS.map(({ group, icon }) => (
                 <Pressable
@@ -271,7 +289,7 @@ export function WorkoutPlanScreen() {
                 </Pressable>
               ))}
             </View>
-          </Animated.View>
+          </View>
         </View>
       </Screen>
       {toast ? (
@@ -414,6 +432,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "600",
     color: C.accent,
+  },
+  badgeDone: {
+    backgroundColor: C.accent,
+  },
+  badgeLabelDone: {
+    color: C.onAccent,
   },
   divider: {
     height: 1,

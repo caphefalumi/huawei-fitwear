@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Text, View } from "react-native"
 
 import { FetchErrorState, LoadingSkeleton } from "@/components/feedback/fetch-states"
+import { BackHeader, PageHeading, Screen } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { useAuth } from "@/features/auth"
 import { apiErrorMessage } from "@/lib/api/client"
@@ -27,19 +28,14 @@ export function MealDetailScreen({ logId, onBack }: { logId?: string; onBack: ()
   const unavailableOffline = offline || detailQuery.fetchStatus === "paused"
 
   if (logId && !saved && !loaded) {
+    const deleted =
+      detailQuery.error instanceof Error &&
+      "status" in detailQuery.error &&
+      detailQuery.error.status === 404
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: C.background,
-          padding: 32,
-          justifyContent: "center",
-          gap: 16,
-        }}
-      >
-        <Text accessibilityRole="header" style={{ color: C.text, fontSize: 20, fontWeight: "600" }}>
-          Meal
-        </Text>
+      <Screen>
+        <BackHeader label="Meals" onPress={onBack} />
+        <PageHeading title="Meal" />
         {!unavailableOffline && (waitingForHistory || detailQuery.isLoading) ? (
           <LoadingSkeleton label="Loading meal" rows={3} />
         ) : null}
@@ -47,37 +43,25 @@ export function MealDetailScreen({ logId, onBack }: { logId?: string; onBack: ()
           <FetchErrorState
             title="Meal unavailable offline"
             message="This meal isn't saved on this device. Reconnect to load it."
-            onBack={onBack}
           />
+        ) : deleted ? (
+          // Trying again cannot bring back a deleted meal.
+          <FetchErrorState title="Meal not found" message="This meal was deleted." />
         ) : error ? (
           <FetchErrorState
-            title={
-              detailQuery.error instanceof Error &&
-              "status" in detailQuery.error &&
-              detailQuery.error.status === 404
-                ? "Meal not found"
-                : "Could not load this meal"
-            }
+            title="Could not load this meal"
             message={error}
             retrySuccessMessage="Meal loaded."
             onRetry={async () => {
               await refetchThrowing(() => detailQuery.refetch())
             }}
             retrying={detailQuery.isFetching}
-            onBack={onBack}
           />
         ) : null}
         {!unavailableOffline && !error && !waitingForHistory && !detailQuery.isLoading ? (
-          <FetchErrorState
-            title="Meal unavailable"
-            message="This meal could not be found."
-            onBack={onBack}
-          />
+          <FetchErrorState title="Meal unavailable" message="This meal could not be found." />
         ) : null}
-        <Pressable onPress={onBack}>
-          <Text style={{ color: C.accent }}>Back</Text>
-        </Pressable>
-      </View>
+      </Screen>
     )
   }
 

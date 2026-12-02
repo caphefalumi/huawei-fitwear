@@ -1,13 +1,23 @@
-import { useEffect, useRef } from "react"
-import { Animated, StyleSheet, Text, View } from "react-native"
+import { useEffect } from "react"
+import { StyleSheet, Text, View } from "react-native"
+import Animated, {
+  useAnimatedProps,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated"
 import Svg, { Circle } from "react-native-svg"
 
 import { Palette as C } from "@/theme"
+import { EASE_OUT } from "@/theme/easing"
 
 /** Ring frame size from Figma (node 4:3836, "Nutrition" body). */
 const SIZE = 112
 const R = 46
 const LEN = 2 * Math.PI * R
+
+/** Long enough to read as the day filling up, as Apple Fitness rings do; data, not UI chrome. */
+const FILL_MS = 600
 
 const ACircle = Animated.createAnimatedComponent(Circle)
 
@@ -21,28 +31,21 @@ export function NutritionRing({
   over?: boolean
   progress: number
 }) {
-  const anim = useRef(new Animated.Value(0)).current
   const fill = Math.max(0, Math.min(1, progress))
+  const reduced = useReducedMotion()
+  const shown = useSharedValue(0)
 
+  // Fills once when Home first appears, then moves from where it is when a meal changes it.
   useEffect(() => {
-    anim.setValue(0)
-    const t = Animated.timing(anim, {
-      toValue: 1,
-      duration: 900,
-      useNativeDriver: false,
-    })
-    t.start()
-    return () => t.stop()
-  }, [anim, fill])
+    shown.set(reduced ? fill : withTiming(fill, { duration: FILL_MS, easing: EASE_OUT }))
+  }, [fill, reduced, shown])
 
-  const dashOffset = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [LEN, LEN * (1 - fill)],
-  })
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: LEN * (1 - shown.get()) }))
 
   return (
     <View style={styles.ring}>
-      <Svg width={SIZE} height={SIZE}>
+      {/* Turned a quarter so the arc starts at 12 o'clock, as Apple's rings do. */}
+      <Svg width={SIZE} height={SIZE} style={styles.fromTop}>
         <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke={C.card} strokeWidth={10} />
         <ACircle
           cx={SIZE / 2}
@@ -53,13 +56,11 @@ export function NutritionRing({
           strokeWidth={10}
           strokeLinecap="round"
           strokeDasharray={LEN}
-          strokeDashoffset={dashOffset}
-          rotation="-90"
-          origin={`${SIZE / 2}, ${SIZE / 2}`}
+          animatedProps={arc}
         />
       </Svg>
       <View style={styles.center}>
-        <Text style={styles.value}>{kcal}</Text>
+        <Text style={styles.value}>{kcal.toLocaleString("en-US")}</Text>
         <Text style={styles.label}>{over ? "kcal over" : "kcal left"}</Text>
       </View>
     </View>
@@ -72,6 +73,9 @@ const styles = StyleSheet.create({
     height: SIZE,
     alignItems: "center",
     justifyContent: "center",
+  },
+  fromTop: {
+    transform: [{ rotate: "-90deg" }],
   },
   center: {
     position: "absolute",

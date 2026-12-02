@@ -1,8 +1,7 @@
 import * as Haptics from "expo-haptics"
 import { SymbolView, type SymbolViewProps } from "expo-symbols"
-import { StyleSheet, Text, View } from "react-native"
+import { StyleSheet, Text } from "react-native"
 import Animated, {
-  Easing,
   interpolate,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -14,11 +13,10 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets"
 
 import { Palette as C } from "@/theme"
+import { EASE_OUT } from "@/theme/easing"
 
 /** How far a row must be dragged before letting go commits the action. */
 export const SWIPE_COMMIT = 80
-
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 
 const tick = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
 
@@ -72,18 +70,21 @@ export function SwipeAction({
     ],
   }))
 
+  // Shown only while the row moves: at rest its colour would fringe the row's rounded corners.
+  const fillStyle = useAnimatedStyle(() => ({ opacity: translation.get() === 0 ? 0 : 1 }))
+
   // The row exposes edit and delete as accessibility actions, so this is decoration.
   return (
-    <View
+    <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.fill, { backgroundColor: color }, side === "right" && styles.end]}
+      style={[styles.fill, { backgroundColor: color }, side === "right" && styles.end, fillStyle]}
     >
       <Animated.View style={[styles.icon, iconStyle]}>
         <SymbolView name={icon} size={22} tintColor={C.onAccent} />
         <Text style={styles.label}>{label}</Text>
       </Animated.View>
-    </View>
+    </Animated.View>
   )
 }
 

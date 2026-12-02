@@ -1,23 +1,39 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
   Keyboard,
   Modal,
   Pressable as ScrimPressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native"
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+  usePanGesture,
+} from "react-native-gesture-handler"
 import { KeyboardAvoidingView } from "react-native-keyboard-controller"
-import { useReducedMotion } from "react-native-reanimated"
+import Animated, {
+  cancelAnimation,
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { scheduleOnRN } from "react-native-worklets"
 
 import { CloseButton } from "@/components/ui/close-button"
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { EASE_OUT } from "@/theme/easing"
+import { Motion } from "@/theme/motion"
 
 type SheetProps = {
   visible: boolean
@@ -27,35 +43,129 @@ type SheetProps = {
   children: ReactNode
 }
 
-/** Bottom overlay matching the Figma "Input sheet" frames (scrim + white card). */
+/** Where a flick would come to rest: Apple's exponential decay, as UIScrollView projects it. */
+function project(velocity: number) {
+  "worklet"
+  const rate = 0.998
+  return ((velocity / 1000) * rate) / (1 - rate)
+}
+
+/** Past the top the sheet follows less and less, instead of stopping dead. */
+function rubberband(overshoot: number, dimension: number) {
+  "worklet"
+  const constant = 0.55
+  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot))
+}
+
+/** A flick or a drag that would carry the sheet this far down closes it. */
+const DISMISS_FRACTION = 0.4
+/** Closing is quicker than opening: the user has finished with it. */
+const CLOSE = { duration: 250, dampingRatio: 1, overshootClamping: true }
+
+/**
+ * Bottom sheet over a scrim, matching the Figma "Input sheet" frames. It rises from the bottom
+ * edge and can be dragged down by its header to close, as iOS and Android sheets can, and the
+ * scrim follows its position. Under Reduce Motion it fades instead of sliding.
+ */
 export function Sheet({ visible, title, onClose, onDismiss, children }: SheetProps) {
   const insets = useSafeAreaInsets()
-  const reducedMotion = useReducedMotion()
-  const [appearance] = useState(() => new Animated.Value(reducedMotion ? 1 : 0))
+  const reduced = useReducedMotion()
+  const { height: windowHeight } = useWindowDimensions()
   const [presented, setPresented] = useState(visible)
   const dismissCallback = useRef(onDismiss)
+  const closeCallback = useRef(onClose)
+  const shown = useRef(visible)
   const content = useRef({ title, children })
   useEffect(() => {
     dismissCallback.current = onDismiss
+    closeCallback.current = onClose
+    shown.current = visible
     if (visible) content.current = { title, children }
-  }, [onDismiss, visible, title, children])
+  }, [onDismiss, onClose, visible, title, children])
+
+  /** How far below its resting place the sheet is; it starts below the screen. */
+  const offset = useSharedValue(reduced ? 0 : windowHeight)
+  const height = useSharedValue(0)
+  /** Opacity for Reduce Motion, where the sheet fades rather than slides. */
+  const fade = useSharedValue(reduced ? 0 : 1)
+  const start = useSharedValue(0)
+  const releaseVelocity = useSharedValue(0)
+  const waitingForLayout = useRef(false)
 
   useEffect(() => {
-    if (visible) setPresented(true)
-    const animation = Animated.timing(appearance, {
-      toValue: visible ? 1 : 0,
-      duration: reducedMotion ? 0 : visible ? 220 : 160,
-      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
-      useNativeDriver: true,
-    })
-    animation.start(({ finished }) => {
-      if (finished && !visible) {
-        setPresented(false)
-        dismissCallback.current?.()
+    const finish = () => {
+      setPresented(false)
+      dismissCallback.current?.()
+    }
+    if (visible) {
+      setPresented(true)
+      if (reduced) {
+        offset.set(0)
+        fade.set(withTiming(1, { duration: Motion.duration.base, easing: EASE_OUT }))
+      } else if (height.get() > 0) {
+        // Reopened while closing: it turns around from where it is.
+        offset.set(withSpring(0, Motion.spring.settle))
+      } else {
+        waitingForLayout.current = true
       }
+      return
+    }
+    const done = (finished?: boolean) => {
+      "worklet"
+      if (finished) scheduleOnRN(finish)
+    }
+    if (reduced) {
+      fade.set(withTiming(0, { duration: Motion.duration.fast, easing: EASE_OUT }, done))
+      return
+    }
+    // A drag that closed the sheet hands its speed on, so it leaves the finger without a seam.
+    const velocity = releaseVelocity.get()
+    releaseVelocity.set(0)
+    offset.set(withSpring(height.get() || windowHeight, { ...CLOSE, velocity }, done))
+  }, [visible, reduced, offset, fade, height, releaseVelocity, windowHeight])
+
+  const requestClose = () => {
+    closeCallback.current()
+    // The owner may keep the sheet open, for example to ask about unsaved changes first; then
+    // it springs back into place.
+    requestAnimationFrame(() => {
+      if (shown.current) offset.set(withSpring(0, Motion.spring.sheet))
     })
-    return () => animation.stop()
-  }, [appearance, reducedMotion, visible])
+  }
+
+  const drag = usePanGesture({
+    // Dragging stays under Reduce Motion: the user is the one moving the sheet.
+    enabled: visible,
+    activeOffsetY: [-10, 10],
+    onActivate: () => {
+      cancelAnimation(offset)
+      start.set(offset.get())
+    },
+    onUpdate: (event) => {
+      const next = start.get() + event.translationY
+      offset.set(next >= 0 ? next : rubberband(next, Math.max(1, height.get())))
+    },
+    onDeactivate: (event) => {
+      const projected = offset.get() + project(event.velocityY)
+      if (!event.canceled && projected > height.get() * DISMISS_FRACTION) {
+        releaseVelocity.set(event.velocityY)
+        scheduleOnRN(requestClose)
+      } else {
+        offset.set(withSpring(0, { ...Motion.spring.sheet, velocity: event.velocityY }))
+      }
+    },
+  })
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    opacity: fade.get(),
+    transform: [{ translateY: offset.get() }],
+  }))
+  // One source of truth: the scrim is exactly as faded as the sheet is lowered, even mid-drag.
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity:
+      fade.get() *
+      interpolate(offset.get(), [0, Math.max(1, height.get())], [1, 0], Extrapolation.CLAMP),
+  }))
 
   const displayed = visible ? { title, children } : content.current
 
@@ -74,10 +184,11 @@ export function Sheet({ visible, title, onClose, onDismiss, children }: SheetPro
         if (visible) onClose()
       }}
     >
-      <View style={styles.backdrop} pointerEvents={visible ? "auto" : "none"}>
+      {/* A modal is its own window on Android, so gestures need their own root inside it. */}
+      <GestureHandlerRootView style={styles.backdrop} pointerEvents={visible ? "auto" : "none"}>
         <Animated.View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.scrim, { opacity: appearance }]}
+          style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}
         />
         <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.keyboardArea}>
           <ScrimPressable
@@ -89,28 +200,27 @@ export function Sheet({ visible, title, onClose, onDismiss, children }: SheetPro
           <Animated.View
             accessibilityViewIsModal
             onAccessibilityEscape={onClose}
-            style={[
-              styles.sheet,
-              {
-                paddingBottom: 20 + insets.bottom,
-                opacity: appearance,
-                transform: [
-                  {
-                    translateY: appearance.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [24, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
+            onLayout={(event) => {
+              const measured = event.nativeEvent.layout.height
+              height.set(measured)
+              if (!waitingForLayout.current) return
+              waitingForLayout.current = false
+              offset.set(measured)
+              offset.set(withSpring(0, Motion.spring.settle))
+            }}
+            style={[styles.sheet, { paddingBottom: 20 + insets.bottom }, sheetStyle]}
           >
-            <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.title}>
-                {displayed.title}
-              </Text>
-              <CloseButton label={`Close ${displayed.title}`} onPress={onClose} />
-            </View>
+            <GestureDetector gesture={drag}>
+              <View style={styles.dragArea}>
+                <View style={styles.grabber} />
+                <View style={styles.header}>
+                  <Text accessibilityRole="header" style={styles.title}>
+                    {displayed.title}
+                  </Text>
+                  <CloseButton label={`Close ${displayed.title}`} onPress={onClose} />
+                </View>
+              </View>
+            </GestureDetector>
             <ScrollView
               style={styles.scroll}
               contentContainerStyle={styles.scrollContent}
@@ -121,7 +231,7 @@ export function Sheet({ visible, title, onClose, onDismiss, children }: SheetPro
             </ScrollView>
           </Animated.View>
         </KeyboardAvoidingView>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   )
 }
@@ -195,8 +305,19 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 24,
-    paddingTop: 24,
+    paddingTop: 8,
     gap: 14,
+  },
+  /** The grabber and title: the part of the sheet that can be dragged. */
+  dragArea: {
+    gap: 10,
+  },
+  grabber: {
+    alignSelf: "center",
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: C.border,
   },
   header: {
     flexDirection: "row",
