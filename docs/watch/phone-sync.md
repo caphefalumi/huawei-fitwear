@@ -78,9 +78,10 @@ The schema follows the `buf` STANDARD lint rules: a versioned package
 
 ## Pairing and security
 
-The watch requires an encrypted link for its characteristic and that characteristic's
-subscription (`BleGattServerService.ets`), so the system pairs the two devices on the first
-connection. Neither app encrypts anything itself. On top of that, each side remembers the other:
+The link is not encrypted and the devices do not bond at the Bluetooth level. An encrypted
+characteristic made the phone start system pairing, and a watch with no phone paired hands that to
+its own setup screen, which waits for Huawei Health and times out, so the connection never
+completed. Each side remembers the other instead:
 
 - The watch pairs with one phone. It asks the wearer about the first one, saves its ID and name,
   and accepts that ID from then on. Any other phone is refused as `paired-elsewhere`.
@@ -96,11 +97,9 @@ forget on the other device.
 
 Limits:
 
-- Pairing does not require a matching code (`readEncrypted`, not `readEncryptedMitm`), so it
-  protects against someone listening, not against someone in the middle while the devices pair.
-- Any device may pair with the watch at the Bluetooth level. The phone ID is what keeps its app
-  data from others, and the wearer's answer is what admits a first phone.
-- Unpairing in the watch app does not remove the system's Bluetooth pairing.
+- Nothing is encrypted, so someone in range with a BLE tool could read what is sent.
+- Any device may connect to the watch. The phone ID is what keeps its app data from others, and
+  the wearer's answer is what admits a first phone.
 
 ## Rep counts
 
@@ -237,7 +236,7 @@ got the MTU event.
 | 11 | Kill the phone app mid-workout and reopen it.                      | The session resumes with the watch's sets.                          |
 | 12 | Leave the watch app after a set, then return.                      | It is paused and asks whether to continue; the phone stays in step. |
 | 13 | Build the watch with another `SYNC_VERSION` than the phone's. | The phone asks for an update, and nothing syncs. |
-| 14 | Connect for the first time. | Pairing completes, then the watch asks about the phone. |
+| 14 | Connect for the first time. | The watch asks about the phone, with no system pairing prompt. |
 | 15 | Close both apps and open them again. | They connect with no prompt. |
 | 16 | With a phone paired, connect a second phone. | The second says the watch is paired elsewhere; no prompt on the watch. |
 | 17 | Unpair on the watch while connected, then connect another phone. | The first stops connecting; the watch asks about the second. |

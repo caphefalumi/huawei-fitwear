@@ -186,14 +186,11 @@ export class BleGattServerService {
 
   private setupGattServerAndAdvertise(): void {
     try {
-      // Pairs the two devices and encrypts the link before anything is read or written.
-      const encrypted: ble.GattPermissions = { readEncrypted: true, writeEncrypted: true };
       const cccDesc: ble.BLEDescriptor = {
         serviceUuid: SERVICE_UUID,
         characteristicUuid: CHAR_MESSAGE_UUID,
         descriptorUuid: DESC_CCC_UUID,
         descriptorValue: this.cccBuffer,
-        permissions: encrypted,
       };
       const messageChar: ble.BLECharacteristic = {
         serviceUuid: SERVICE_UUID,
@@ -206,7 +203,6 @@ export class BleGattServerService {
           read: true,
           notify: true,
         },
-        permissions: encrypted,
       };
       const gattService: ble.GattService = {
         serviceUuid: SERVICE_UUID,
