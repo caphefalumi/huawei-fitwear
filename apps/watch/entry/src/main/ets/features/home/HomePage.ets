@@ -564,7 +564,11 @@ struct HomePage {
     if (this.link.state === LinkState.CONNECTED) {
       return this.link.phoneName || 'Phone';
     }
-    return this.link.state === LinkState.OFF ? 'Tap to connect' : 'Searching';
+    if (this.link.state !== LinkState.OFF) {
+      return 'Searching';
+    }
+    // The wearer turns it on in the watch's settings; the next tap tries again.
+    return this.link.bluetoothOff ? 'Bluetooth is off' : 'Tap to connect';
   }
 
   @Builder

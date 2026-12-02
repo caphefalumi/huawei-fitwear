@@ -20,6 +20,8 @@ const TAG: string = 'PhoneLink';
 /** How long a session or food message waits for the phone's ack, doubling on each try. */
 const ACK_MS: number = 2000;
 const ACK_MAX_MS: number = 30000;
+/** The `@ohos.bluetooth` error code for Bluetooth turned off. */
+const BLUETOOTH_DISABLED: number = 2900003;
 
 interface Awaiting {
   id: number;
@@ -60,6 +62,8 @@ export class PhoneLink {
   @Trace state: LinkState = LinkState.OFF;
   /** The name the current phone gave itself; empty if it gave none. */
   @Trace phoneName: string = '';
+  /** Bluetooth was off when the link last tried to start; the next start tries again. */
+  @Trace bluetoothOff: boolean = false;
   private handlers: PhoneLinkHandlers | undefined = undefined;
   private service: BleGattServerService | undefined = undefined;
   private readonly background: BackgroundLink = new BackgroundLink();
@@ -80,11 +84,13 @@ export class PhoneLink {
       return;
     }
     this.handlers = handlers;
+    this.bluetoothOff = false;
     const listener: BleGattServerListener = {
       onStatus: (text: string): void => {
         // The service has given up after an error: start() tries again.
         if (text.startsWith('Adv Err') || text.startsWith('BLE Err')) {
           this.stop();
+          this.bluetoothOff = text.endsWith(`: ${BLUETOOTH_DISABLED}`);
         }
       },
       onConnection: (deviceId: string): void => this.onConnection(deviceId),
