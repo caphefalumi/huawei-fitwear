@@ -1,11 +1,16 @@
-import { File, Paths } from "expo-file-system"
 import { useEffect } from "react"
-import { Platform } from "react-native"
 import { create } from "zustand"
 
 import { useAuth } from "@/features/auth"
 import { useHealth, type Sex } from "@/features/health"
 import { useInjuries } from "@/features/recovery"
+import {
+  isStringList,
+  keepForAccount,
+  numberRecord,
+  readAccountFile,
+  writeAccountFile,
+} from "@/lib/storage/account-file"
 import { usePlanNow } from "@/lib/time/demo-clock"
 
 import {
@@ -54,16 +59,9 @@ type PlanPreferencesState = Snapshot & {
 }
 
 const without = (keys: string[], key: string) => keys.filter((other) => other !== key)
-const storageKey = (owner: string) => `workout-routines-${encodeURIComponent(owner)}.json`
+const ROUTINES_FILE = "workout-routines"
 const readRoutines = (owner: string): Record<string, Routine> => {
-  const key = storageKey(owner)
-  const text =
-    Platform.OS === "web"
-      ? globalThis.localStorage?.getItem(key)
-      : (() => {
-          const file = new File(Paths.document, key)
-          return file.exists ? file.textSync() : null
-        })()
+  const text = readAccountFile(owner, ROUTINES_FILE)
   if (!text) return {}
   const data: unknown = JSON.parse(text)
   if (
@@ -99,26 +97,10 @@ const readRoutines = (owner: string): Record<string, Routine> => {
     throw new Error("Invalid saved routines")
   return data as Record<string, Routine>
 }
-const writeRoutines = (owner: string, routines: Record<string, Routine>) => {
-  const key = storageKey(owner)
-  const data = JSON.stringify(routines)
-  if (Platform.OS === "web") {
-    if (!globalThis.localStorage) throw new Error("Storage is unavailable")
-    globalThis.localStorage.setItem(key, data)
-  } else {
-    const saved = new File(Paths.document, key)
-    const temporary = new File(Paths.document, `${key}.part`)
-    try {
-      temporary.create({ overwrite: true })
-      temporary.writeSync(data)
-      temporary.moveSync(saved, { overwrite: true })
-    } finally {
-      if (temporary.uri !== saved.uri && temporary.exists) temporary.delete()
-    }
-  }
-}
+const writeRoutines = (owner: string, routines: Record<string, Routine>) =>
+  writeAccountFile(owner, ROUTINES_FILE, JSON.stringify(routines))
 
-/** Planner settings and locally persisted, account-scoped routine edits. */
+/** Planner settings and account-scoped routine edits, both kept on this device. */
 export const usePlanPreferences = create<PlanPreferencesState>((set, get) => ({
   minutes: 45,
   emphasis: null,
@@ -183,6 +165,33 @@ export const usePlanPreferences = create<PlanPreferencesState>((set, get) => ({
   restore: (snapshot) => set(snapshot),
   dismissHint: () => set({ hintDismissed: true }),
 }))
+
+/** Keeps the planner settings of the signed-in account on this device, across launches. */
+export const keepPlanPreferences = (owner: string) =>
+  keepForAccount(
+    usePlanPreferences,
+    owner,
+    "workout-preferences",
+    ["minutes", "emphasis", "experience", "repTargets", "likes", "dislikes", "hintDismissed"],
+    (saved) => {
+      const repTargets = numberRecord(saved.repTargets, 1, 999)
+      return {
+        ...(SESSION_MINUTES.includes(saved.minutes as number)
+          ? { minutes: saved.minutes as number }
+          : {}),
+        ...(EMPHASES.includes(saved.emphasis as Emphasis)
+          ? { emphasis: saved.emphasis as Emphasis }
+          : {}),
+        ...(EXPERIENCES.includes(saved.experience as Experience)
+          ? { experience: saved.experience as Experience }
+          : {}),
+        ...(repTargets ? { repTargets } : {}),
+        ...(isStringList(saved.likes) ? { likes: saved.likes } : {}),
+        ...(isStringList(saved.dislikes) ? { dislikes: saved.dislikes } : {}),
+        ...(typeof saved.hintDismissed === "boolean" ? { hintDismissed: saved.hintDismissed } : {}),
+      }
+    },
+  )
 
 /** The planner input from the user's current settings. */
 export function usePlanInput(): PlanInput {
