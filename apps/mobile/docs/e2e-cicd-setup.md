@@ -26,7 +26,7 @@ flowchart TB
     Trigger[schedule / workflow_dispatch] --> Prepare[Decide APK source]
     Prepare -->|rebuild_apk true| Build[build job — Gradle release APK]
     Prepare -->|rebuild_apk false| Fetch[Reuse prior release APK]
-    Build --> Art[Artifact fitwear-release-apk]
+    Build --> Art[Artifact app-release.apk]
     Fetch --> Art
     Art --> E2E[Android E2E]
     E2E --> Summary[Job summary + artifacts]
@@ -67,7 +67,7 @@ Not used by the E2E pipeline (E2E builds or reuses a **release** APK on Linux).
 
 **Concurrency:** Group `mobile-e2e-dedicated-account`, `cancel-in-progress: false` so only one E2E run uses the dedicated account at a time.
 
-**Permissions:** `contents: read`, `actions: write` (needed to download `fitwear-release-apk` from prior successful runs).
+**Permissions:** `contents: read`, `actions: write` (needed to download `app-release.apk` from prior successful runs).
 
 ---
 
@@ -96,13 +96,13 @@ Long-lived feature branches use git diff from the **last successful build SHA** 
 - Expo prebuild Android with `EXPO_PUBLIC_API_URL=https://fitwear.tm-project.id.vn/`.
 - Gradle `assembleRelease` for `x86_64` (`-PreactNativeArchitectures=x86_64`), with minification disabled.
 - Release builds can upload maps and native symbols to PostHog. Install `posthog-cli` on the build worker and set `POSTHOG_CLI_API_KEY` and `POSTHOG_CLI_PROJECT_ID` (and `POSTHOG_CLI_HOST` for a non-default region). Builds without upload credentials do not run the upload hooks. Enable exception autocapture in the PostHog project and provide `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` and `EXPO_PUBLIC_POSTHOG_HOST` at bundle time to report crashes.
-- Upload artifact **`fitwear-release-apk`** (`app-release.apk`).
+- Upload artifact **`app-release.apk`** (`app-release.apk`).
 
 ## Job 2b: `fetch-apk` (when `rebuild_apk != true`)
 
-1. Download `fitwear-release-apk` from the last **successful** `mobile-e2e.yml` run on the **current branch**.
+1. Download `app-release.apk` from the last **successful** `mobile-e2e.yml` run on the **current branch**.
 2. On failure, fall back to last successful run on **`main`**.
-3. Re-upload as `fitwear-release-apk` for this workflow run.
+3. Re-upload as `app-release.apk` for this workflow run.
 
 ---
 
@@ -148,7 +148,7 @@ Requires secrets: `MAESTRO_TEST_EMAIL` (mapped to `E2E_TEST_EMAIL`), `CLOUDFLARE
 
 | Step | Role |
 | --- | --- |
-| **Upload recordings / artifacts** | Test MP4s and the full `e2e-artifacts/` (attempt-suffixed names) |
+| **Upload recordings / artifacts** | All tests, one MP4 and the full `e2e-artifacts/` (attempt-suffixed names) |
 | **Publish E2E results** | Parses `e2e-artifacts/junit.xml` → GitHub **job summary** (test table, failure details, recording links) |
 | **Require passing E2E run and valid JUnit** | Fails if `E2E_EXIT_CODE` is non-zero or the JUnit report is missing or empty |
 
@@ -239,9 +239,9 @@ gh workflow run mobile-e2e.yml -f force_rebuild=true
 
 | Name                              | Contents                                 |
 | --------------------------------- | ---------------------------------------- |
-| `fitwear-release-apk`             | `app-release.apk` (build or reused)      |
+| `app-release.apk`             | `app-release.apk` (build or reused)      |
 | `mobile-e2e-artifacts-<attempt>` | JUnit, report.json, screenshots, traces |
-| `fitwear-e2e-recording-<attempt>` | Test MP4s                  |
+| `fitwear-e2e-recording-<attempt>.mp4` | All tests, one MP4                  |
 
 Job summary links to artifact URLs when upload steps succeed.
 

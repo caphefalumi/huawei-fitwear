@@ -139,6 +139,6 @@ test(
     await press(screen, /^Sign out$/)
     await waitVisible(byText(screen, "Sign out?"), 10000)
     await tapAcrossModal(screen.getByText(/^Sign out$/, { visible: true }).last())
-    await waitVisible(byText(screen, "Explore the app"), 30000)
+    await waitVisible(byText(screen, "Hi, welcome back."), 30000)
   },
 )
