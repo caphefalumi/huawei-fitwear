@@ -74,9 +74,8 @@ export function MealRow({
           <SwipeAction
             translation={translation}
             side="left"
-            color={C.text}
+            color={C.textMuted}
             icon={swipeGlyphs.edit}
-            label="Edit"
           />
         )}
         renderRightActions={(_progress, translation) => (
@@ -85,7 +84,6 @@ export function MealRow({
             side="right"
             color={C.accent}
             icon={swipeGlyphs.trash}
-            label="Delete"
           />
         )}
       >
