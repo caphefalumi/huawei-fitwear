@@ -162,8 +162,22 @@ async function bannerGone(banner: Locator, timeout: number) {
 /** Fresh install state, network on, at the welcome screen. */
 export async function launchClean({ app, device, screen }: Ui) {
   await goOnline(device)
-  await app.clearState()
+  await clearState(app)
   await waitVisible(byText(screen, "Explore the app"), 30000)
+}
+
+/**
+ * Clears the app's data and reopens it, trying once more if the open hangs.
+ * Android's late cleanup of the cleared task can kill the process that was just
+ * launched, and the engine then times out waiting for it.
+ */
+async function clearState(app: Ui["app"]) {
+  try {
+    await app.clearState()
+  } catch (error) {
+    if (!String(error).includes("snapshot helper session request timed out")) throw error
+    await app.clearState()
+  }
 }
 
 export async function openSignIn(screen: Screen) {
