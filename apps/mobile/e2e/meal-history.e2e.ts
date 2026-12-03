@@ -58,6 +58,8 @@ test(
     await byText(screen, "Log meal").tap()
 
     await waitVisible(byText(screen, "Saved E2E Journal Soup"), 20000)
+    // The toast moves up when the tabs appear, so wait for them before tapping it.
+    await waitVisible(byId(screen, "tab-meals"), 15000)
     await byText(screen, "View").tap()
     await waitVisible(byText(screen, /^Meal time/), 15000)
 
