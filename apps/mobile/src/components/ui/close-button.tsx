@@ -4,7 +4,6 @@ import Svg, { Path } from "react-native-svg"
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
 
-/** Circular X button with a centered glyph; the hit area stays at least 44dp via hitSlop. */
 export function CloseButton({
   label,
   onPress,

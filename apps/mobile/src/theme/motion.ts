@@ -7,23 +7,16 @@
  */
 export const Motion = {
   duration: {
-    /** Press-in and press-out feedback. */
     press: 120,
     fast: 150,
     base: 250,
     slow: 400,
   },
-  /** Delay between items in a staggered entrance. */
   stagger: 50,
-  /** Press-in scale for buttons and tappable cards (iOS and Material both shrink ~3%). */
   pressScale: 0.97,
-  /** Cubic-bezier control points, shared by Reanimated easings and `cubicBezier()` transitions. */
   curve: {
-    /** Entering, leaving and press feedback. */
     out: [0.23, 1, 0.32, 1],
-    /** Moving or morphing on screen, such as a selection indicator. */
     inOut: [0.77, 0, 0.175, 1],
-    /** The iOS sheet curve: a steep start and a soft landing. */
     sheet: [0.32, 0.72, 0, 1],
   },
   spring: {

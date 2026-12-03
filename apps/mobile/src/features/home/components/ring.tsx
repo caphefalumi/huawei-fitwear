@@ -11,7 +11,6 @@ import Svg, { Circle } from "react-native-svg"
 import { Palette as C } from "@/theme"
 import { EASE_OUT } from "@/theme/easing"
 
-/** Ring frame size from Figma (node 4:3836, "Nutrition" body). */
 const SIZE = 112
 const R = 46
 const LEN = 2 * Math.PI * R
@@ -26,7 +25,6 @@ export function NutritionRing({
   over = false,
   progress,
 }: {
-  /** Kcal left, or kcal over the target when `over` is set. */
   kcal: number
   over?: boolean
   progress: number

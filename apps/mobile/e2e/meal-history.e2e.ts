@@ -20,8 +20,6 @@ import {
   waitVisible,
 } from "./support"
 
-// Critical meal journal flow: log a meal, confirm it, move it to yesterday,
-// open that day from the calendar, find it by food name, then delete it with
 // Undo. The CI cleanup step removes any meal this flow leaves behind.
 test(
   "logs, moves, finds and deletes a meal",
@@ -34,7 +32,6 @@ test(
     await openSignIn(screen)
     await signIn(ui)
 
-    // Log a meal with a manually entered item.
     await byText(screen, "Capture meal").tap()
     await waitVisible(byText(screen, "Capture your meal"), 20000)
     await closeCaptureSheet(ui)
@@ -60,12 +57,10 @@ test(
     await scrollTo(screen, byText(screen, "Log meal"), "down")
     await byText(screen, "Log meal").tap()
 
-    // The save is confirmed, and View opens the saved meal.
     await waitVisible(byText(screen, "Saved E2E Journal Soup"), 20000)
     await byText(screen, "View").tap()
     await waitVisible(byText(screen, /^Meal time/), 15000)
 
-    // Move the meal to yesterday from the meal detail.
     await byText(screen, /^Meal time/).tap()
     await waitVisible(byText(screen, "The meal moves to the day you pick."), 10000)
     await byId(screen, "meal-time-yesterday").tap()
@@ -73,7 +68,6 @@ test(
     await waitHidden(byText(screen, "The meal moves to the day you pick."), 15000)
     await device.back()
 
-    // Today no longer lists the meal; the calendar opens yesterday.
     await byId(screen, "tab-meals").tap()
     await waitVisible(byText(screen, "Meals history ›"), 20000)
     await expect(soup).toBeHidden()
@@ -85,7 +79,6 @@ test(
     }
     await byId(screen, `calendar-day-${isoDay(yesterday)}`).tap()
 
-    // The day view shows the meal and its total under Yesterday.
     await waitVisible(soup, 10000)
     await expect(byText(screen, "Yesterday")).toBeVisible()
     await expect(byText(screen, /^(240 \/ .* kcal|240 kcal)$/)).toBeVisible()
@@ -93,11 +86,9 @@ test(
     await expect(byText(screen, /^12.*g Protein$/)).toBeVisible()
     await byText(screen, "Hide macro breakdown").tap()
 
-    // The swipe tip can be dismissed for good.
     await byText(screen, "Dismiss tip").tap()
     await expect(byText(screen, "Swipe left to delete a meal, or right to edit it.")).toBeHidden()
 
-    // Search works across days by food name, ignoring case.
     await field(screen, "Search meals").fill("e2e journal")
     await hideKeyboard(device)
     await expect(soup).toBeVisible()
@@ -120,7 +111,6 @@ test(
     await waitHidden(soup, 15000)
     await expect(byText(screen, /^(No meals logged on.*|No meals yet)$/)).toBeVisible()
 
-    // The deletion reached the server: search finds nothing after a restart.
     // The app sends the DELETE only when the Undo toast closes and keeps the row
     // hidden meanwhile, so nothing on screen marks the request as done. Give it
     // time to finish; a restart right away would kill it in flight.

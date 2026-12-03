@@ -50,7 +50,6 @@ const CHEVRON = require("@/assets/images/profile/chevron-right.svg")
 
 const formatKg = (kg: number) => (Number.isInteger(kg) ? String(kg) : String(+kg.toFixed(2)))
 
-/** A workout left unfinished on this device, read again whenever the screen is shown. */
 function useSessionDraft() {
   const userId = useAuth().user?.id
   const [draft, setDraft] = useState<SessionDraft | null>(null)
@@ -115,9 +114,7 @@ export function WorkoutHistoryScreen() {
   const retry = async () => {
     try {
       await Promise.all([refresh(), stats.refetch()])
-    } catch {
-      /* The workout provider exposes the error. */
-    }
+    } catch {}
   }
 
   const statsSessions = stats.data?.sessions
@@ -387,7 +384,6 @@ export function WorkoutHistoryDetailScreen() {
     }
   }, [id, attempt])
 
-  // What each exercise looked like the last time before this workout.
   const previous = useQuery({
     queryKey: [
       ...workoutQueryKeys.all(user?.id ?? "signed-out"),
@@ -435,7 +431,6 @@ function SessionDetail({
   const byExercise = new Map(
     (previous.data?.exercises ?? []).map((entry) => [entry.exerciseId, entry]),
   )
-  // Exercises start collapsed: the summary line answers most questions, sets are one tap away.
   const [open, setOpen] = useState<Set<string>>(() => new Set())
   const allOpen = blocks.length > 0 && blocks.every(({ exerciseId }) => open.has(exerciseId))
   return (
@@ -549,7 +544,6 @@ const styles = StyleSheet.create({
   chevronOpen: { transform: [{ rotate: "90deg" }] },
   delta: { color: C.textMuted, fontSize: 12 },
   deltaUp: { color: C.accent, fontWeight: "600" },
-  // Set label on the left, then three equal numeric columns aligned right so digits line up.
   setHeader: {
     flexDirection: "row",
     alignItems: "center",

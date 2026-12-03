@@ -3,12 +3,10 @@
  * the two sensors report separately, and not exactly every 10 ms.
  */
 
-/** 10 ms, in the nanoseconds of sensor timestamps. */
 export const GRID_PERIOD_NS: number = 10000000;
 /** A longer silence (sensors paused by the system) starts the stream over. */
 export const MAX_GAP_NS: number = 500000000;
 
-/** One sensor's recent samples, oldest first. */
 class Track {
   times: number[] = [];
   values: number[][] = [];
@@ -35,7 +33,6 @@ class Track {
     this.values = [];
   }
 
-  /** The value at a time between the first and last sample, linearly interpolated. */
   at(time: number): number[] {
     let i = 0;
     while (i + 1 < this.times.length && this.times[i + 1] < time) {
@@ -50,7 +47,6 @@ class Track {
     return a.map((value: number, axis: number) => value + (b[axis] - value) * f);
   }
 
-  /** Keeps the newest sample at or before the time, and everything after it. */
   dropBefore(time: number): void {
     let keep = 0;
     while (keep + 1 < this.times.length && this.times[keep + 1] <= time) {
@@ -66,21 +62,17 @@ class Track {
 export class ImuResampler {
   private accel: Track = new Track();
   private gyro: Track = new Track();
-  /** Time of the next grid row; -1 until both sensors have reported. */
   private next: number = -1;
   private rows: number[][] = [];
 
-  /** Returns false if the stream had a gap and started over. */
   addAccel(timestampNs: number, x: number, y: number, z: number): boolean {
     return this.add(this.accel, timestampNs, [x, y, z]);
   }
 
-  /** Returns false if the stream had a gap and started over. */
   addGyro(timestampNs: number, x: number, y: number, z: number): boolean {
     return this.add(this.gyro, timestampNs, [x, y, z]);
   }
 
-  /** Rows [ax, ay, az, gx, gy, gz] completed since the last call, oldest first. */
   take(): number[][] {
     const rows = this.rows;
     this.rows = [];

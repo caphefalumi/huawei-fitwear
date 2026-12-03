@@ -9,9 +9,7 @@
  * gyroscope's three axes. A 0.1 s step adds reps only if either reaches its threshold.
  */
 export interface RepProfile {
-  /** m/s², gravity included. */
   minAcc: number;
-  /** rad/s. */
   minGyr: number;
 }
 
@@ -72,7 +70,6 @@ const PROFILES: Map<string, RepProfile> = new Map([
   ['pallof-press', BASE],
 ]);
 
-/** How the exercise's reps move the wrist; undefined if the wrist cannot count them. */
 export function repProfile(exerciseKey: string): RepProfile | undefined {
   return PROFILES.get(exerciseKey);
 }

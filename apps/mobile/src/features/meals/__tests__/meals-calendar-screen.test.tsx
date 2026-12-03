@@ -34,7 +34,6 @@ test("marks logged days and opens the picked day on the Meals tab", async () => 
   expect(screen.getByLabelText(/, 2000 kilocalories$/)).toBeTruthy()
   expect(screen.getByText("2,000")).toBeTruthy()
   expect(screen.getByText("day logged")).toBeTruthy()
-  // The current month is the latest one.
   expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled()
 
   await fireEvent.press(screen.getByTestId(`calendar-day-${firstOfMonth}`))

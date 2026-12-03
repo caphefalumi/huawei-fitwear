@@ -1,4 +1,3 @@
-/** Keeps one connection to the watch alive and mirrors the store over it. */
 import { BLE_MAX_MESSAGE_BYTES, WatchBleClient, type WatchBleStatus } from "@/features/ble"
 
 import { usePairing } from "./pairing.store"
@@ -15,7 +14,6 @@ import { toWirePlan, useWatchStore } from "./store"
 import { LinkStats, reportSync } from "./telemetry"
 
 const RETRY_MS = 6000
-/** A link that just dropped is usually still within reach. */
 const RECONNECT_MS = 1000
 /** After a watch that will not or must not pair, so it stays free for the phone it belongs to. */
 const REFUSED_RETRY_MS = 30_000
@@ -32,7 +30,6 @@ const RESYNC_MS = 2000
 const ACK_MS = 2000
 const ACK_MAX_MS = 30_000
 
-/** The messages the watch acks. */
 type Confirmed = "plan" | "session" | "day"
 const isConfirmed = (t: SyncMessage["t"]): t is Confirmed =>
   t === "plan" || t === "session" || t === "day"
@@ -40,7 +37,6 @@ const isConfirmed = (t: SyncMessage["t"]): t is Confirmed =>
 type Awaiting = { id: number; sentAt: number; due: number; tries: number }
 
 export type WatchNutrition = {
-  /** Today's nutrition, freshly read; null when it cannot be read. */
   day: () => Promise<WireDay | null>
   /** Saves the watch's quick logs. Ones that fail stay on the watch and come again. */
   save: (logs: WireFoodLog[]) => Promise<void>
@@ -54,31 +50,24 @@ export class WatchLink {
   private hello: ReturnType<typeof setInterval> | null = null
   private unsubscribe: (() => void) | null = null
   private heartbeat: ReturnType<typeof setInterval> | null = null
-  /** When the watch was last heard from. */
   private heardAt = 0
   /** When the watch was asked whether it is still there; 0 once it has said anything. */
   private askedAt = 0
   private queue: Promise<void> = Promise.resolve()
   private messageId = 0
-  /** `planKey` of the plan the watch holds. */
   private sentPlan = ""
   private sentDay = ""
   /** The favorites the watch holds, as JSON; days leave them out while they are the same. */
   private sentFavorites = ""
-  /** The latest message of each kind the watch has not acked yet. */
   private awaiting = new Map<Confirmed, Awaiting>()
-  /** Tries so far for a kind being sent again, so the wait keeps doubling. */
   private retryTries = new Map<Confirmed, number>()
   private ackTimer: ReturnType<typeof setTimeout> | null = null
-  /** Set once the watch welcomes this phone, until the link ends. */
   private stats: LinkStats | null = null
   private connectingAt = 0
-  /** The nutrition read and send in progress, if any. */
   private dayRun: Promise<void> | null = null
   /** Asked for again while `dayRun` was reading, so it reads once more. */
   private dayAgain = false
   private food: Promise<void> = Promise.resolve()
-  /** A send failed on a link that stayed up. */
   private resyncDue = false
   private resync: ReturnType<typeof setTimeout> | null = null
   /** No reconnecting before this time, after a refusal or failed notifications. */
@@ -316,14 +305,12 @@ export class WatchLink {
     }
   }
 
-  /** Leaves a watch this phone cannot pair with, and looks again later. */
   private refuse(error: string) {
     this.refusedUntil = Date.now() + REFUSED_RETRY_MS
     useWatchStore.setState({ status: "searching", error })
     void this.client.disconnect()
   }
 
-  /** Tells the watch that the message just put together arrived. */
   private ack() {
     this.send({ t: "ack", id: this.assembler.lastId })
   }
@@ -337,7 +324,6 @@ export class WatchLink {
     }
   }
 
-  /** Waits for the watch to ack the message just written, if it is one the watch acks. */
   private awaitAck(t: SyncMessage["t"], id: number) {
     if (!isConfirmed(t)) return
     const tries = this.retryTries.get(t) ?? 0
@@ -380,7 +366,6 @@ export class WatchLink {
     this.scheduleAckCheck()
   }
 
-  /** Reports what a welcomed link did, once, when it ends. */
   private endLink(reason: "dropped" | "stopped") {
     if (!this.stats) return
     reportSync("watch_sync_link_ended", this.stats.summary(reason, SYNC_VERSION))
@@ -505,7 +490,6 @@ export class WatchLink {
     void this.sendDay()
   }
 
-  /** Writes one message as frames; false if even small frames fail. */
   private async write(message: SyncMessage, id: number): Promise<boolean> {
     const payload = Math.min(BLE_MAX_MESSAGE_BYTES, this.client.maxPayload())
     const frames = encodeFrames(message, payload, id)

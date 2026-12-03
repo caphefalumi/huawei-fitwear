@@ -13,9 +13,7 @@ const WATCH_ID_KEY = "watch.id"
 type PairingState = {
   /** The user asked to use a watch, now or after an earlier successful connection. */
   enabled: boolean
-  /** The last connected watch's Bluetooth name. */
   name: string
-  /** The ID of the watch this phone is paired with; empty before the first connection. */
   watchId: string
   setName: (name: string) => void
   load: () => Promise<void>

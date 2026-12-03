@@ -16,7 +16,6 @@ class WatchLinkServiceModule : Module() {
       WatchLinkService.onTick = { sendEvent("onTick", emptyMap<String, Any>()) }
     }
 
-    /** False when Android refuses, for example because the app is already in the background. */
     Function("start") { title: String, text: String ->
       val context = appContext.reactContext ?: return@Function false
       val intent = Intent(context, WatchLinkService::class.java)

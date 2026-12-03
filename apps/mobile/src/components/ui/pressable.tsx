@@ -25,7 +25,6 @@ type Props = PressableProps & {
   pressScale?: number
 }
 
-/** Pressable with shared press feedback and a web-only hover state. */
 export function Pressable({ pressScale, ...props }: Props) {
   // Under Reduce Motion a scaling press falls back to the dim.
   const reduced = useReducedMotion()

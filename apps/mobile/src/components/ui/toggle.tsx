@@ -3,10 +3,6 @@ import { Switch, type SwitchProps } from "react-native"
 
 import { Palette as C } from "@/theme"
 
-/**
- * On/off switch in brand colors: white thumb, grey track when off and accent when on.
- * Flipping it ticks like the iOS Settings switch.
- */
 export function Toggle(
   props: Omit<SwitchProps, "trackColor" | "thumbColor" | "ios_backgroundColor">,
 ) {

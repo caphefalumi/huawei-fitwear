@@ -8,7 +8,6 @@ const icons = {
   back: require("@/assets/images/progress/chevron-left.svg"),
 }
 
-/** Back chevron + label, with an optional action on the trailing edge. */
 export function BackHeader({
   label,
   onPress,

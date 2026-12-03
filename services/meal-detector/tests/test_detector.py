@@ -73,9 +73,9 @@ def test_drink_images_find_their_drink(results):
 
 def test_overlap_rule():
     drink = np.array([[100, 100, 200, 300, 0.9, 58]], np.float32)
-    food = np.array([[102, 105, 200, 300, 0.8, 3],    # IoU ~0.96 -> dropped
-                     [100, 100, 200, 220, 0.8, 4],    # IoU 0.6 -> kept
-                     [400, 400, 500, 500, 0.8, 5]],   # no overlap -> kept
+    food = np.array([[102, 105, 200, 300, 0.8, 3],
+                     [100, 100, 200, 220, 0.8, 4],
+                     [400, 400, 500, 500, 0.8, 5]],
                     np.float32)
     f, d = merge(food, drink, 0.7)
     assert f[:, 5].tolist() == [4, 5] and len(d) == 1
@@ -93,10 +93,10 @@ def test_letterbox_round_trip(h, w):
     assert t.shape == (1, 3, 640, 640) and t.dtype == np.float32
     g = t[0, 0]
     assert np.isclose(g[g != 0][0], 114 / 255) or (h == w)  # grey padding unless nothing to pad
-    ys, xs = np.nonzero(g < 0.2)  # the black rectangle in letterbox space
+    ys, xs = np.nonzero(g < 0.2)
     found = np.array([[xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]], np.float32)
     back = scale_boxes(found, 640, (h, w))[0]
-    tol = max(w, h) / 640 + 1  # one letterbox pixel in original pixels
+    tol = max(w, h) / 640 + 1
     assert np.abs(back - [x1, y1, x2, y2]).max() <= tol
 
 
@@ -108,9 +108,9 @@ def test_empty_and_corrupt_input(det):
         decode_image(b"not an image")
     with pytest.raises(ValueError):
         decode_image(b"")
-    r = det.detect(np.full((480, 640, 3), 255, np.uint8))  # blank image: empty list, not an error
+    r = det.detect(np.full((480, 640, 3), 255, np.uint8))
     assert r["detections"] == []
-    assert det.detect(np.full((50, 60), 128, np.uint8))["image_width"] == 60  # greyscale accepted
+    assert det.detect(np.full((50, 60), 128, np.uint8))["image_width"] == 60
 
 
 def test_thread_safety(det, results):

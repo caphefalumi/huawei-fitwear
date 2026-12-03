@@ -16,16 +16,11 @@ Quick usage (run from this folder):
 See README.md for the full workflow.
 """
 
-# =============================================================================
-# HYPERPARAMETERS  (edit here)
-# =============================================================================
-# --- how many images ---------------------------------------------------------
 TARGET_COUNT = 30            # final images wanted per category
 CANDIDATE_MULTIPLIER = 1.6   # download TARGET_COUNT * this, so there is spare to reject bad ones
 NO_INCLUDE_SAMPLES = 5      # save this many 'did not match include' results to work/<category>/top_5_no_include.txt
 MAX_CANDIDATE_URLS = 400     # stop searching once this many candidate URLs were found
 
-# --- search (Bing Images) ----------------------------------------------------
 SAFESEARCH = "off"        # "strict" | "moderate" | "off"  (keep "strict": unfiltered results drift to adult content)
 RESULTS_PER_PAGE = 35        # Bing returns up to ~35 per page
 MAX_PAGES_PER_QUERY = 3      # pages per query (page n starts at 1 + n * RESULTS_PER_PAGE)
@@ -34,7 +29,6 @@ SEARCH_RETRIES = 2           # retries per failed/empty search request
 BAD_REGEX = r"video|youtube|ytimg|nude|sexy|logo|vector|clipart|icon|svg|infographic|sticker|poster|menu|giá"
                              # title/URL words that disqualify a result (category files can add more)
 
-# --- download ----------------------------------------------------------------
 WORKERS = 12                 # parallel download threads
 DOWNLOAD_TIMEOUT = 12        # seconds per image
 MIN_BYTES = 8000             # drop files smaller than this (thumbnails, tracking pixels)
@@ -42,23 +36,19 @@ MIN_SIDE = 200               # drop images whose shorter side is below this many
 DEDUP = True                 # drop near-duplicate images (perceptual hash)
 DEDUP_THRESHOLD = 5          # max Hamming distance (0-64) to count as duplicate; lower = stricter
 
-# --- review contact sheets ---------------------------------------------------
 SHEET_COLS = 5
 SHEET_ROWS = 4
 SHEET_THUMB = 240            # thumbnail size in pixels (square cell)
 
-# --- final naming ------------------------------------------------------------
 ID_PREFIX = "m"              # m01, m02, ...
 ID_DIGITS = 2                # 2 -> m01, 3 -> m001
 OVERWRITE_OUTPUT = False     # True: allow finalize to write into a non-empty output folder
 
-# --- paths (relative to this file) -------------------------------------------
 CATEGORIES_FILE = "categories.json"
 WORK_DIR = "work"            # candidates, raw downloads, sheets, labels.csv
 OUTPUT_ROOT = "../crawled"   # final labelled images go to OUTPUT_ROOT/<category folder>
 
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0")
-# =============================================================================
 
 import argparse
 import csv
@@ -104,7 +94,6 @@ def get_category(cats, key):
     return cats[key]
 
 
-# ------------------------------------------------------------------ search ----
 _opener = None
 
 
@@ -211,7 +200,7 @@ def search(key, cat):
     bad = re.compile(BAD_REGEX + ("|" + cat["exclude_regex"] if cat.get("exclude_regex") else ""), re.I)
     seen, urls = set(), []
     total = new_stats()
-    no_include_samples = []  # first few results that failed include_regex, to help tune it
+    no_include_samples = []
     table = StatsTable(cat["queries"])
     print("[%s] search analytics" % key)
     table.header()
@@ -336,7 +325,6 @@ def download(key, cat, count):
     return kept
 
 
-# ------------------------------------------------------------------- sheet ----
 def sheets(key):
     wdir = WORK / key
     manifest = json.loads((wdir / "manifest.json").read_text(encoding="utf-8"))
@@ -359,14 +347,12 @@ def sheets(key):
         out = sdir / ("sheet_%d.jpg" % (s // per + 1))
         sheet.save(out, quality=85)
     print("[%s] contact sheets -> %s  (labels on thumbnails = number in cNNN)" % (key, sdir))
-    # label template
     lab = wdir / "labels.csv"
     if not lab.exists():
         lab.write_text("file,value\n", encoding="utf-8")
         print("[%s] created empty %s (fill it after reviewing, see README)" % (key, lab))
 
 
-# ---------------------------------------------------------------- finalize ----
 def finalize(key, cat):
     wdir = WORK / key
     lab = wdir / "labels.csv"
@@ -402,7 +388,6 @@ def finalize(key, cat):
     print("[%s] wrote %d images -> %s" % (key, len(rows), out))
 
 
-# --------------------------------------------------------------------- cli ----
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)

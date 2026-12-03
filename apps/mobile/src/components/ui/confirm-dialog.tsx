@@ -3,7 +3,6 @@ import { Modal, StyleSheet, Text, View } from "react-native"
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
 
-/** Centered yes/no dialog for choices that need a pause, such as a health warning. */
 export function ConfirmDialog({
   visible,
   title,

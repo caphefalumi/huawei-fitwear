@@ -24,7 +24,6 @@ const STEPS = [
   "Tap Allow on the watch the first time",
 ]
 
-/** A ring that spreads out from the watch icon while the phone is looking. */
 function Pulse() {
   const progress = useSharedValue(0)
   const reduced = useReducedMotion()
@@ -45,7 +44,6 @@ export function WatchScreen() {
   const looking = enabled && (status === "searching" || status === "connecting")
   const blocked = enabled && !!error && /permissions? denied/i.test(error)
 
-  // One tap of feedback when the watch arrives, not on every visit to a connected one.
   const wasConnected = useRef(connected)
   useEffect(() => {
     if (connected && !wasConnected.current) {

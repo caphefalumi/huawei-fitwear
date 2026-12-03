@@ -4,25 +4,20 @@ import { progressBounds, RANGE_DAYS, type Range } from "./progress-data"
 
 export type ActivityBar = {
   key: string
-  /** Under the bar: weekday, week start or month. */
   label: string
-  /** Spoken and shown when the bar is picked: `Nov 17 - 23`. */
   period: string
   sessions: number
   seconds: number
-  /** The bar that holds today. */
   current: boolean
 }
 
 export type TrainingActivity = {
   bars: ActivityBar[]
   totalSeconds: number
-  /** Same length of time just before this range; null when stats do not reach that far. */
   previousSeconds: number | null
   sessions: number
   /** Planned training time for one bar (a week or a month); null for day bars. */
   planSeconds: number | null
-  /** Calendar weeks that reached the planned sessions; the current week counts once it does. */
   weeksOnPlan: { met: number; total: number }
 }
 
@@ -40,13 +35,11 @@ const monday = (date: Date) => addDays(date, -((date.getDay() + 6) % 7))
 const monthDay = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
 
-/** `Nov 17 - 23`, or `Oct 27 - Nov 2` across months. */
 const weekPeriod = (start: Date) => {
   const end = addDays(start, 6)
   return `${monthDay(start)} - ${end.getMonth() === start.getMonth() ? end.getDate() : monthDay(end)}`
 }
 
-/** `45m`, `1h 05m`; `12h` for long totals where minutes do not matter. */
 export function formatTraining(seconds: number, compact = false) {
   const minutes = Math.round(seconds / 60)
   if (minutes < 60) return `${minutes}m`

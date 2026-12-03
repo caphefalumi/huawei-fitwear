@@ -2,7 +2,6 @@ import { common } from '@kit.AbilityKit';
 import { loadAnimation, mediaId } from '../media/ExerciseMedia';
 import { Palette, Type, WatchButton } from '../common/Ui';
 
-/** W3: the exercise animation from the mobile app. */
 @ComponentV2
 export struct FormGuideView {
   @Require @Param exerciseKey: string;

@@ -15,7 +15,6 @@ const dayLabel = (value: string) => {
     : date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
 }
 
-/** One saved workout: name and day, then time, sets and volume, then the muscle groups trained. */
 export function WorkoutHistoryCard({
   session,
   onPress,
@@ -23,7 +22,6 @@ export function WorkoutHistoryCard({
 }: {
   session: WorkoutSession
   onPress: () => void
-  /** Without its own border and fill, for a list inside another card. */
   bare?: boolean
 }) {
   const line = summaryLine(session)

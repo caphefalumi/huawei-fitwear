@@ -27,7 +27,6 @@ export function toDate({ dayOffset, hour, minute }: Parts, todayKey: string) {
   return new Date(year, month - 1, day, hour, minute)
 }
 
-/** Day, hour and minute wheels for moving a logged meal. Future times are unavailable. */
 export function MealTimeSheet({
   visible,
   value,

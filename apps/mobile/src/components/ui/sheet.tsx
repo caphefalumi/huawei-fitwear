@@ -62,11 +62,6 @@ const DISMISS_FRACTION = 0.4
 /** Closing is quicker than opening: the user has finished with it. */
 const CLOSE = { duration: 250, dampingRatio: 1, overshootClamping: true }
 
-/**
- * Bottom sheet over a scrim, matching the Figma "Input sheet" frames. It rises from the bottom
- * edge and can be dragged down by its header to close, as iOS and Android sheets can, and the
- * scrim follows its position. Under Reduce Motion it fades instead of sliding.
- */
 export function Sheet({ visible, title, onClose, onDismiss, children }: SheetProps) {
   const insets = useSafeAreaInsets()
   const reduced = useReducedMotion()
@@ -83,7 +78,6 @@ export function Sheet({ visible, title, onClose, onDismiss, children }: SheetPro
     if (visible) content.current = { title, children }
   }, [onDismiss, onClose, visible, title, children])
 
-  /** How far below its resting place the sheet is; it starts below the screen. */
   const offset = useSharedValue(reduced ? 0 : windowHeight)
   const height = useSharedValue(0)
   /** Opacity for Reduce Motion, where the sheet fades rather than slides. */
@@ -308,7 +302,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     gap: 14,
   },
-  /** The grabber and title: the part of the sheet that can be dragged. */
   dragArea: {
     gap: 10,
   },

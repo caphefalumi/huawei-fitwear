@@ -112,7 +112,6 @@ async function applyPriority(device: Device, foreground: boolean): Promise<void>
   }
 }
 
-/** The message plus the Bluetooth stack's own codes, which say why it failed. */
 function describeError(err: BleError): string {
   const codes = [
     err.attErrorCode != null && `ATT ${err.attErrorCode}`,
@@ -160,7 +159,6 @@ export class WatchBleClient {
     return this.status === "connected" && this.connectedDevice !== null
   }
 
-  /** Alias for startScan — preferred public name. */
   connect(): Promise<void> {
     return this.startScan()
   }
@@ -205,15 +203,12 @@ export class WatchBleClient {
       return
     }
 
-    // Drop any prior link before a new scan.
     if (this.connectedDevice) {
       const prev = this.connectedDevice
       this.connectedDevice = null
       try {
         await prev.cancelConnection()
-      } catch {
-        // already down
-      }
+      } catch {}
     }
 
     this.cleanupSubscriptions({ keepStateListener: true })
@@ -224,9 +219,7 @@ export class WatchBleClient {
       if (session !== this.session) return
       try {
         manager.stopDeviceScan()
-      } catch {
-        // ignore
-      }
+      } catch {}
       if (this.status === "scanning") {
         this.listener.onError("Scan timed out. Start the BLE server on the watch and retry.")
         this.listener.onDeviceName("None")
@@ -254,9 +247,7 @@ export class WatchBleClient {
 
         try {
           manager.stopDeviceScan()
-        } catch {
-          // ignore
-        }
+        } catch {}
         this.clearScanTimeout()
 
         let connected: Device | null = null
@@ -285,7 +276,6 @@ export class WatchBleClient {
             this.setStatus("disconnected")
           })
 
-          // Verify negotiated ATT MTU
           const mtu = connected.mtu
           if (mtu && mtu < 120) {
             this.listener.onError(
@@ -305,7 +295,6 @@ export class WatchBleClient {
             (err: BleError | null, characteristic: Characteristic | null) => {
               if (session !== this.session) return
               if (err) {
-                // Common when tearing down; ignore cancellation noise.
                 if (!/cancel|disconnect/i.test(err.message)) {
                   void this.dropLink(`Notify failed: ${describeError(err)}`)
                 }
@@ -328,9 +317,7 @@ export class WatchBleClient {
             if (initialChar?.value) {
               this.emitBytes("watch-to-phone", base64ToBytes(initialChar.value))
             }
-          } catch {
-            // Keep the notify subscription.
-          }
+          } catch {}
           // The subscription may have failed while the read was waiting.
           if (session !== this.session) return
 
@@ -504,9 +491,7 @@ export class WatchBleClient {
     this.clearScanTimeout()
     try {
       this.manager?.stopDeviceScan()
-    } catch {
-      // ignore
-    }
+    } catch {}
     this.monitorSub?.remove()
     this.monitorSub = null
     this.disconnectSub?.remove()
@@ -520,8 +505,6 @@ export class WatchBleClient {
   private async safeCancel(device: Device): Promise<void> {
     try {
       await device.cancelConnection()
-    } catch {
-      // already disconnected
-    }
+    } catch {}
   }
 }

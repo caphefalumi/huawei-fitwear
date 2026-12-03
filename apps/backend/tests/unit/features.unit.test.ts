@@ -205,10 +205,8 @@ describe("Nutrition arithmetic", () => {
     const base = { targetWeightKg: 70, goal: "weight_loss" }
     const start = nextCalorieBasis({ ...base, basis: null, currentWeightKg: 80 })
     expect(start).toEqual({ weightKg: 80, targetReached: false })
-    // Daily scale noise does not move it.
     expect(nextCalorieBasis({ ...base, basis: start, currentWeightKg: 77.1 })).toBe(start)
     expect(nextCalorieBasis({ ...base, basis: start, currentWeightKg: 81.9 })).toBe(start)
-    // 5 kg away: a new basis.
     expect(nextCalorieBasis({ ...base, basis: start, currentWeightKg: 75 })).toEqual({
       weightKg: 75,
       targetReached: false,
@@ -222,7 +220,6 @@ describe("Nutrition arithmetic", () => {
     // Once reached it stays reached until the goal or target changes.
     const reached = { weightKg: 70, targetReached: true }
     expect(nextCalorieBasis({ ...base, basis: reached, currentWeightKg: 74 })).toBe(reached)
-    // Gain works the other way round.
     expect(
       nextCalorieBasis({
         basis: { weightKg: 68, targetReached: false },

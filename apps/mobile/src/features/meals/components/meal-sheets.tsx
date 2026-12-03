@@ -12,7 +12,6 @@ import { Box, Field, ValueInput, icons } from "./meals-ui"
 
 export type MealItemEdit = { name: string; amount: number }
 
-/** One sheet for a selected item: edit its name and amount, or jump to a deeper action. */
 export function MealItemSheet({
   item,
   actionError,

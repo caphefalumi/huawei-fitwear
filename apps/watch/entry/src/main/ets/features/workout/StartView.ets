@@ -3,7 +3,6 @@ import { ButtonKind, Palette, SymbolBadge, TABULAR, Type, WatchButton } from '..
 import { WorkoutPlan } from '../link/SyncProtocol';
 import { REST_DAY_NAME } from './WorkoutSession';
 
-/** W1b: today's workout, started with one tap. */
 @ComponentV2
 export struct StartView {
   @Require @Param plan: WorkoutPlan;

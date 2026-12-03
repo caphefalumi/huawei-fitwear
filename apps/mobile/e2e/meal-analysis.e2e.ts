@@ -13,11 +13,9 @@ import {
   waitVisible,
 } from "./support"
 
-// Sprint 2 evidence flow: a meal photo goes through the real analysis path on
 // staging and comes back as items with kcal and macros for review. Nothing is
 // logged, so the shared account keeps no meal. The pauses are for the recording:
 // each screen stays still long enough to cut a clean frame from the video.
-//
 // CI pushes meal-photo.jpg (a photo taken by the team) to the
 // emulator before hao-hao-barcode.jpg, so the barcode photo is the newest one
 // and this photo is the second in the library.
@@ -50,7 +48,6 @@ test(
     await waitVisible(byText(screen, "Estimated total"), 120000)
     await pause(2500)
 
-    // Totals first, then the items under them.
     await expect(byText(screen, "kcal")).toBeVisible()
     await expect(byText(screen, "Protein")).toBeVisible()
     await expect(byText(screen, "Carbs")).toBeVisible()
@@ -66,7 +63,6 @@ test(
     )
     await pause(2500)
 
-    // Leave without logging.
     await device.back()
     await pause(1000)
   },

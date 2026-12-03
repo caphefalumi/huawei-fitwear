@@ -1,7 +1,6 @@
 import { ButtonKind, Palette, SymbolBadge, Type, WatchButton } from '../common/Ui';
 import { ConfirmView } from '../workout/WorkoutViews';
 
-/** First-run notice, and later the page where saved data can be cleared. */
 @ComponentV2
 export struct PrivacyView {
   @Param firstRun: boolean = false;

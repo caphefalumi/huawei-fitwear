@@ -6,10 +6,8 @@ import { RepProfile, repProfile } from '../main/ets/features/reps/RepProfiles';
 // Expected values come from the bundle's reference counter algorithm in NumPy
 // (reference_counter.py _block_average, _window, _add, real_count) on the same signal.
 
-/** Counts any wrist motion above stillness, at any pace the model reports. */
 const ANY_MOTION: RepProfile = { minAcc: 0.4, minGyr: 0.1 };
 
-/** A synthetic raw 100 Hz row: acc in m/s² with gravity, gyro small enough to hit its floor. */
 function row(i: number): number[] {
   return [
     2.0 * Math.sin(0.07 * i) + 9.0,
@@ -29,7 +27,6 @@ function rows(from: number, to: number): number[][] {
   return result;
 }
 
-/** Periodicity rising along the window, 1.2 reps/s everywhere; remembers every window. */
 function rampModel(windows: Float32Array[]): RepModel {
   const periodicity = new Float32Array(128);
   for (let k = 0; k < 128; k++) {
@@ -45,7 +42,6 @@ function rampModel(windows: Float32Array[]): RepModel {
   };
 }
 
-/** Gives every token the periodicity and rate currently set on it. */
 class ScriptedModel {
   periodicity: number = 1;
   rate: number = 1;
@@ -67,7 +63,6 @@ function expectNear(actual: number, expected: number, tolerance: number): void {
   expect(Math.abs(actual - expected)).assertLessOrEqual(tolerance);
 }
 
-/** Channel values of a [1, 6, 256] window at one time step. */
 function column(window: Float32Array, t: number): number[] {
   const values: number[] = [];
   for (let c = 0; c < 6; c++) {
@@ -80,10 +75,8 @@ function expectColumn(window: Float32Array, t: number, expected: number[]): void
   column(window, t).forEach((value: number, c: number) => expectNear(value, expected[c], 1e-5));
 }
 
-/** A sensor timestamp base, in ns since boot. */
 const BASE: number = 5000000000000;
 
-/** Linear signals, which linear interpolation reproduces exactly. */
 function accel(ms: number): number[] {
   return [0.1 * ms, 2, -ms];
 }
@@ -101,7 +94,6 @@ export default function repCounterTest() {
         counter.push(rows(start, Math.min(start + 37, 123)));
         await counter.update();
       }
-      // 123 rows: 24 input samples, 3 rows waiting; one window per new token.
       expect(windows.length).assertEqual(4);
       const window = windows[3];
       for (let t = 0; t < 232; t++) {

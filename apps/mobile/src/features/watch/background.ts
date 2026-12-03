@@ -1,11 +1,9 @@
-/** Decides whether the watch link may stay up once the app leaves the foreground. */
 import { useEffect, useRef, useState } from "react"
 import { Platform } from "react-native"
 
 import { watchService } from "./background-service"
 import { useWatchStore } from "./store"
 
-/** How long the phone keeps looking for a lost watch from the background. */
 export const GIVE_UP_MS = 5 * 60_000
 
 export function useBackgroundLink(

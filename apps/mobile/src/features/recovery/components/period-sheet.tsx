@@ -25,7 +25,6 @@ const OPTIONS = [
 ]
 type Choice = PeriodFeeling | typeof CUSTOM
 
-/** Asks how the user feels and adds period recovery to match. */
 export function PeriodSheet({
   visible,
   onClose,
@@ -34,7 +33,6 @@ export function PeriodSheet({
 }: {
   visible: boolean
   onClose: () => void
-  /** Shows "Back" instead of "Cancel" when this is a step of another sheet. */
   onBack?: () => void
   onAdd: (option: PeriodFeeling | PhaseDays) => void
 }) {
@@ -48,7 +46,6 @@ export function PeriodSheet({
         options={OPTIONS}
         value={choice}
         onChange={(next) => {
-          // Custom starts from the option the user had picked.
           if (next === CUSTOM && choice !== CUSTOM) setCustom(PERIOD_FEELINGS[choice])
           setChoice(next)
         }}

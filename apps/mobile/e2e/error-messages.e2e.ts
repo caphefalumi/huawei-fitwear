@@ -39,7 +39,6 @@ async function submitSignUp(screen: Ui["screen"]) {
   await byId(screen, "sign-up-submit").tap()
 }
 
-/** A fresh sign-up form with name and email filled; blank fields keep no prior date. */
 async function freshSignUp(ui: Ui) {
   const { device, screen } = ui
   await launchClean(ui)
@@ -74,7 +73,6 @@ test(
     await byText(screen, "Back to log in").tap()
     await waitVisible(byText(screen, "Hi, welcome back."), 10000)
 
-    // Sign-up client validation before credential login (submit stays enabled; errors from submit()).
     await byText(screen, "Sign up").tap()
     await waitVisible(byText(screen, "Create account"), 10000)
     await byId(screen, "sign-up-submit").tap()
@@ -91,7 +89,6 @@ test(
     await scrollTo(screen, byId(screen, "sign-up-password"), "up")
     await enter(device, byId(screen, "sign-up-password"), "password123")
 
-    // Invalid and future birth dates are rejected before the terms check.
     await scrollTo(screen, byId(screen, "sign-up-dob-year"), "up")
     await enterBirthDate(ui, { year: "1998", month: "02", day: "31" })
     await submitSignUp(screen)
@@ -121,7 +118,6 @@ test(
     await byText(screen, "Log in").tap()
     await waitVisible(byText(screen, "Hi, welcome back."), 10000)
 
-    // Login validation and invalid credentials use the dedicated E2E account.
     const account = credentials.user(DEDICATED_ACCOUNT)
     const email = field(screen, "example@gmail.com")
     const password = byId(screen, "login-password")
@@ -143,7 +139,6 @@ test(
       byText(screen, "We could not sign you in. Check your email and password and try again."),
     ).toBeVisible()
 
-    // Replace the previous credential error before testing the offline failure.
     await setOffline(ui, true)
     await enter(device, password, "offline-e2e-password")
     await submit.tap()
@@ -174,7 +169,6 @@ test(
     await app.open()
     await waitVisible(byText(screen, "Today"), 30000)
 
-    // Meal manual entry validation on an empty reviewed item.
     await byId(screen, "tab-meals").tap()
     await waitVisible(byText(screen, "Capture meal"), 20000)
     await byText(screen, "Capture meal").tap()
@@ -191,7 +185,6 @@ test(
       byText(screen, "Enter a name, positive amount and all nutrition values (zero is allowed)."),
     ).toBeVisible()
 
-    // Offline meal save fails without losing the draft; retry persists it. The daily
     // kcal value is unique so the history assertion proves the retried write.
     await scrollTo(screen, field(screen, "Food or drink name"), "up")
     await field(screen, "Food or drink name").fill("E2E Offline Meal")
@@ -245,7 +238,6 @@ test(
     const meal = byText(screen, /^E2E Offline Meal.*9876 kilocalories/)
     await waitVisible(meal, 60000)
 
-    // Remove the logged meal so later flows still see the account's empty history.
     await meal.tap()
     await waitVisible(byText(screen, "Back to Meals"), 10000)
     await byText(screen, "Delete").tap()

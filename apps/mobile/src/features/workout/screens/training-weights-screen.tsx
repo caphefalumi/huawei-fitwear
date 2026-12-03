@@ -76,7 +76,6 @@ function LoadEditor({ exercise, onSaved }: { exercise: CatalogExercise; onSaved:
   )
 }
 
-/** Profile is the only place training weights change; guides link here. */
 export function TrainingWeightsScreen() {
   const insets = useSafeAreaInsets()
   const { edit } = useLocalSearchParams<{ edit?: string }>()

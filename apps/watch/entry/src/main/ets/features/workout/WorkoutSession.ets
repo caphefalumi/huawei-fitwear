@@ -12,6 +12,8 @@ import {
 } from '../link/SyncProtocol';
 
 export const REST_EXTENSION_MS: number = 15000;
+/** A shared rest this close to the running one is the same rest. */
+const RING_ECHO_MS: number = 2000;
 export const IDLE_PROMPT_MS: number = 10 * 60 * 1000;
 export const IDLE_ANSWER_MS: number = 60 * 1000;
 
@@ -42,7 +44,6 @@ export enum TickEvent {
   AUTO_ENDED,
 }
 
-/** Everything needed to rebuild a session after the app process is killed. */
 export interface SessionSnapshot {
   planKey: string;
   id: string;
@@ -72,7 +73,6 @@ export interface SessionSnapshot {
 export class WorkoutSession {
   readonly plan: WorkoutPlan;
   private readonly slots: Slot[];
-  /** Shared with the phone; empty until a workout starts. */
   @Trace id: string = '';
   @Trace rev: number = 0;
   @Trace status: WorkoutStatus = WorkoutStatus.IDLE;
@@ -82,22 +82,21 @@ export class WorkoutSession {
   @Trace position: number = 0;
   /** The count Done set records: the wrist's count, plus or minus the wearer's corrections. */
   @Trace reps: number = 0;
-  /** What the wrist counted in this set, before any correction. */
   @Trace counted: number = 0;
   /** Hand edits of this set here or on the phone; a phone edit counts only if it has seen more. */
   @Trace edits: number = 0;
   /** The count was corrected by hand, here or on the phone; the wrist's reps still add to it. */
   @Trace manual: boolean = false;
   @Trace restLeftMs: number = 0;
+  /** What a full rest ring stands for; set when the rest's end moves, as on the phone. */
+  @Trace restSpanMs: number = 0;
   @Trace records: SetRecord[] = [];
   @Trace skipped: number[] = [];
   @Trace activeMs: number = 0;
   private startedAt: number = 0;
   private endedAt: number = 0;
-  /** The phone saved or discarded this workout. */
   private closed: boolean = false;
   private restEndsAt: number = 0;
-  /** Start of the running stretch of workout time; 0 while the timer is stopped. */
   private runningSince: number = 0;
   private lastActivityAt: number = 0;
   private askedAt: number = 0;
@@ -134,12 +133,10 @@ export class WorkoutSession {
     return this.position > 0 || this.reps > 0 || this.records.length > 0 || this.skipped.length > 0;
   }
 
-  /** The phone saved or discarded this workout. */
   get isClosed(): boolean {
     return this.closed;
   }
 
-  /** Exercises with every set logged (skipped ones do not count). */
   get exercisesDone(): number {
     return this.plan.exercises.filter(
       (item: PlanExercise, index: number) =>
@@ -162,7 +159,6 @@ export class WorkoutSession {
     this.activate(now);
   }
 
-  /** "Continue" on the summary of a workout that was ended early. */
   reopen(now: number): void {
     if (this.status === WorkoutStatus.ENDED_EARLY && !this.closed) {
       this.rev++;
@@ -244,6 +240,7 @@ export class WorkoutSession {
       this.phase = WorkoutPhase.REST;
       this.restLeftMs = finished.rest * 1000;
       this.restEndsAt = now + this.restLeftMs;
+      this.restartRing();
     }
   }
 
@@ -258,9 +255,10 @@ export class WorkoutSession {
     this.rev++;
     this.restLeftMs += REST_EXTENSION_MS;
     this.restEndsAt += REST_EXTENSION_MS;
+    this.restLeftMs = Math.max(0, this.restEndsAt - now);
+    this.restartRing();
   }
 
-  /** Stops the workout timer and the rest countdown (W1d and W3). */
   pause(now: number): void {
     if (this.status !== WorkoutStatus.ACTIVE || this.paused) {
       return;
@@ -314,7 +312,6 @@ export class WorkoutSession {
     this.lastActivityAt = now;
   }
 
-  /** What the phone needs to know, or nothing before a workout has started. */
   shared(now: number): SharedSession | undefined {
     if (this.id === '') {
       return undefined;
@@ -342,7 +339,6 @@ export class WorkoutSession {
     return session;
   }
 
-  /** Takes over the phone's (already merged) state. Returns false if it does not fit the plan. */
   applyShared(shared: SharedSession, now: number): boolean {
     const fits =
       shared.plan === this.plan.name &&
@@ -383,9 +379,15 @@ export class WorkoutSession {
         // A workout begun on the phone counts from its start.
         this.runningSince = this.activeMs === 0 ? Math.min(shared.at, now) : now;
       }
+      // An echo of the running rest must not refill its ring.
+      const sameRest = !moved && this.phase === WorkoutPhase.REST &&
+        Math.abs(shared.rest - this.restLeftMs) < RING_ECHO_MS;
       this.phase = shared.rest > 0 ? WorkoutPhase.REST : WorkoutPhase.SET;
       this.restLeftMs = shared.rest;
       this.restEndsAt = now + shared.rest;
+      if (!sameRest) {
+        this.restartRing();
+      }
     } else if (shared.status === 'done') {
       if (this.status === WorkoutStatus.ACTIVE || this.status === WorkoutStatus.IDLE) {
         if (isNew) {
@@ -457,6 +459,7 @@ export class WorkoutSession {
       this.restLeftMs = 0;
     } else {
       this.restLeftMs = saved.paused ? saved.restLeftMs : Math.max(0, saved.restEndsAt - now);
+      this.restartRing();
     }
     this.activeMs = saved.activeMs;
     this.runningSince = saved.runningSince;
@@ -517,7 +520,13 @@ export class WorkoutSession {
     this.lastActivityAt = now;
   }
 
-  /** Shows the set at this slot, ready to count. */
+  /** Fills the ring with the time left, or part of it if that is under the last set's rest. */
+  private restartRing(): void {
+    const done = this.slots[Math.max(this.position - 1, 0)];
+    const base = done === undefined ? 0 : this.plan.exercises[done.exercise].rest * 1000;
+    this.restSpanMs = Math.max(this.restLeftMs, base, 1);
+  }
+
   private moveTo(position: number): void {
     this.position = position;
     this.resetCount();
@@ -532,7 +541,6 @@ export class WorkoutSession {
     this.manual = false;
   }
 
-  /** Returns true on the change that first reaches the target. */
   private setReps(value: number): boolean {
     const before = this.reps;
     this.reps = value;

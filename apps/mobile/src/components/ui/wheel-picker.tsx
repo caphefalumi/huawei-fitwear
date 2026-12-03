@@ -85,7 +85,6 @@ function createFaces(itemHeight: number): Face[] {
   ]
 }
 
-/** Perspective wheel adapted from Quidone's animated face interpolation. */
 export function WheelPicker({
   values,
   value,

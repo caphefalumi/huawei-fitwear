@@ -2,7 +2,6 @@ import { secureStorage, sessionStorage } from "@/lib/storage/secure.web"
 
 const KEY = "fitwear.session-token"
 
-// A plain in-memory stand-in so the test does not depend on the Jest environment providing a DOM.
 const originalWindow = globalThis.window
 const memory = new Map<string, string>()
 const fakeLocalStorage = {

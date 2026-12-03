@@ -4,7 +4,6 @@ import { ButtonKind, Palette, SymbolBadge, TABULAR, Type, WatchButton } from '..
 import { FavoriteMeal } from '../link/SyncProtocol';
 import { FoodDay, UNDO_WINDOW_MS } from './FoodDay';
 
-/** W1e Log meal: the phone's most logged meals with a photo, one per page, 2 seconds to undo. */
 @ComponentV2
 export struct QuickLogView {
   @Require @Param day: FoodDay;

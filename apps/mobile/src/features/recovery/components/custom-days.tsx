@@ -15,7 +15,6 @@ const MAX_DAYS = 60
 export const CUSTOM = "Custom"
 export const CUSTOM_OPTION = { value: CUSTOM, detail: "Choose the days for each phase" } as const
 
-/** Whether custom days add anything to the plan. */
 export const hasDays = (days: PhaseDays) => days.excludeDays + days.lightDays > 0
 
 function Stepper({
@@ -59,7 +58,6 @@ function Stepper({
   )
 }
 
-/** Day steppers for each phase, with the resulting change in the plan spelled out. */
 export function CustomDays({
   area,
   today,

@@ -1,4 +1,3 @@
-/** Public API. Screens are composed by route files directly. */
 export {
   BLE_MAX_MESSAGE_BYTES,
   BLE_REQUESTED_MTU,

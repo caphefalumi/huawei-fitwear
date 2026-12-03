@@ -48,7 +48,6 @@ const SUPERSET: WorkoutPlan = {
 const AT: number = 1764320000000;
 const HELLO_HEX: string = '0a170808120270311a0fc49069e1bb876e2074686fe1baa169';
 const WELCOME_HEX: string = '120c080810011a026b3122027731';
-/** Version 8, not accepted, watch 'w1', paired with another phone. */
 const REFUSED_HEX: string = '12080808220277312801';
 const PLAN_HEX: string =
   '1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c';
@@ -62,7 +61,6 @@ const REPS_HEX: string = '2a110a036f6e65100118042001280530013801';
 const EDIT_HEX: string = '2a0d0a036f6e651001180630023801';
 const ACK_HEX: string = '4202082a';
 
-/** A frame as sent: the header, then one character per byte. */
 function frame(hex: string, id: number = 1): string {
   let out = `#${id}.0.1#`;
   for (let index = 0; index < hex.length; index += 2) {
@@ -97,7 +95,6 @@ function emptyDay(now: number = Date.now()): FoodDay {
   return new FoodDay(now);
 }
 
-/** A day the phone has sent its figures for. */
 function loadedDay(now: number): FoodDay {
   const day = emptyDay(now);
   day.apply(info(isoDay(now)));
@@ -228,6 +225,18 @@ export default function workoutSessionTest() {
       expect(session.phase).assertEqual(WorkoutPhase.REST);
     });
 
+    it('drains the rest ring from the new time as soon as 15 s is added', 0, () => {
+      const session = started();
+      session.doneSet(2000);
+      expect(session.restSpanMs).assertEqual(60000);
+      session.extendRest(7000);
+      expect(session.restLeftMs).assertEqual(70000);
+      expect(session.restSpanMs).assertEqual(70000);
+      session.tick(8000);
+      expect(session.restLeftMs).assertEqual(69000);
+      expect(session.restSpanMs).assertEqual(70000);
+    });
+
     it('freezes rest and workout time while paused', 0, () => {
       const session = started();
       session.doneSet(2000);
@@ -332,7 +341,6 @@ export default function workoutSessionTest() {
       expect(JSON.stringify(edit)).assertEqual(
         '{"id":"one","pos":1,"reps":6,"auto":false,"counted":0,"edits":2,"manual":true}',
       );
-      // Cut short, not protobuf, no message at all, not a frame.
       expect(new FrameAssembler().push(whole.slice(0, whole.length - 1))).assertUndefined();
       expect(new FrameAssembler().push(frame('ffffff'))).assertUndefined();
       expect(new FrameAssembler().push('#1.0.1#')).assertUndefined();
@@ -343,12 +351,10 @@ export default function workoutSessionTest() {
       const assembler = new FrameAssembler();
       expect(assembler.push(frame(ACK_HEX, 12))?.id).assertEqual(42);
       expect(assembler.lastId).assertEqual(12);
-      // An ID of 1000, past the highest frame ID.
       expect(assembler.push(frame('420308e807', 13))).assertUndefined();
     });
 
     it('rejects a plan with an exercise without sets, or with too many', 0, () => {
-      // The first exercise's sets, 2, then its target field.
       ['18002008', '18152008'].forEach((sets: string) => {
         const bad = frame(PLAN_HEX.replace('18022008', sets));
         expect(new FrameAssembler().push(bad)).assertUndefined();

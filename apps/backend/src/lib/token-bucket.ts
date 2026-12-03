@@ -26,7 +26,6 @@ function bucketTtlSec(options: TokenBucketOptions): number {
   return Math.max(60, refillToFull + 60)
 }
 
-/** KV-backed token bucket. One token consumed per call when allowed. */
 export async function consumeTokenBucket(
   kv: KVNamespace,
   key: string,

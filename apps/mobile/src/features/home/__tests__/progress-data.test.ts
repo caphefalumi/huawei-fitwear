@@ -2,7 +2,6 @@ import { progressBounds, progressData } from "@/features/home"
 import { formatTraining, trainingActivity } from "@/features/home/utils/training-activity"
 import { towardGoal, weightGoal } from "@/features/home/utils/weight-goal"
 
-// Saturday, Jan 3 2026.
 const now = new Date(2026, 0, 3, 9)
 const plan = { sessions: 3, minutes: 45 }
 

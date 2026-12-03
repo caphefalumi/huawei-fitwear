@@ -1,7 +1,4 @@
-/** Reads the food knowledge base's CSV files, shared by the build and image scripts. */
-
 export const FOOD_IMAGE_BUCKET = "voochealth-food-images"
-/** The public custom domain of FOOD_IMAGE_BUCKET. */
 export const FOOD_IMAGE_ORIGIN = "https://food-media.tm-project.id.vn"
 const IMAGES_CSV = new URL("../data/food-images.csv", import.meta.url)
 

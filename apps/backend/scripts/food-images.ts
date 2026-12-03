@@ -1,12 +1,3 @@
-/**
- * Fetches the photo chosen for each food in data/food-images.csv, crops it to a square WebP,
- * uploads new files to the public food image bucket and records their names in the CSV.
- *
- *   bun run foods:images     # then `bun run foods:build` to point the catalogue at them
- *
- * File names carry a hash of their bytes, so a changed photo gets a new URL and the bucket can
- * serve every file as immutable.
- */
 import { createHash } from "node:crypto"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"

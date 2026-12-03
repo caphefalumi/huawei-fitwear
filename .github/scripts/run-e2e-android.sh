@@ -78,7 +78,6 @@ push_fixture meal-photo.jpg
 sleep 2
 push_fixture hao-hao-barcode.jpg
 
-# Comma-separated tags select tests carrying any of them.
 args=()
 if [[ -n "${E2E_TAGS:-}" ]]; then
   args+=(--tag "$E2E_TAGS")

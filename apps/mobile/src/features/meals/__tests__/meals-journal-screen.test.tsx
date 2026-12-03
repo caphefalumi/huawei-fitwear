@@ -186,7 +186,6 @@ test("the swipe tip can be dismissed and deleting goes through Undo", async () =
   await fireEvent.press(screen.getByRole("button", { name: "Dismiss tip" }))
   expect(dismissTip).toHaveBeenCalled()
 
-  // The Delete action is not mounted until a swipe reveals it.
   expect(screen.queryByText("Delete")).toBeNull()
   await fireEvent(screen.getByRole("button", { name: /^Bánh mì/ }), "accessibilityAction", {
     nativeEvent: { actionName: "delete" },

@@ -1,15 +1,12 @@
 import type { Sex } from "@/features/health"
 
-/** Body fat and lean mass estimated from the profile, as ranges when sex is not given. */
 export type BodyComposition =
   | {
       status: "ready"
-      /** Whole percent; `low === high` unless sex is not given. */
       bodyFat: { low: number; high: number }
       /** Whole kilograms, same order as `bodyFat`: the higher fat gives the lower lean mass. */
       leanKg: { low: number; high: number }
     }
-  /** Profile fields still to fill in, named as on the Profile screen. */
   | { status: "incomplete"; missing: string[] }
   /** The formula only covers adults within a normal BMI range. */
   | { status: "unavailable"; reason: string }
@@ -19,7 +16,6 @@ const MAX_AGE = 80
 const MIN_BMI = 16
 const MAX_BMI = 50
 
-/** Whole years on `now` for a `YYYY-MM-DD` birth date, or null when it cannot be read. */
 export function ageOn(birthDate: string | null | undefined, now = new Date()) {
   const match = birthDate ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate) : null
   if (!match) return null
@@ -91,6 +87,5 @@ export function bodyComposition(
   }
 }
 
-/** `~19%`, or `~19-30%` when the estimate is a range. */
 export const approx = ({ low, high }: { low: number; high: number }, unit: string) =>
   low === high ? `~${low}${unit}` : `~${low}-${high}${unit}`

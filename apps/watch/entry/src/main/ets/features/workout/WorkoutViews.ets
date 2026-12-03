@@ -12,16 +12,13 @@ import {
 } from '../common/Ui';
 import { WorkoutSession, WorkoutStatus } from './WorkoutSession';
 
-/** Changes the rep count with haptics; used by the buttons. */
 export function adjustReps(session: WorkoutSession, delta: number): void {
   const reachedTarget = session.changeReps(delta, Date.now());
   vibrate(reachedTarget ? HAPTIC_SIGNAL_MS : HAPTIC_TICK_MS);
 }
 
-/** Drawn size of the rep steppers; their touch area stays MIN_TARGET. */
 const STEPPER_DIAMETER: number = 44;
 
-/** More sets than this read better as "Set 3 of 10" alone. */
 const MAX_SET_DOTS: number = 8;
 
 function range(count: number): number[] {
@@ -32,12 +29,10 @@ function range(count: number): number[] {
   return items;
 }
 
-/** W1c: which exercise, which set, which rep. */
 @ComponentV2
 export struct SetView {
   @Require @Param session: WorkoutSession;
   @Event onViewForm: () => void = () => {};
-  /** Records the set; the screen that owns the rep counter adds its last rep first. */
   @Event onDoneSet: () => void = () => {};
 
   private isTimed(): boolean {
@@ -57,7 +52,6 @@ export struct SetView {
     return `${this.session.reps} of ${this.session.exercise.reps} ${unit}`;
   }
 
-  /** Finished sets filled, the current one outlined in accent. */
   @Builder
   setDots() {
     Row({ space: 4 }) {
@@ -167,10 +161,8 @@ export struct SetView {
  */
 const REST_TAP_GUARD_MS: number = 600;
 
-/** Each rest button; two of them and their gap fit the ring's inner width at that height. */
 const REST_BUTTON_WIDTH: number = 68;
 
-/** W2: rest countdown on a ring that follows the round screen's edge. */
 @ComponentV2
 export struct RestView {
   @Require @Param session: WorkoutSession;
@@ -182,11 +174,6 @@ export struct RestView {
 
   private settled(): boolean {
     return Date.now() - this.shownAt >= REST_TAP_GUARD_MS;
-  }
-
-  /** Rest follows the previous set, which may belong to the previous exercise. */
-  private restTotal(): number {
-    return Math.max(this.session.exercise.rest, Math.ceil(this.session.restLeftMs / 1000), 1);
   }
 
   private countdown(): string {
@@ -205,8 +192,8 @@ export struct RestView {
   build() {
     Stack() {
       Progress({
-        value: Math.min(this.session.restLeftMs / 1000, this.restTotal()),
-        total: this.restTotal(),
+        value: this.session.restLeftMs,
+        total: this.session.restSpanMs,
         type: ProgressType.Ring,
       })
         .width('94%')
@@ -264,7 +251,6 @@ export struct RestView {
   }
 }
 
-/** W1d: shown while the workout is paused. */
 @ComponentV2
 export struct ControlsView {
   @Require @Param session: WorkoutSession;
@@ -321,14 +307,12 @@ export struct ControlsView {
   }
 }
 
-/** Two-answer question: "End workout?", "Still training?", "Pair phone?". */
 @ComponentV2
 export struct ConfirmView {
   @Require @Param title: string;
   @Require @Param message: string;
   @Require @Param keepLabel: string;
   @Param endLabel: string = 'End';
-  /** The second answer throws something away. */
   @Param endDestructive: boolean = false;
   @Param icon: Resource | undefined = undefined;
   @Event onKeep: () => void = () => {};
@@ -370,7 +354,6 @@ export struct ConfirmView {
   }
 }
 
-/** W4: totals for the workout. */
 @ComponentV2
 export struct SummaryView {
   @Require @Param session: WorkoutSession;

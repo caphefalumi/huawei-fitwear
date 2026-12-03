@@ -5,7 +5,6 @@ import type { WorkoutSession, WorkoutSet, WorkoutSummary } from "../hooks/workou
 import type { MuscleGroup } from "./catalog"
 import type { ExerciseProgression } from "./progression"
 
-/** Local midnight of the Monday that starts the week containing `date`. */
 export function weekStart(date: Date) {
   const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate())
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
@@ -23,7 +22,6 @@ export const weekKey = (value: Date | string) => dateKey(weekStart(new Date(valu
 const monthDay = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
 
-/** `This week`, `Last week`, then `Nov 10 - 16` or `Oct 27 - Nov 2`. */
 export function weekTitle(start: Date, now: Date) {
   const current = weekStart(now).getTime()
   if (start.getTime() === current) return "This week"
@@ -40,7 +38,6 @@ export function durationSeconds(session: { startedAt: string; completedAt: strin
   return Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : null
 }
 
-/** `52 min`, `1 h 05 min`. */
 export function formatDuration(seconds: number) {
   const minutes = Math.round(seconds / 60)
   if (minutes < 60) return `${minutes} min`
@@ -49,7 +46,6 @@ export function formatDuration(seconds: number) {
 
 export const formatVolume = (kg: number) => `${Math.round(kg).toLocaleString("en-US")} kg`
 
-/** `6.2k` style for tight spaces. */
 export const compactVolume = (kg: number) =>
   kg >= 1000 ? `${(kg / 1000).toFixed(kg >= 10_000 ? 0 : 1)}k` : String(Math.round(kg))
 
@@ -93,7 +89,6 @@ export function sessionSummary(session: WorkoutSession): WorkoutSummary | null {
   return session.sets ? summarizeSets(session.sets) : null
 }
 
-/** `52 min - 18 sets - 6,240 kg`; parts without data are left out. */
 export function summaryLine(session: WorkoutSession) {
   if (!session.completedAt) return "In progress"
   const summary = sessionSummary(session)
@@ -108,7 +103,6 @@ export function summaryLine(session: WorkoutSession) {
 
 export type WeekSection<T> = { key: string; start: Date; title: string; data: T[] }
 
-/** Sessions (newest first) grouped into Monday-to-Sunday weeks. */
 export function weekSections<T extends { startedAt: string }>(sessions: T[], now: Date) {
   const sections: WeekSection<T>[] = []
   for (const session of sessions) {
@@ -126,7 +120,6 @@ export function weekSections<T extends { startedAt: string }>(sessions: T[], now
 
 export type WeekTotals = { sessions: number; volumeKg: number }
 
-/** Completed sessions and working volume per week key. */
 export function totalsByWeek(
   sessions: (Pick<WorkoutSession, "startedAt" | "completedAt"> & Partial<WorkoutSummary>)[],
 ) {
@@ -147,7 +140,6 @@ export function weekTotalsLine({ sessions, volumeKg }: WeekTotals) {
   return volumeKg ? `${count} - ${formatVolume(volumeKg)}` : count
 }
 
-/** Working volume for each of the last `weeks` weeks, oldest first, ending with this week. */
 export function weeklyVolume(sessions: StatsSession[], now: Date, weeks = 8) {
   const totals = totalsByWeek(sessions)
   const current = weekStart(now)
@@ -157,7 +149,6 @@ export function weeklyVolume(sessions: StatsSession[], now: Date, weeks = 8) {
   })
 }
 
-/** Which days Monday to Sunday of this week have a completed session. */
 export function trainedDays(sessions: StatsSession[], now: Date) {
   const key = dateKey(weekStart(now))
   const days = Array.from({ length: 7 }, () => false)
@@ -185,7 +176,6 @@ export function weekStreak(sessions: StatsSession[], now: Date, target: number) 
   return streak
 }
 
-/** Working sets per muscle group this week, in the given display order. */
 export function setsByMuscleGroup(
   sessions: StatsSession[],
   now: Date,
@@ -203,7 +193,6 @@ export function setsByMuscleGroup(
 
 export type ExerciseBlock = { exerciseId: string; name: string; unit: string; sets: WorkoutSet[] }
 
-/** Sets grouped by exercise, in the order each exercise was first done. */
 export function exerciseBlocks(sets: WorkoutSet[]): ExerciseBlock[] {
   const blocks: ExerciseBlock[] = []
   for (const set of [...sets].sort((a, b) => a.setIndex - b.setIndex)) {

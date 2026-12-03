@@ -61,7 +61,6 @@ function ExerciseRow({ exercise, index }: { exercise: RoutineExercise; index: nu
   )
 }
 
-/** One day's routine, with Start workout. Any training day can start, with a warning for back-to-back full body. */
 export function RoutineScreen() {
   const { date: param } = useLocalSearchParams<{ date?: string }>()
   const now = usePlanNow()

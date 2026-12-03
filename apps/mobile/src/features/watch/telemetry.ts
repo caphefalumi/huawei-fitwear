@@ -1,17 +1,12 @@
 /** How the watch link behaves in use. Counts and timings only, never workout or food content. */
 import { posthog } from "@/lib/analytics/posthog"
 
-export type SyncEvent =
-  /** The watch welcomed this phone. */
-  | "watch_sync_connected"
-  /** A welcomed link ended, with what happened on it. */
-  | "watch_sync_link_ended"
+export type SyncEvent = "watch_sync_connected" | "watch_sync_link_ended"
 
 export function reportSync(event: SyncEvent, properties: Record<string, number | string>) {
   posthog?.capture(event, properties)
 }
 
-/** What one welcomed link did, for watch_sync_link_ended. */
 export class LinkStats {
   private since = Date.now()
   private sent = 0
@@ -33,7 +28,6 @@ export class LinkStats {
     this.smallFrames++
   }
   acked(ms: number) {
-    // Enough for the median and the worst case of a long workout.
     if (this.ackMs.length < 500) this.ackMs.push(ms)
   }
 

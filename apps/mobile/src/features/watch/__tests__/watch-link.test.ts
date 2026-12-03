@@ -56,7 +56,6 @@ afterEach(() => jest.useRealTimers())
 
 const NONE = { protein: 0, carbs: 0, fat: 0 }
 
-/** A whole day, as nutrition.ts builds it, with what a test cares about. */
 const wireDay = (over: Partial<WireDay>): WireDay => ({
   date: "2026-03-02",
   owner: "u1",
@@ -189,7 +188,6 @@ const routine: Routine = {
   ),
 }
 
-/** Connects and is welcomed, then hands the watch a plan long enough for several frames. */
 async function sendPlan(welcome: { key?: string } = {}) {
   const link = await connected(welcome)
   useWatchStore.setState({ routine })
@@ -199,7 +197,6 @@ async function sendPlan(welcome: { key?: string } = {}) {
 
 const header = (frame: string) => /^#(\d+)\.(\d+)\.(\d+)#/.exec(frame)!.slice(1).map(Number)
 
-/** The messages the phone sent, rebuilt from their frames. */
 function sent() {
   const texts = new Map<number, string>()
   for (const [frame] of mockClient.sendFrame.mock.calls) {
@@ -317,7 +314,6 @@ test("reads nutrition one at a time, so an older read is never the last one sent
   link.destroy()
 })
 
-/** Connects and is welcomed. */
 async function connected(welcome: { key?: string } = {}, nutrition?: WatchNutrition) {
   const link = new WatchLink("phone-1", nutrition)
   link.start()
@@ -410,7 +406,6 @@ test("reads what the watch sends back", async () => {
   link.destroy()
 })
 
-/** The hand edits of the count the phone sent, oldest first. */
 const editsSent = () => sentOf("repCount").map((message) => message.value)
 
 test("sends a count edited here, and again after a reconnect", async () => {

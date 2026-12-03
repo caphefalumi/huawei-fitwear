@@ -40,7 +40,6 @@ export type MealItem = {
   macros: Macros
   glyph: MealGlyph
   aiConfidence?: number
-  /** The catalogue food's photo, kept until the meal is logged. */
   image?: string
 }
 const EMPTY_MEAL_ITEMS: MealItem[] = []
@@ -51,7 +50,6 @@ export type FoodEntry = {
   per100: Macros & { kcal: number }
   glyph: MealGlyph
   unit: "g" | "ml"
-  /** One usual portion, in `unit`. */
   servingSize?: number
   /** A photo of the food, with its author and licence. */
   image?: string
@@ -202,7 +200,6 @@ type MealsContextValue = {
   totals: MealEstimate
   historyState: "ready" | "loading" | "offline" | "error"
   draftImage: string | null
-  /** Which analyzer produced the draft's items. */
   analysisSource?: MealImage["source"]
   setAnalysis: (items: ApiMealItem[], imageUri: string, image: MealImage) => void
   setDraftPhoto: (imageUri: string, image: MealImage) => void
@@ -222,15 +219,12 @@ type MealsContextValue = {
   updateItem: (id: string, item: MealItem, mealId?: string) => Promise<void>
   removeItem: (id: string, mealId?: string) => Promise<void>
   deleteMeal: () => void
-  /** Saves the draft and returns the logged meal. */
   logMeal: () => Promise<MealLog>
   deleteLog: (id: string) => Promise<void>
   /** Hides the meal at once and deletes it after the Undo window closes. */
   deleteLogWithUndo: (id: string) => void
   updateMealType: (id: string, type: MealType) => Promise<void>
-  /** Uploads a photo and puts it on a logged meal, in place of any it had. */
   updateMealPhoto: (id: string, imageUri: string) => Promise<void>
-  /** Moves a logged meal to another time; its day follows the device's local date. */
   updateMealTime: (id: string, loggedAt: Date) => Promise<void>
 }
 type WriteMutationInput = {

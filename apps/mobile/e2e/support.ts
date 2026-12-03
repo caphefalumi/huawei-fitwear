@@ -1,6 +1,4 @@
 import type { Device } from "@e2e-dev/mobile"
-// Shared steps for the Android E2E suite (e2e + @e2e-dev/mobile).
-//
 // Locators mirror the Maestro flows these tests replaced: a text match checks
 // the accessible name and the visible text, and the first match wins, where
 // e2e would otherwise require exactly one node.
@@ -11,7 +9,6 @@ export type Ui = { app: App; device: Device; screen: Screen }
 
 export const DEDICATED_ACCOUNT = "e2e"
 
-/** Visible text or accessibility label, first match. */
 export function byText(screen: Screen, text: TextMatch): Locator {
   return screen.getByText(text, { visible: true }).first()
 }
@@ -40,7 +37,6 @@ export async function waitHidden(locator: Locator, timeout: number) {
   await expect(locator).toBeHidden({ timeout })
 }
 
-/** Waits for an element that may not appear; resolves false when it does not. */
 export async function maybeVisible(locator: Locator, timeout: number) {
   try {
     await locator.waitFor({ state: "visible", timeout })
@@ -50,12 +46,10 @@ export async function maybeVisible(locator: Locator, timeout: number) {
   }
 }
 
-/** Android hides the keyboard directly; a no-op when it is already down. */
 export async function hideKeyboard(device: Device) {
   await device.dismissKeyboard()
 }
 
-/** Fills an input and puts the keyboard away, as each Maestro input step did. */
 export async function enter(device: Device, locator: Locator, value: string) {
   await locator.fill(value)
   await hideKeyboard(device)
@@ -108,7 +102,6 @@ export async function closeSheet(control: Locator, sheet: Locator) {
   await waitHidden(sheet, 10000)
 }
 
-/** Closes the one-time Health Connect offer if this device shows it. */
 export async function skipHealthConnectOffer({ screen }: Pick<Ui, "screen">) {
   const offer = byText(screen, "Connect to Health Connect")
   if (await maybeVisible(offer, 10000)) {
@@ -116,7 +109,6 @@ export async function skipHealthConnectOffer({ screen }: Pick<Ui, "screen">) {
   }
 }
 
-/** Closes the capture sheet, which opens with the camera, to enter a meal by hand. */
 export async function closeCaptureSheet({ screen }: Pick<Ui, "screen">) {
   await closeSheet(byText(screen, "Close Capture your meal"), byText(screen, "Capture your meal"))
 }
@@ -159,7 +151,6 @@ async function bannerGone(banner: Locator, timeout: number) {
   }
 }
 
-/** Fresh install state, network on, at the welcome screen. */
 export async function launchClean({ app, device, screen }: Ui) {
   await goOnline(device)
   await clearState(app)
@@ -185,7 +176,6 @@ export async function openSignIn(screen: Screen) {
   await waitVisible(byText(screen, "Hi, welcome back."), 20000)
 }
 
-/** Signs in with the dedicated staging account and waits for Today. */
 export async function signIn({ device, screen }: Ui) {
   const account = credentials.user(DEDICATED_ACCOUNT)
   await field(screen, "example@gmail.com").fill(account.username)
@@ -196,7 +186,6 @@ export async function signIn({ device, screen }: Ui) {
   await waitVisible(byText(screen, "Today"), 30000)
 }
 
-/** Relaunches the app without clearing its data. */
 export async function relaunch({ app, screen }: Ui) {
   await app.restart()
   await waitVisible(byText(screen, "Today"), 30000)

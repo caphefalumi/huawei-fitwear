@@ -96,7 +96,6 @@ export function activityMultiplier(activityLevel: string | null): number | null 
   return ACTIVITY_MULTIPLIERS[(activityLevel ?? "") as ActivityLevel] ?? null
 }
 
-/** Profile fields a daily target cannot be calculated without. */
 export type ProfileField =
   | "gender"
   | "birthDate"
@@ -111,7 +110,6 @@ const isGoal = (value: string | null): value is FitnessGoal =>
   value !== null && Object.hasOwn(GOAL_CALORIE_OFFSETS, value)
 const isPositive = (value: number | null): value is number => value !== null && value > 0
 
-/** Lists the profile fields that are missing or invalid, in a stable order. */
 export function missingProfileFields(profile: BiometricProfile, now = new Date()): ProfileField[] {
   const missing: ProfileField[] = []
   if (!isGender(profile.gender)) missing.push("gender")

@@ -18,7 +18,6 @@ import type { Range } from "../utils/progress-data"
 import { formatTraining, type TrainingActivity } from "../utils/training-activity"
 
 const BAR_HEIGHT = 88
-/** The whole row grows in within this, however many bars there are. */
 const STAGGER_TOTAL_MS = 160
 /** Above this many bars only the busiest and the current bar carry a value. */
 const MAX_LABELLED_BARS = 8
@@ -68,7 +67,6 @@ function Stat({ value, label }: { value: string; label: string }) {
   )
 }
 
-/** Training time per day, week or month, against the plan and the period before. */
 export function TrainingActivityCard({
   activity,
   range,

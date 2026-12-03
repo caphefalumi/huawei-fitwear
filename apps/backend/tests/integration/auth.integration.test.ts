@@ -478,7 +478,6 @@ describe("Integration Test: Auth API Endpoints", () => {
     })
 
     it("DELETE /auth/account should delete user account and revoke access", async () => {
-      // First sign up a dedicated user to delete
       const userEmail = "to_delete@example.com"
       const signUpRes = await app.handle(
         new Request("http://localhost/auth/sign-up", {
@@ -504,7 +503,6 @@ describe("Integration Test: Auth API Endpoints", () => {
       const body = await deleteRes.json()
       expect(body.success).toBe(true)
 
-      // Session should no longer be valid
       const sessionRes = await app.handle(
         new Request("http://localhost/auth/session", {
           headers: { Authorization: `Bearer ${session.token}` },
@@ -512,7 +510,6 @@ describe("Integration Test: Auth API Endpoints", () => {
       )
       expect(sessionRes.status).toBe(401)
 
-      // User should no longer exist and re-registration with same email should now succeed
       const reSignUpRes = await app.handle(
         new Request("http://localhost/auth/sign-up", {
           method: "POST",

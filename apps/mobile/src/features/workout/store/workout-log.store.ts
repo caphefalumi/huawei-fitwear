@@ -15,16 +15,11 @@ type WorkoutLogState = {
 /** Only the last days matter: the full-body warning and today's done mark. */
 const KEPT = 14
 
-/**
- * Routines finished on the planner's days, kept on this device by `keepWorkoutLog`. The saved
- * workouts themselves are on the server; this only names which planned routine each one was.
- */
 export const useWorkoutLog = create<WorkoutLogState>((set) => ({
   finished: [],
   add: (workout) => set((state) => ({ finished: [...state.finished, workout].slice(-KEPT) })),
 }))
 
-/** Keeps the signed-in account's finished routines on this device, across launches. */
 export const keepWorkoutLog = (owner: string) =>
   keepForAccount(useWorkoutLog, owner, "workout-log", ["finished"], (saved) =>
     Array.isArray(saved.finished) &&

@@ -12,7 +12,6 @@ export const MIN_DETECTOR_CONFIDENCE = 0.8
 const TIMEOUT_MS = 5000
 const MAX_ITEMS = 30
 
-/** Classes that are not food to log. */
 export const IGNORED_LABELS = new Set(["Con nguoi (Human)", "Chanh (Lime)"])
 /** Detector class name to knowledge base slug. Keyed on names, since ids shift between models. */
 const slugs: Record<string, string> = detectorLabels

@@ -91,10 +91,8 @@ beforeEach(() => {
   resetWatchSession()
   useWatchStore.setState({ remoteSeq: 0, outbox: 0, status: "off" })
   usePairing.setState({ enabled: false, name: "" })
-  // The coming Monday: Full Body on Monday, Wednesday and Friday.
   useDemoClock.setState({ offsetDays: (8 - new Date().getDay()) % 7 })
   jest.mocked(useLocalSearchParams).mockReturnValue({ date: dateKey(planNow()) })
-  // No saved draft by default.
   jest.mocked(readSessionDraft).mockResolvedValue(null)
 })
 
@@ -183,7 +181,6 @@ test("runs set by set with rest, then sums up and keeps the new reps", async () 
   expect(screen.getByText(new RegExp(`^Set 2 of ${first.sets}`))).toBeTruthy()
   expect(screen.getByLabelText(`${first.reps + 1} reps`)).toBeTruthy()
 
-  // Log every remaining set as suggested.
   for (let guard = 0; guard < 40 && !screen.queryByText("Great work!"); guard++) {
     if (screen.queryByText("Skip rest")) await fireEvent.press(screen.getByText("Skip rest"))
     else await fireEvent.press(screen.getByText("Done set"))
@@ -406,7 +403,6 @@ test("continues from draft position on resume", async () => {
   )
   await screen.findByText("Resume previous session?")
   await fireEvent.press(screen.getByText("Continue"))
-  // After dismissing the prompt, the session is running (not reset to position 0)
   expect(screen.queryByText("Resume previous session?")).toBeNull()
   expect(clearSessionDraft).not.toHaveBeenCalled()
   await screen.unmount()
@@ -449,7 +445,6 @@ test("resumes an unsaved summary with the same save ID, then clears the draft", 
   )
   await screen.findByRole("header", { name: routine.exercises[0]!.name })
 
-  // Complete all sets quickly
   for (let guard = 0; guard < 40 && !screen.queryByText("Great work!"); guard++) {
     if (screen.queryByText("Skip rest")) await fireEvent.press(screen.getByText("Skip rest"))
     else await fireEvent.press(screen.getByText("Done set"))
@@ -512,7 +507,6 @@ test("continues a workout started on the watch and follows its sets", async () =
   )
   expect(await screen.findByText(new RegExp(`Set 2 of ${first!.sets}`))).toBeTruthy()
 
-  // The watch finishes the second set and starts resting.
   await act(async () =>
     useWatchStore.getState().receive({
       ...shared,
@@ -564,7 +558,6 @@ test("offers to continue or restart a cycle trained on the watch", async () => {
   queryClient.clear()
 })
 
-/** Opens the workout the watch started, connected to it. */
 async function openWatchWorkout() {
   const routine = routineOn(planNow(), input)
   usePairing.setState({ enabled: true, name: "HUAWEI WATCH 5" })

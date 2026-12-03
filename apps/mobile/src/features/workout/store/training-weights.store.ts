@@ -69,7 +69,6 @@ const FEMALE_FACTOR: Record<MuscleGroup, number> = {
   Core: 0.75,
 }
 
-/** Used until the user logs a body weight. */
 const FALLBACK_BODY_WEIGHT = { Female: 60, Male: 70 }
 
 export const defaultLevel = (experience: Experience): StrengthLevel =>
@@ -82,7 +81,6 @@ export const formatLoad = (kg: number) => (Number.isInteger(kg) ? String(kg) : k
 
 type LoadInput = { bodyWeightKg: number; sex: Sex | null; level: StrengthLevel }
 
-/** Suggested starting load in kg, or null when the exercise uses body weight only. */
 export function suggestedLoad(exercise: CatalogExercise, input: LoadInput): number | null {
   const ratio = LOAD_RATIO[exercise.key]
   if (ratio === undefined) return null
@@ -95,14 +93,11 @@ export function suggestedLoad(exercise: CatalogExercise, input: LoadInput): numb
 type Snapshot = { level: StrengthLevel | null; custom: Record<string, number> }
 type TrainingWeightsState = Snapshot & {
   setLevel: (level: StrengthLevel) => void
-  /** Saves a custom load, or goes back to the suggestion with null. */
   setLoad: (key: string, kg: number | null) => void
-  /** Back to the defaults; returns the old values so the reset can be undone. */
   reset: () => Snapshot
   restore: (snapshot: Snapshot) => void
 }
 
-/** The user's strength level and own loads, kept on this device by `keepTrainingWeights`. */
 export const useTrainingWeights = create<TrainingWeightsState>((set, get) => ({
   level: null,
   custom: {},
@@ -122,7 +117,6 @@ export const useTrainingWeights = create<TrainingWeightsState>((set, get) => ({
   restore: (snapshot) => set(snapshot),
 }))
 
-/** Keeps the signed-in account's level and loads on this device, across launches. */
 export const keepTrainingWeights = (owner: string) =>
   keepForAccount(useTrainingWeights, owner, "training-weights", ["level", "custom"], (saved) => {
     const custom = numberRecord(saved.custom, 0, 1000)
@@ -136,7 +130,6 @@ export const keepTrainingWeights = (owner: string) =>
 
 export type ExerciseLoad = { kg: number; suggested: number; custom: boolean }
 
-/** The user's level and a lookup for each exercise's load. Profile is the only place loads change. */
 export function useLoads() {
   const { weightKg, sex } = useHealth()
   const experience = usePlanPreferences((state) => state.experience)

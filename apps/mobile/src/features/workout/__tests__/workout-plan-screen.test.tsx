@@ -43,7 +43,6 @@ beforeEach(() => {
   useInjuries.setState({ injuries: [] })
   usePlanPreferences.setState({ minutes: 45, likes: [], dislikes: [] })
   useWorkoutLog.setState({ finished: [] })
-  // Demo date on the coming Monday, so Monday, Wednesday and Friday are training days.
   useDemoClock.setState({ offsetDays: (8 - new Date().getDay()) % 7 })
 })
 

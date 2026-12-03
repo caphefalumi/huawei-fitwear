@@ -86,7 +86,6 @@ export async function prefetchAnimations(context: common.Context, keys: string[]
   }
 }
 
-/** URI of the cached animation, downloading it first if needed; '' when unavailable. */
 export async function loadAnimation(context: common.Context, id: string): Promise<string> {
   const path = `${context.cacheDir}/v1-${id}.gif`;
   const request = http.createHttp();

@@ -13,7 +13,6 @@ const icons = {
   play: require("@/assets/images/workout/play.svg"),
 }
 
-/** Every exercise in one muscle group, as a library to learn from. */
 export function GroupPlanScreen() {
   const { group: param } = useLocalSearchParams<{ group?: string }>()
   const group = groupFromParam(param)

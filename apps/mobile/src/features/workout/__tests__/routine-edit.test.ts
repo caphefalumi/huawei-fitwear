@@ -137,7 +137,6 @@ describe("warm-up sets", () => {
   })
 
   test("routine time counts warm-up sets with their shorter rest", () => {
-    // 3 working sets of 40 s + 90 s rest, 1 min setup, then 2 warm-ups of 40 s + 45 s rest.
     expect(routineMinutes([item("bench")])).toBe(Math.round((3 * 130) / 60 + 1))
     expect(routineMinutes([item("bench", { warmUpSets: 2 })])).toBe(
       Math.round((3 * 130 + 2 * 85) / 60 + 1),

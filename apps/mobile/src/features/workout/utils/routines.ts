@@ -21,10 +21,8 @@ export type RoutineExercise = {
   name: string
   prescription: string
   sets: number
-  /** Target per set: reps, or seconds for timed holds. */
   reps: number
   unit: "reps" | "seconds"
-  /** Rest after each set, in seconds. */
   rest: number
   liked?: boolean
   /**
@@ -46,9 +44,7 @@ export type RoutinePair = {
   adjustedFor: string | null
 }
 export type PlanInput = {
-  /** Sessions per week; null falls back to 3. */
   sessions: number | null
-  /** Session length in minutes, warm-up included. */
   minutes: number
   goal: string
   injuries: Injury[]
@@ -56,12 +52,10 @@ export type PlanInput = {
   dislikes: string[]
   emphasis?: Emphasis
   experience?: Experience
-  /** Reps the user chose to keep after a workout, by `repTargetKey`. */
   repTargets?: Record<string, number>
   customRoutines?: Record<string, Routine>
 }
 
-/** Rep targets are kept per routine, so Upper A and Upper B can differ. */
 export const repTargetKey = (routine: string, exercise: string) => `${routine}|${exercise}`
 
 /** One template slot: the first liked option wins, else the first; beginners get `beginner`. */
@@ -71,7 +65,6 @@ const slot = (options: string | string[], beginner?: string): Slot => ({
   beginner,
 })
 
-/** Curated sessions from the planner spec; injuries, dislikes and experience swap single slots. */
 const TEMPLATES = {
   "Full Body A": [
     slot("barbell-squat", "goblet-squat"),
@@ -161,12 +154,10 @@ const TEMPLATES = {
 } satisfies Record<string, Slot[]>
 type DayKind = keyof typeof TEMPLATES | "Full Body"
 
-/** Lower-body emphasis swaps the last single in Full Body A for glute work. */
 const LOWER_BODY_SWAPS: Partial<Record<DayKind, Record<string, string>>> = {
   "Full Body A": { plank: "cable-glute-kickback" },
 }
 
-/** Training weekdays (0 = Monday) and the session on each. */
 function weekFor(sessions: number, emphasis: Emphasis): [number, DayKind][] {
   const lower = emphasis === "Lower body"
   switch (sessions) {
@@ -205,7 +196,6 @@ function weekFor(sessions: number, emphasis: Emphasis): [number, DayKind][] {
   }
 }
 
-/** Larger groups first in the browse grid. */
 const GROUP_PRIORITY: MuscleGroup[] = ["Legs", "Back", "Chest", "Shoulders", "Arms", "Core"]
 const REST_SECONDS: Record<string, number> = { "Lose fat": 60, Maintain: 75, "Build muscle": 90 }
 const COMPOUND_EXTRA_REST = 30
@@ -306,7 +296,6 @@ function sessionFor(
   const disliked = (item: CatalogExercise) => input.dislikes.includes(item.key)
 
   const picked: CatalogExercise[] = []
-  /** Best free exercise for the same muscle, then the same group; liked ones first. */
   const substitute = (
     original: CatalogExercise,
     accept: (item: CatalogExercise) => boolean = () => true,
@@ -394,14 +383,12 @@ function sessionFor(
 
 const mondayIndex = (date: Date) => (date.getDay() + 6) % 7
 
-/** Local date from a `YYYY-MM-DD` key, or null when the key is missing or malformed. */
 export function fromDateKey(key?: string): Date | null {
   const match = key?.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!match) return null
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
 }
 
-/** The routine on a calendar day, or the rest day when nothing is scheduled. */
 export function routineOn(date: Date, input: PlanInput): Routine {
   const today = dateKey(date)
   const wholeBody = (area: Injury["area"]) =>
@@ -474,7 +461,6 @@ export function routinesFor(input: PlanInput, date = new Date()): RoutinePair {
   }
 }
 
-/** Every catalogue exercise for one muscle group, for the browse grid. */
 export const GROUP_ROUTINES: Record<string, Routine> = Object.fromEntries(
   GROUP_PRIORITY.map((group) => [
     group.toLowerCase(),

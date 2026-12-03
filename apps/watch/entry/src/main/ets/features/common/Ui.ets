@@ -9,23 +9,16 @@
  */
 export class Palette {
   static readonly BACKGROUND: string = '#000000';
-  /** Filled controls and grouped content. */
   static readonly SURFACE: string = '#1F1C1A';
-  /** Progress tracks and dividers. */
   static readonly TRACK: string = '#3A3532';
   static readonly TEXT: string = '#FFFFFF';
-  /** 8:1 on black. */
   static readonly MUTED: string = '#A39B93';
-  /** Text, icons and rings on black (6.3:1). */
   static readonly ACCENT: string = '#F2576A';
-  /** Behind white labels (5.5:1). */
   static readonly ACCENT_FILL: string = '#C8283C';
-  /** Quiet accent background for badges. */
   static readonly ACCENT_TINT: string = '#3A1519';
   static readonly ON_ACCENT: string = '#FFFFFF';
 }
 
-/** One type ramp for every screen. Numbers use tabular figures so they do not jitter. */
 export class Type {
   static readonly CAPTION: number = 13;
   static readonly BODY: number = 15;
@@ -35,24 +28,18 @@ export class Type {
   static readonly HERO: number = 52;
 }
 
-/** OpenType feature string for tabular numerals. */
 export const TABULAR: string = '"tnum" 1';
 
-/** Smallest comfortable touch target on a moving wrist. */
 export const MIN_TARGET: number = 48;
-/** Drawn height of every capsule button; the touch area is MIN_TARGET. */
 export const BUTTON_HEIGHT: number = 44;
-/** Width that stays inside the round screen's safe area at button height. */
 export const BUTTON_WIDTH: number = 140;
 
 export enum ButtonKind {
   PRIMARY,
   SECONDARY,
-  /** Ends or deletes something: accent label on a quiet surface. */
   DESTRUCTIVE,
 }
 
-/** Capsule button with an optional leading system symbol. */
 @ComponentV2
 export struct WatchButton {
   @Require @Param label: string;
@@ -99,7 +86,6 @@ export struct WatchButton {
   }
 }
 
-/** Low-emphasis action: accent label with no fill, touch area still MIN_TARGET tall. */
 @ComponentV2
 export struct LinkButton {
   @Require @Param label: string;
@@ -128,7 +114,6 @@ export struct LinkButton {
   }
 }
 
-/** Round icon-only button, e.g. the rep steppers. */
 @ComponentV2
 export struct IconButton {
   @Require @Param icon: Resource;
@@ -157,10 +142,6 @@ export struct IconButton {
   }
 }
 
-/**
- * Round button with its label underneath, as in the workout controls of Apple Watch and Wear OS:
- * two of them sit side by side where two more stacked capsules would hit the round edge.
- */
 @ComponentV2
 export struct RoundAction {
   @Require @Param icon: Resource;
@@ -196,7 +177,6 @@ export struct RoundAction {
   }
 }
 
-/** A system symbol in a tinted circle: the visual anchor of a status screen. */
 @ComponentV2
 export struct SymbolBadge {
   @Require @Param icon: Resource;
@@ -217,7 +197,6 @@ export struct SymbolBadge {
   }
 }
 
-/** Page dots on the right edge, where HarmonyOS wearables show vertical pages. */
 export function pageDots(): DotIndicator {
   return (
     new DotIndicator()

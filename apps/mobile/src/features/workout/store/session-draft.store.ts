@@ -4,25 +4,15 @@ import type { RoutineExercise } from "../utils/routines"
 import { clearDraftPayload, readDraftPayload, writeDraftPayload } from "./database"
 
 export type SessionDraft = {
-  /** The user who owns this draft. */
   userId: string
-  /** `YYYY-MM-DD` date key the session was started on. */
   date: string
-  /** Name of the routine (e.g. "Full Body A"). */
   routineName: string
-  /** Index into the flattened slots array — which set/exercise the user was on. */
   position: number
-  /** Weights per exercise index (kg). */
   weights: number[]
-  /** Logged sets per exercise, same shape as the in-session `logged` state. */
   logged: ({ reps: number; weightKg: number } | undefined)[][]
-  /** In-progress rep/seconds counter for the current set. */
   reps?: number
-  /** Exercise indices the user skipped. */
   skipped?: number[]
-  /** Routine snapshot, so a draft left on another day can still be resumed. */
   exercises?: RoutineExercise[]
-  /** unix ms the session was started. */
   startedAt: number
   /** Stable ID for retries of the completed-workout request. */
   saveId?: string
@@ -30,7 +20,6 @@ export type SessionDraft = {
   finishedAt?: number
 }
 
-/** Read the current draft for a user, or null if none exists / it's invalid. */
 export async function readSessionDraft(userId: string): Promise<SessionDraft | null> {
   let payload: string | null
   try {
@@ -74,7 +63,6 @@ export async function readSessionDraft(userId: string): Promise<SessionDraft | n
   }
 }
 
-/** Persist an in-progress session draft, replacing that user's previous one. */
 export async function writeSessionDraft(draft: SessionDraft): Promise<void> {
   try {
     await writeDraftPayload(draft.userId, JSON.stringify(draft))
@@ -83,7 +71,6 @@ export async function writeSessionDraft(draft: SessionDraft): Promise<void> {
   }
 }
 
-/** Remove the draft (called when the session completes or the user starts fresh). */
 export async function clearSessionDraft(userId: string): Promise<void> {
   try {
     await clearDraftPayload(userId)

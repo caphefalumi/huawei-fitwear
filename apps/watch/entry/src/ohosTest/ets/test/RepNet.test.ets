@@ -7,9 +7,7 @@ import { RepCounter, RepNetOutput } from '../../../main/ets/features/reps/RepCou
 import { RepNet } from '../../../main/ets/features/reps/RepNet';
 import { RepProfile, repProfile } from '../../../main/ets/features/reps/RepProfiles';
 
-/** The bundle's stream is an MM-Fit squat set. */
 const SQUAT: RepProfile = repProfile('barbell-squat') as RepProfile;
-/** The most permissive profile: the stillness floor. */
 const PRESS: RepProfile = repProfile('shoulder-press') as RepProfile;
 
 /** test_vectors.json: preprocessed windows and the ONNX model's outputs for them. */
@@ -29,7 +27,6 @@ interface StreamVectors {
   counts: number[];
 }
 
-/** The test module's resources: the app's rawfiles (the model) plus its own (the vectors). */
 function resources(): resourceManager.ResourceManager {
   const app = abilityDelegatorRegistry.getAbilityDelegator().getAppContext();
   return app.createModuleContext('entry_test').resourceManager;

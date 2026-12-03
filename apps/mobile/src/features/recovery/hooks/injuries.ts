@@ -44,7 +44,6 @@ export const AREA_GROUPS: { title: string; areas: InjuryArea[] }[] = [
 export const isWholeBody = (area: InjuryArea): area is typeof PERIOD_AREA | typeof UNWELL_AREA =>
   area === PERIOD_AREA || area === UNWELL_AREA
 
-/** Whether an injury in `area` affects an exercise with these tags. */
 export function affects(area: InjuryArea, exercise: { joints: string[]; muscles: string[] }) {
   if (isWholeBody(area)) return true
   const tags: { joints?: readonly string[]; muscles?: readonly string[] } = AREA_TAGS[area]
@@ -99,7 +98,6 @@ export const shortDate = (key: string) =>
   new Date(`${key}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
 
 export type PhaseDays = { excludeDays: number; lightDays: number }
-/** A severity for body areas, a feeling for period, or custom days for either. */
 export type InjuryOption = Severity | PeriodFeeling | PhaseDays
 
 export function createInjury(
@@ -124,7 +122,6 @@ export function createInjury(
   }
 }
 
-/** The phase on `today`, or null before the start and after recovery ends. */
 export function phaseOn(injury: Injury, today = dateKey(planNow())): Phase | null {
   const day = daysBetween(injury.startDate, today)
   if (day < 0) return null
@@ -136,7 +133,6 @@ export function phaseOn(injury: Injury, today = dateKey(planNow())): Phase | nul
 export const isActive = (injury: Injury, today = dateKey(planNow())) =>
   phaseOn(injury, today) !== null
 
-/** Last day (inclusive) of a phase. */
 export const phaseEnd = (injury: Injury, phase: Phase) =>
   addDays(
     injury.startDate,
@@ -149,7 +145,6 @@ export function injuryTitle(injuries: Injury[]) {
   return area === PERIOD_AREA ? "Period recovery" : area === UNWELL_AREA ? area : `${area} recovery`
 }
 
-/** What changes in the user's plan today, in their words. */
 export function injuryEffect(injury: Injury, today = dateKey(planNow())) {
   const phase = phaseOn(injury, today) ?? (injury.excludeDays ? "exclude" : "light")
   const until = (end: Phase) =>
@@ -176,7 +171,6 @@ type InjuriesState = {
   remove: (area: InjuryArea) => void
 }
 
-/** The user's injuries, kept on this device by `keepInjuries`. */
 export const useInjuries = create<InjuriesState>((set) => ({
   injuries: [],
   save: (injuries) => set({ injuries }),
@@ -202,7 +196,6 @@ const isInjury = (value: unknown): value is Injury =>
   isDays(value.lightDays) &&
   (value.permanent === null || value.permanent === "exclude" || value.permanent === "light")
 
-/** Keeps the signed-in account's injuries on this device, across launches. */
 export const keepInjuries = (owner: string) =>
   keepForAccount(useInjuries, owner, "injuries", ["injuries"], (saved) =>
     Array.isArray(saved.injuries) && saved.injuries.every(isInjury)

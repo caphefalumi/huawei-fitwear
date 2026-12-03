@@ -1,4 +1,3 @@
-/** Public API. Screens are composed by route files directly. */
 export { CATALOG, findExercise, type CatalogExercise, type MuscleGroup } from "./utils/catalog"
 export {
   EMPHASES,

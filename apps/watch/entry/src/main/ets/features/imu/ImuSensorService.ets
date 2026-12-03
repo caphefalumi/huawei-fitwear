@@ -31,7 +31,6 @@ export interface ImuSensorListener {
   onGyroscope: (x: number, y: number, z: number, timestamp: number) => void;
 }
 
-/** Subscribes to accelerometer and gyroscope; reports samples via listener. */
 export class ImuSensorService {
   private listener: ImuSensorListener;
   private running: boolean = false;
