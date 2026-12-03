@@ -222,6 +222,21 @@ Debug builds log what is needed to replay a set offline
 - `AutoReps Reps <count> (reference <count>, <real>) gate <signal> [set]`: the gate's
   signal, and `set` while a set counts.
 
+## Replaying sets offline
+
+`services/repnet-replay/` runs the shipped `RepCounter.ets` (copied at run time, so it can't
+drift) on the shipped ONNX bundle model, with ONNX Runtime. Install with `bun install` there
+and set `IMU_REPNET_ONNX` to the bundle's `model/imu_repnet.onnx`.
+
+- **MM-Fit:** `python fetch_mmfit.py <dir>`, then `python prep_mmfit.py <dir> <segments>`,
+  then `bun replay.mjs <segments> <workouts...>` (one workout takes about 6 minutes, so
+  run workouts in parallel processes), then `python report.py <segments>`. Results match
+  the tables above for the same rules.
+- **A set from the watch:** `hdc shell "hilog -x -T RepTrace" > hilog.txt`, then
+  `bun replay_trace.mjs hilog.txt`. It prints the shown count over time, and the
+  `RepTrace: done` lines that the watch logs when a set is saved (debug builds). Match those
+  to your own count of the set by timestamp.
+
 ## Model file
 
 The `.ms` file (SHA-256 `5cdb429c…83dc`) is the bundle's `imu_repnet.onnx` (SHA-256

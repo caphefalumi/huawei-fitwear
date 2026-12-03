@@ -1,0 +1,9 @@
+{
+  "name": "repnet-replay",
+  "private": true,
+  "description": "Replays MM-Fit and watch sets through the shipped rep counter (see docs/watch/rep-counting.md)",
+  "type": "module",
+  "dependencies": {
+    "onnxruntime-node": "^1.31.1"
+  }
+}

@@ -103,9 +103,19 @@ export class AutoReps {
   finish(session: WorkoutSession): void {
     const counter = this.counter;
     if (counter === undefined || session !== this.session) {
+      hilog.debug(0x0000, 'RepTrace', 'done %{public}s not counted', session.exercise.key);
       return;
     }
     const count = counter.finalCount();
+    // Matched by timestamp to the user's own count of the set, for replays (debug builds).
+    hilog.debug(
+      0x0000,
+      'RepTrace',
+      'done %{public}s recorded %{public}d shown %{public}d',
+      session.exercise.key,
+      count,
+      this.applied,
+    );
     if (count > this.applied) {
       session.addCounted(count - this.applied, Date.now());
       this.applied = count;
