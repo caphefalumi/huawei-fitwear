@@ -144,9 +144,11 @@ export function WatchChip({ live, label }: { live: boolean; label: string }) {
       accessibilityLabel={live ? "Live from your watch" : `Watch, ${label}`}
     >
       {live ? <LiveDot /> : <SymbolView name={glyphs.watch} size={13} tintColor={C.textMuted} />}
-      <Text style={[styles.chipLabel, live && styles.chipLabelLive]} numberOfLines={1}>
-        {live ? "Live from watch" : label}
-      </Text>
+      {live ? null : (
+        <Text style={styles.chipLabel} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
     </View>
   )
 }
@@ -325,10 +327,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "500",
     color: C.textMuted,
-  },
-  chipLabelLive: {
-    fontWeight: "600",
-    color: C.accent,
   },
   thumb: {
     borderRadius: 14,

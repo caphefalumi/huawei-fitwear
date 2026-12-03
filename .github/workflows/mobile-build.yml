@@ -116,7 +116,14 @@ jobs:
         working-directory: apps/mobile/ios
         env:
           USE_CCACHE: "1"
-        run: pod install
+        # A cache restored from an older bun.lock can pin pods that no longer
+        # match node_modules; start those over. Downloads stay cached.
+        run: |
+          pod install || {
+            echo "::warning::Restored Pods are stale; installing from scratch."
+            rm -rf Pods Podfile.lock
+            pod install
+          }
 
       - name: Archive iOS app (unsigned)
         if: matrix.platform == 'ios'

@@ -607,10 +607,10 @@ test("follows the reps the watch counts, and keeps a count changed here", async 
   // Every set starts at 0 on the watch: the target stays unless it counts from the wrist.
   await act(async () => useWatchStore.setState({ live: { ...live, auto: false } }))
   expect(screen.getByLabelText(`${first.reps} reps`)).toBeTruthy()
-  expect(screen.queryByText("Live from watch")).toBeNull()
+  expect(screen.queryByLabelText("Live from your watch")).toBeNull()
   await act(async () => useWatchStore.setState({ live }))
   expect(screen.getByLabelText("0 reps")).toBeTruthy()
-  expect(screen.getByText("Live from watch")).toBeTruthy()
+  expect(screen.getByLabelText("Live from your watch")).toBeTruthy()
   expect(screen.getByText("Start moving. Your watch counts each rep.")).toBeTruthy()
 
   await act(async () => useWatchStore.setState({ live: { ...live, reps: 3, counted: 3 } }))
@@ -627,7 +627,7 @@ test("follows the reps the watch counts, and keeps a count changed here", async 
     useWatchStore.setState({ live: { ...live, reps: 4, counted: 6, edits: 1, manual: true } }),
   )
   expect(screen.getByLabelText("4 reps")).toBeTruthy()
-  expect(screen.queryByText("Live from watch")).toBeNull()
+  expect(screen.queryByLabelText("Live from your watch")).toBeNull()
   await fireEvent.press(screen.getByLabelText("Use the count from your wrist, 6 reps"))
   expect(screen.getByLabelText("6 reps")).toBeTruthy()
   expect(useWatchStore.getState().edit).toMatchObject({ reps: 6, edits: 2, manual: false })
