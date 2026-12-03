@@ -17,7 +17,7 @@ export const Motion = {
   stagger: 50,
   /** Press-in scale for buttons and tappable cards (iOS and Material both shrink ~3%). */
   pressScale: 0.97,
-  /** Cubic-bezier control points, shared by Reanimated easings and CSS transitions. */
+  /** Cubic-bezier control points, shared by Reanimated easings and `cubicBezier()` transitions. */
   curve: {
     /** Entering, leaving and press feedback. */
     out: [0.23, 1, 0.32, 1],
@@ -33,8 +33,3 @@ export const Motion = {
     settle: { duration: 300, dampingRatio: 1 },
   },
 } as const
-
-type Curve = readonly [number, number, number, number]
-
-/** The curve as a CSS `cubic-bezier()`, for Reanimated CSS transitions. */
-export const cssCurve = (curve: Curve) => `cubic-bezier(${curve.join(", ")})`
