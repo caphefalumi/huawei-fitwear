@@ -280,6 +280,7 @@ jobs:
       - name: Join recording videos
         id: join-recording
         if: always()
+        timeout-minutes: 3
         env:
           OUTPUT: ${{ runner.temp }}/fitwear-e2e-recording-${{ github.run_attempt }}.mp4
         run: |
@@ -289,9 +290,14 @@ jobs:
             echo "::warning::No recordings to upload."
             exit 0
           fi
-          command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+          # apt-get took the whole step and once hung for 10 minutes, so fetch one
+          # pinned, checksummed static ffmpeg from npm instead.
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --max-time 60 -o ffmpeg.tgz             https://registry.npmjs.org/@ffmpeg-installer/linux-x64/-/linux-x64-4.1.0.tgz
+          echo "b836abe532912ae6c3388dbe713952af293a3d005fc9e4d34d52f14da99dda71  ffmpeg.tgz" | sha256sum -c -
+          tar -xzf ffmpeg.tgz package/ffmpeg
           printf "file '%s'\n" "${videos[@]}" > "$RUNNER_TEMP/recordings.txt"
-          ffmpeg -v error -f concat -safe 0 -i "$RUNNER_TEMP/recordings.txt" -c copy "$OUTPUT"
+          env -i "$RUNNER_TEMP/package/ffmpeg" -v error -f concat -safe 0 -i "$RUNNER_TEMP/recordings.txt" -c copy "$OUTPUT"
           echo "file=$OUTPUT" >> "$GITHUB_OUTPUT"
 
       - name: Upload recording video
