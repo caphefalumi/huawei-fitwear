@@ -10,6 +10,7 @@ import {
   openSignIn,
   scrollTo,
   signIn,
+  tapAcrossModal,
   waitVisible,
   type Ui,
 } from "./support"
@@ -26,7 +27,7 @@ async function start(ui: Ui) {
 
 async function press(screen: Screen, text: TextMatch, direction: "up" | "down" = "down") {
   await scrollTo(screen, byText(screen, text), direction)
-  await byText(screen, text).tap()
+  await tapAcrossModal(byText(screen, text))
 }
 
 /** Opens a screen, checks something only it shows, and goes back with its own button. */
@@ -48,7 +49,7 @@ test("opens the Today screens", { tags: ["e2e", "screens"] }, async ({ app, devi
   await start({ app, device, screen })
 
   await visit(screen, /^Watch - /, "Huawei Watch", "Back")
-  await visit(screen, "Latest weight", "Body composition", "Back to Today")
+  await visit(screen, "Latest weight", "Training time", "Back to Today")
   await expect(byText(screen, "Today")).toBeVisible()
 })
 
@@ -87,7 +88,7 @@ test(
     await press(screen, "Back", "up")
     await press(screen, "Back to Profile", "up")
 
-    await visit(screen, "My progress", "Body composition", "Back to Today")
+    await visit(screen, "My progress", "Training time", "Back to Today")
     await byId(screen, "tab-profile").tap()
     await visit(screen, "My workouts", "Your saved workouts and sets.", "Back to Workout plan")
     await byId(screen, "tab-profile").tap()
@@ -137,10 +138,7 @@ test(
     await expect(byText(screen, "Developer settings")).toBeVisible()
     await press(screen, /^Sign out$/)
     await waitVisible(byText(screen, "Sign out?"), 10000)
-    await screen
-      .getByText(/^Sign out$/, { visible: true })
-      .last()
-      .tap()
+    await tapAcrossModal(screen.getByText(/^Sign out$/, { visible: true }).last())
     await waitVisible(byText(screen, "Explore the app"), 30000)
   },
 )

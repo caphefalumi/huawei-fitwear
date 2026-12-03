@@ -10,6 +10,7 @@ import {
   relaunch,
   scrollTo,
   signIn,
+  tapAcrossModal,
   waitVisible,
 } from "./support"
 
@@ -26,14 +27,14 @@ test(
 
     await byId(screen, "tab-workout").tap()
     await waitVisible(byText(screen, "Workout plan"), 20000)
-    // Today may be a rest day, which leaves only the next routine to open.
-    const routine = byText(screen, /^(Current routine|Planned|Next routine), /)
+    // Today may be a rest day, so open the next routine instead of today's card.
+    const routine = byText(screen, /^Next routine, /)
     await scrollTo(screen, routine, "down")
     await routine.tap()
     await scrollTo(screen, byText(screen, "Start workout"), "down")
     await byText(screen, "Start workout").tap()
     const backToBack = byText(screen, "Start anyway")
-    if (await maybeVisible(backToBack, 3000)) await backToBack.tap()
+    if (await maybeVisible(backToBack, 3000)) await tapAcrossModal(backToBack)
 
     await waitVisible(byText(screen, "Done set"), 30000)
     await byText(screen, "Done set").tap()
@@ -41,12 +42,9 @@ test(
     await byText(screen, "Skip rest").tap()
     await waitVisible(byText(screen, "Done set"), 10000)
 
-    await byText(screen, /^Finish$/).tap()
+    await tapAcrossModal(byText(screen, /^Finish$/))
     await waitVisible(byText(screen, "Finish workout?"), 10000)
-    await screen
-      .getByText(/^Finish$/, { visible: true })
-      .last()
-      .tap()
+    await tapAcrossModal(screen.getByText(/^Finish$/, { visible: true }).last())
     await scrollTo(screen, byText(screen, "Save workout"), "down")
     await byText(screen, "Save workout").tap()
     await waitVisible(byText(screen, "Workout plan"), 30000)

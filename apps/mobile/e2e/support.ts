@@ -94,12 +94,20 @@ const APP_ID = "com.voochealth.mobile"
  * going away is the signal that counts.
  */
 export async function closeSheet(control: Locator, sheet: Locator) {
+  await tapAcrossModal(control)
+  await waitHidden(sheet, 10000)
+}
+
+/**
+ * Taps a control that opens or closes a modal window. The engine can report
+ * such a tap as leaving the app, so assert on what the tap should show.
+ */
+export async function tapAcrossModal(control: Locator) {
   try {
     await control.tap()
   } catch (error) {
     if (!String(error).includes(`left ${APP_ID}`)) throw error
   }
-  await waitHidden(sheet, 10000)
 }
 
 export async function skipHealthConnectOffer({ screen }: Pick<Ui, "screen">) {
