@@ -9,6 +9,7 @@ import {
   openSignIn,
   relaunch,
   signIn,
+  tapAcrossModal,
   waitHidden,
   waitVisible,
 } from "./support"
@@ -41,7 +42,7 @@ test(
     await byText(screen, "Choose from library").tap()
     const photo = byText(screen, /^Photo taken on/)
     await waitVisible(photo, 15000)
-    await photo.tap()
+    await tapAcrossModal(photo)
     await waitVisible(byText(screen, /H[aả]o H[aả]o/iu), 30000)
     await expect(byText(screen, "Barcode 8934563138165")).toBeVisible()
     await byText(screen, "Review product").tap()
