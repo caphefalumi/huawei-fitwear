@@ -160,6 +160,8 @@ test(
     // (offline mode, #173). Reconnecting validates the token again.
     await device.closeApp()
     await device.setAirplaneMode(true)
+    // Android can keep Wi-Fi on in airplane mode once it was re-enabled there.
+    await device.setNetwork("offline")
     await app.open()
     await waitVisible(byText(screen, /^Offline mode/), 30000)
     await expect(byText(screen, "Today")).toBeVisible()

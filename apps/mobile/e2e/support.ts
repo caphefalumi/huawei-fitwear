@@ -130,6 +130,8 @@ export async function setOffline({ device, screen }: Pick<Ui, "device" | "screen
   const banner = byText(screen, /^Offline mode/)
   if (on) {
     await device.setAirplaneMode(true)
+    // Android can keep Wi-Fi on in airplane mode once it was re-enabled there.
+    await device.setNetwork("offline")
     // A modal screen can cover the root banner, so its absence is no error.
     await maybeVisible(banner, 10000)
     return
