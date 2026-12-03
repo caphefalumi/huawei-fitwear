@@ -2,14 +2,10 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 
 export default function localUnitTest() {
   describe('localUnitTest', () => {
-    beforeAll(() => {
-    });
-    beforeEach(() => {
-    });
-    afterEach(() => {
-    });
-    afterAll(() => {
-    });
+    beforeAll(() => {});
+    beforeEach(() => {});
+    afterEach(() => {});
+    afterAll(() => {});
     it('assertContain', 0, () => {
       let a = 'abc';
       let b = 'b';

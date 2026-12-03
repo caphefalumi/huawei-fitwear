@@ -149,8 +149,7 @@ export struct ClockView {
           .fontFeature(TABULAR)
           .fontColor(Palette.TEXT)
           .lineHeight(Type.HERO + 4)
-      }
-      .gesture(LongPressGesture({ duration: 800 }).onAction(() => this.onOpenDemos()))
+      }.gesture(LongPressGesture({ duration: 800 }).onAction(() => this.onOpenDemos()))
       this.phoneChip()
       if (!this.day.hasData) {
         Note({ message: "Open the phone app to see today's food" });

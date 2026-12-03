@@ -380,7 +380,9 @@ export class WorkoutSession {
         this.runningSince = this.activeMs === 0 ? Math.min(shared.at, now) : now;
       }
       // An echo of the running rest must not refill its ring.
-      const sameRest = !moved && this.phase === WorkoutPhase.REST &&
+      const sameRest =
+        !moved &&
+        this.phase === WorkoutPhase.REST &&
         Math.abs(shared.rest - this.restLeftMs) < RING_ECHO_MS;
       this.phase = shared.rest > 0 ? WorkoutPhase.REST : WorkoutPhase.SET;
       this.restLeftMs = shared.rest;

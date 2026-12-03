@@ -3,14 +3,10 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 
 export default function abilityTest() {
   describe('ActsAbilityTest', () => {
-    beforeAll(() => {
-    });
-    beforeEach(() => {
-    });
-    afterEach(() => {
-    });
-    afterAll(() => {
-    });
+    beforeAll(() => {});
+    beforeEach(() => {});
+    afterEach(() => {});
+    afterAll(() => {});
     it('assertContain', 0, () => {
       hilog.info(0x0000, 'testTag', '%{public}s', 'it begin');
       let a = 'abc';

@@ -527,8 +527,7 @@ struct HomePage {
 
     if (this.session.status === WorkoutStatus.ACTIVE) {
       // Only between the set and the controls: reps still change only with −/+.
-      const covered =
-        this.session.askingStillTraining || this.confirmingEnd || this.showingForm;
+      const covered = this.session.askingStillTraining || this.confirmingEnd || this.showingForm;
       if (!covered) {
         this.turnPage(this.workoutPager, this.workoutPage, step, SET_PAGE, CONTROLS_PAGE);
       }
