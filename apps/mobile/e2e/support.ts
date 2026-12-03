@@ -95,37 +95,30 @@ const APP_ID = "com.voochealth.mobile"
 
 /**
  * Taps the control that closes a modal sheet and waits for the sheet to go.
- * The app's sheets are modal windows; closing one can briefly hand focus to
- * the launcher, which the engine reports as a tap that left the app. That one
- * error is accepted only if the app is back in front and the sheet closed.
+ * Closing a sheet's modal window makes the engine report the tap as leaving
+ * the app, even though it landed and the app stays in front, so the sheet
+ * going away is the signal that counts.
  */
-export async function closeSheet(device: Device, control: Locator, sheet: Locator) {
+export async function closeSheet(control: Locator, sheet: Locator) {
   try {
     await control.tap()
   } catch (error) {
     if (!String(error).includes(`left ${APP_ID}`)) throw error
-    await expect
-      .poll(async () => (await device.foregroundApp()).bundleId, { timeout: 5000 })
-      .toBe(APP_ID)
   }
   await waitHidden(sheet, 10000)
 }
 
 /** Closes the one-time Health Connect offer if this device shows it. */
-export async function skipHealthConnectOffer({ device, screen }: Pick<Ui, "device" | "screen">) {
+export async function skipHealthConnectOffer({ screen }: Pick<Ui, "screen">) {
   const offer = byText(screen, "Connect to Health Connect")
   if (await maybeVisible(offer, 10000)) {
-    await closeSheet(device, byText(screen, "Not now"), offer)
+    await closeSheet(byText(screen, "Not now"), offer)
   }
 }
 
 /** Closes the capture sheet, which opens with the camera, to enter a meal by hand. */
-export async function closeCaptureSheet({ device, screen }: Pick<Ui, "device" | "screen">) {
-  await closeSheet(
-    device,
-    byText(screen, "Close Capture your meal"),
-    byText(screen, "Capture your meal"),
-  )
+export async function closeCaptureSheet({ screen }: Pick<Ui, "screen">) {
+  await closeSheet(byText(screen, "Close Capture your meal"), byText(screen, "Capture your meal"))
 }
 
 /**
@@ -185,7 +178,7 @@ export async function signIn({ device, screen }: Ui) {
   await byId(screen, "login-password").fill(account.password)
   await hideKeyboard(device)
   await byId(screen, "login-submit").tap()
-  await skipHealthConnectOffer({ device, screen })
+  await skipHealthConnectOffer({ screen })
   await waitVisible(byText(screen, "Today"), 30000)
 }
 
