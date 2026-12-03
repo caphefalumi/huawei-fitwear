@@ -4,12 +4,13 @@ import path from "node:path"
 type QueryResult = { results: Record<string, unknown>[]; meta: { changes: number } }
 type Query = (sql: string, params: string[]) => Promise<QueryResult>
 type Snapshot = {
-  version: 2
+  version: 3
   cloudflareAccountId: string
   databaseId: string
   userId: string
   sessionIds: string[]
   mealIds: string[]
+  workoutIds: string[]
 }
 type Options = {
   email: string
@@ -69,7 +70,9 @@ export function createD1Query({
           ? "session lookup"
           : sql.startsWith('SELECT "id" FROM "meal_logs"')
             ? "meal lookup"
-            : "cleanup"
+            : sql.startsWith('SELECT "id" FROM "workout_sessions"')
+              ? "workout lookup"
+              : "cleanup"
       throw new Error(
         `D1 ${operation} failed (HTTP ${response.status}${codes.length ? `; codes: ${codes.join(", ")}` : ""}${reason})`,
       )
@@ -111,13 +114,14 @@ function readSnapshot(options: Options): Snapshot {
     ids.every((id: unknown) => typeof id === "string" && id.length > 0) &&
     new Set(ids).size === ids.length
   if (
-    state?.version !== 2 ||
+    state?.version !== 3 ||
     state.cloudflareAccountId !== options.cloudflareAccountId ||
     state.databaseId !== options.databaseId ||
     typeof state.userId !== "string" ||
     !state.userId ||
     !validIds(state.sessionIds) ||
-    !validIds(state.mealIds)
+    !validIds(state.mealIds) ||
+    !validIds(state.workoutIds)
   ) {
     throw new Error("Cleanup snapshot is invalid or targets a different database")
   }
@@ -151,19 +155,28 @@ async function mealIds(query: Query, userId: string) {
   return idsFrom(results, "meal log")
 }
 
+async function workoutIds(query: Query, userId: string) {
+  const { results } = await query('SELECT "id" FROM "workout_sessions" WHERE "userId" = ?', [
+    userId,
+  ])
+  return idsFrom(results, "workout")
+}
+
 export async function runAccountCommand(command: "snapshot" | "cleanup", options: Options) {
   if (command === "snapshot") {
     const userId = await accountId(options)
     const sessions = await sessionIds(options.query, userId)
     const meals = await mealIds(options.query, userId)
+    const workouts = await workoutIds(options.query, userId)
     await accountId(options, userId)
     const state: Snapshot = {
-      version: 2,
+      version: 3,
       cloudflareAccountId: options.cloudflareAccountId,
       databaseId: options.databaseId,
       userId,
       sessionIds: sessions,
       mealIds: meals,
+      workoutIds: workouts,
     }
     // Exclusive creation prevents accidentally replacing the pre-run baseline.
     fs.writeFileSync(options.statePath, JSON.stringify(state), { mode: 0o600, flag: "wx" })
@@ -172,6 +185,8 @@ export async function runAccountCommand(command: "snapshot" | "cleanup", options
       deletedSessions: 0,
       baselineMeals: meals.length,
       deletedMeals: 0,
+      baselineWorkouts: workouts.length,
+      deletedWorkouts: 0,
     }
   }
 
@@ -185,6 +200,10 @@ export async function runAccountCommand(command: "snapshot" | "cleanup", options
   )
   const createdMeals = (await mealIds(options.query, state.userId)).filter(
     (id) => !baselineMeals.has(id),
+  )
+  const baselineWorkouts = new Set(state.workoutIds)
+  const createdWorkouts = (await workoutIds(options.query, state.userId)).filter(
+    (id) => !baselineWorkouts.has(id),
   )
   if (createdMeals.length) {
     try {
@@ -228,7 +247,23 @@ export async function runAccountCommand(command: "snapshot" | "cleanup", options
     )
     deletedMeals += result.meta.changes
   }
+  let deletedWorkouts = 0
+  for (let offset = 0; offset < createdWorkouts.length; offset += 99) {
+    const chunk = createdWorkouts.slice(offset, offset + 99)
+    await options.query(
+      `DELETE FROM "workout_sets" WHERE "workoutSessionId" IN (${chunk.map(() => "?").join(", ")})`,
+      chunk,
+    )
+    const result = await options.query(
+      `DELETE FROM "workout_sessions" WHERE "userId" = ? AND "id" IN (${chunk.map(() => "?").join(", ")})`,
+      [state.userId, ...chunk],
+    )
+    deletedWorkouts += result.meta.changes
+  }
   await accountId(options, state.userId)
+  if ((await workoutIds(options.query, state.userId)).some((id) => !baselineWorkouts.has(id))) {
+    throw new Error("New E2E workouts remain after cleanup")
+  }
   if ((await sessionIds(options.query, state.userId)).some((id) => !baselineSessions.has(id))) {
     throw new Error("New E2E sessions remain after cleanup")
   }
@@ -240,6 +275,8 @@ export async function runAccountCommand(command: "snapshot" | "cleanup", options
     deletedSessions,
     baselineMeals: baselineMeals.size,
     deletedMeals,
+    baselineWorkouts: baselineWorkouts.size,
+    deletedWorkouts,
   }
 }
 
@@ -283,7 +320,7 @@ if (import.meta.main) {
       query: createD1Query({ cloudflareAccountId, databaseId, token }),
     })
     console.log(
-      `E2E account ${command}: account preserved; ${counts.baselineSessions} baseline sessions; ${counts.deletedSessions} new sessions deleted; ${counts.baselineMeals} baseline meals; ${counts.deletedMeals} new meals deleted`,
+      `E2E account ${command}: account preserved; ${counts.baselineSessions} baseline sessions; ${counts.deletedSessions} new sessions deleted; ${counts.baselineMeals} baseline meals; ${counts.deletedMeals} new meals deleted; ${counts.baselineWorkouts} baseline workouts; ${counts.deletedWorkouts} new workouts deleted`,
     )
   } catch (error) {
     console.error(error instanceof Error ? error.message : "E2E account cleanup failed")
