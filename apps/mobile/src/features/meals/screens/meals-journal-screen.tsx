@@ -194,6 +194,7 @@ export function MealsJournalScreen() {
         <MealHistoryCard
           meal={item}
           onPress={() => router.push(`/meal?log=${item.id}`)}
+          onEdit={() => router.push(`/meal?log=${item.id}`)}
           onDelete={() => deleteLogWithUndo(item.id)}
         />
       )}

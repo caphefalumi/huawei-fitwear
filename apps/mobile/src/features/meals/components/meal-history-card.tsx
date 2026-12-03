@@ -1,6 +1,8 @@
+import { useRef } from "react"
 import { StyleSheet, Text, View } from "react-native"
 import ReanimatedSwipeable, {
   SwipeDirection,
+  type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable"
 
 import { Pressable } from "@/components/ui/pressable"
@@ -11,16 +13,19 @@ import { mealTypeLabel, type MealLog } from "../hooks/meals-hooks"
 import { mealTitle } from "../utils/meal-journal"
 import { MealPhoto } from "./meal-photo"
 
-/** A logged meal: tap to open it, swipe left to reveal Delete when `onDelete` is set. */
+/** A logged meal: tap to open it, swipe left to Delete and right to Edit (both open the meal for edits). */
 export function MealHistoryCard({
   meal,
   onPress,
   onDelete,
+  onEdit,
 }: {
   meal: MealLog
   onPress: () => void
   onDelete?: () => void
+  onEdit?: () => void
 }) {
+  const swipeable = useRef<SwipeableMethods>(null)
   // The swipe runs on the UI thread (gesture handler + Reanimated), so it tracks the finger
   // without waiting on JS and settles with a velocity-aware spring, like iOS Mail rows.
   const title = mealTitle(meal)
@@ -32,8 +37,12 @@ export function MealHistoryCard({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${type} at ${meal.time}, ${meal.kcal} kilocalories`}
       accessibilityHint="Opens the meal"
-      accessibilityActions={onDelete ? [{ name: "delete", label: "Delete meal" }] : undefined}
+      accessibilityActions={[
+        ...(onEdit ? [{ name: "edit", label: "Edit meal" }] : []),
+        ...(onDelete ? [{ name: "delete", label: "Delete meal" }] : []),
+      ]}
       onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === "edit") onEdit?.()
         if (nativeEvent.actionName === "delete") onDelete?.()
       }}
       onPress={onPress}
@@ -64,26 +73,50 @@ export function MealHistoryCard({
 
   return (
     <View style={styles.wrap} testID={`meal-card-${meal.id}`}>
-      {onDelete ? (
+      {onDelete || onEdit ? (
         <ReanimatedSwipeable
+          ref={swipeable}
+          overshootLeft={false}
           overshootRight={false}
+          leftThreshold={SWIPE_COMMIT}
           rightThreshold={SWIPE_COMMIT}
+          dragOffsetFromLeft={onEdit ? 12 : Number.MAX_SAFE_INTEGER}
           // Gesture Handler takes the right-hand offset as a negative distance.
-          dragOffsetFromRight={-12}
+          dragOffsetFromRight={onDelete ? -12 : -Number.MAX_SAFE_INTEGER}
           // Letting go past the commit distance carries the row off screen and deletes it;
           // the journal then offers Undo.
-          onSwipeableOpen={(direction) => {
-            if (direction === SwipeDirection.LEFT) onDelete()
+          onSwipeableWillOpen={(direction) => {
+            if (direction !== SwipeDirection.RIGHT || !onEdit) return
+            onEdit()
+            swipeable.current?.close()
           }}
-          renderRightActions={(_progress, translation) => (
-            <SwipeAction
-              translation={translation}
-              side="right"
-              color={C.accent}
-              icon={swipeGlyphs.trash}
-              label="Delete"
-            />
-          )}
+          onSwipeableOpen={(direction) => {
+            if (direction === SwipeDirection.LEFT) onDelete?.()
+          }}
+          renderLeftActions={
+            onEdit
+              ? (_progress, translation) => (
+                  <SwipeAction
+                    translation={translation}
+                    side="left"
+                    color={C.textMuted}
+                    icon={swipeGlyphs.edit}
+                  />
+                )
+              : undefined
+          }
+          renderRightActions={
+            onDelete
+              ? (_progress, translation) => (
+                  <SwipeAction
+                    translation={translation}
+                    side="right"
+                    color={C.accent}
+                    icon={swipeGlyphs.trash}
+                  />
+                )
+              : undefined
+          }
         >
           {card}
         </ReanimatedSwipeable>

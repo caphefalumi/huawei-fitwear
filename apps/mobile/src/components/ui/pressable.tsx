@@ -6,9 +6,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native"
-import Animated, { useReducedMotion } from "react-native-reanimated"
+import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated"
 
-import { cssCurve, Motion } from "@/theme/motion"
+import { Motion } from "@/theme/motion"
 
 // Tests that stub Reanimated partially have no createAnimatedComponent; those stubs also report
 // Reduce Motion, so the scaling pressable is never rendered there.
@@ -102,7 +102,7 @@ function ScalePressable({ pressScale, ...props }: PressableProps & { pressScale:
           // A press is a discrete change, so it eases rather than springs, inside the 100-150 ms budget.
           transitionProperty: "transform",
           transitionDuration: Motion.duration.press,
-          transitionTimingFunction: cssCurve(Motion.curve.out),
+          transitionTimingFunction: cubicBezier(...Motion.curve.out),
           transform: [{ scale: interactive && pressed ? pressScale : 1 }],
         },
       ]}

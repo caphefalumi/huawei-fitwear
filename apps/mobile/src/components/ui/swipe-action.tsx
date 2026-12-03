@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics"
 import { SymbolView, type SymbolViewProps } from "expo-symbols"
-import { StyleSheet, Text } from "react-native"
+import { StyleSheet } from "react-native"
 import Animated, {
   interpolate,
   useAnimatedReaction,
@@ -15,6 +15,11 @@ import { scheduleOnRN } from "react-native-worklets"
 import { Palette as C } from "@/theme"
 import { EASE_OUT } from "@/theme/easing"
 
+/** How far the pill sits from the row edge, and the gap it keeps to the card behind the finger. */
+const EDGE_INSET = 10
+/** The block's near edge meets the card's edge, so it reads as attached to the card. */
+const CARD_GAP = 0
+
 /** How far a row must be dragged before letting go commits the action. */
 export const SWIPE_COMMIT = 80
 
@@ -26,9 +31,10 @@ export const swipeGlyphs = {
 } satisfies Record<string, SymbolViewProps["name"]>
 
 /**
- * The colour revealed behind a swipeable row, as in Gmail: it fills the whole row, the icon
- * waits at the edge the row was dragged from, and once the drag passes the commit distance
- * the icon grows and the phone ticks, telling the user that letting go will act.
+ * The action revealed behind a swipeable row, as in Gmail: a stadium-shaped block attached to
+ * the card's edge. It grows out from behind the card as the finger moves, the icon sits centred
+ * in it, and once the drag passes the commit distance the icon pops and the phone ticks, telling
+ * the user that letting go will act.
  *
  * Use it as `renderLeftActions` / `renderRightActions` of a `ReanimatedSwipeable` whose
  * thresholds are `SWIPE_COMMIT`. The actions then span the row, so a committed swipe carries
@@ -39,19 +45,19 @@ export function SwipeAction({
   side,
   color,
   icon,
-  label,
 }: {
   /** The row's current offset, handed to `render*Actions` by the swipeable. */
   translation: SharedValue<number>
-  /** The edge the icon sits on: where the row started moving away from. */
+  /** The edge the block is attached to: where the row started moving away from. */
   side: "left" | "right"
   color: string
   icon: SymbolViewProps["name"]
-  label: string
 }) {
   // Reduce Motion keeps the reveal and the tick but drops the icon's growth.
   const reduced = useReducedMotion()
-  const crossed = useDerivedValue(() => Math.abs(translation.get()) > SWIPE_COMMIT)
+  const crossed = useDerivedValue(() =>
+    side === "left" ? translation.get() > SWIPE_COMMIT : translation.get() < -SWIPE_COMMIT,
+  )
 
   // One tick when the drag reaches the commit distance, not on the way back.
   useAnimatedReaction(
@@ -70,19 +76,29 @@ export function SwipeAction({
     ],
   }))
 
-  // Shown only while the row moves: at rest its colour would fringe the row's rounded corners.
-  const fillStyle = useAnimatedStyle(() => ({ opacity: translation.get() === 0 ? 0 : 1 }))
+  // The block grows out of the edge towards the card and stays attached to it: its far edge is
+  // the row edge, its near edge is always CARD_GAP short of the card.
+  const pillStyle = useAnimatedStyle(() => ({
+    width: Math.max(Math.abs(translation.get()) - EDGE_INSET - CARD_GAP, 0),
+  }))
+
+  // Shown only while the row moves towards this side: at rest its colour would fringe the row's
+  // rounded corners, and both actions are stacked full-size, so the other side would cover it.
+  const fillStyle = useAnimatedStyle(() => ({
+    opacity: side === "left" ? (translation.get() > 0 ? 1 : 0) : translation.get() < 0 ? 1 : 0,
+  }))
 
   // The row exposes edit and delete as accessibility actions, so this is decoration.
   return (
     <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.fill, { backgroundColor: color }, side === "right" && styles.end, fillStyle]}
+      style={[styles.fill, side === "right" && styles.end, fillStyle]}
     >
-      <Animated.View style={[styles.icon, iconStyle]}>
-        <SymbolView name={icon} size={22} tintColor={C.onAccent} />
-        <Text style={styles.label}>{label}</Text>
+      <Animated.View style={[styles.pill, { backgroundColor: color }, pillStyle]}>
+        <Animated.View style={[styles.icon, iconStyle]}>
+          <SymbolView name={icon} size={22} tintColor={C.onAccent} />
+        </Animated.View>
       </Animated.View>
     </Animated.View>
   )
@@ -93,18 +109,23 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "flex-start",
-    paddingHorizontal: 24,
+    paddingHorizontal: EDGE_INSET,
+    paddingVertical: 8,
+    // Opaque like the row it hides behind, so the revealed strip never shows the page through.
+    backgroundColor: C.surface,
   },
   end: {
     alignItems: "flex-end",
   },
+  pill: {
+    // Grows to the row's height; its animated width comes from the drag.
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
+    overflow: "hidden",
+  },
   icon: {
     alignItems: "center",
-    gap: 2,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: C.onAccent,
   },
 })
