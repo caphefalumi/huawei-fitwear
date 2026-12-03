@@ -290,8 +290,7 @@ jobs:
             exit 0
           fi
           command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
-          printf "file '%s'
-" "${videos[@]}" > "$RUNNER_TEMP/recordings.txt"
+          printf "file '%s'\n" "${videos[@]}" > "$RUNNER_TEMP/recordings.txt"
           ffmpeg -v error -f concat -safe 0 -i "$RUNNER_TEMP/recordings.txt" -c copy "$OUTPUT"
           echo "file=$OUTPUT" >> "$GITHUB_OUTPUT"
 
