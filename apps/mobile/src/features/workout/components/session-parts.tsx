@@ -1,4 +1,3 @@
-/** Building blocks of the workout session screen. */
 import { Image } from "expo-image"
 import { SymbolView, type SymbolViewProps } from "expo-symbols"
 import { useEffect, type ReactNode } from "react"
@@ -34,7 +33,6 @@ export const glyphs = {
   },
 } satisfies Record<string, SymbolViewProps["name"]>
 
-/** Icon-only button. Icon buttons are circles; text buttons and cards keep their own radii. */
 export function RoundButton({
   glyph,
   label,
@@ -46,7 +44,6 @@ export function RoundButton({
   label: string
   onPress: () => void
   size?: number
-  /** No fill, for the top bar. */
   plain?: boolean
 }) {
   return (
@@ -67,7 +64,6 @@ export function RoundButton({
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 
-/** A ring filled to `progress` (0–1), with its label in the middle. */
 export function ProgressRing({
   size,
   stroke,
@@ -115,7 +111,6 @@ export function ProgressRing({
   )
 }
 
-/** A dot that breathes while the watch is counting; still under Reduce Motion. */
 export function LiveDot() {
   const reduced = useReducedMotion()
   const progress = useSharedValue(0)
@@ -135,7 +130,6 @@ export function LiveDot() {
   )
 }
 
-/** Where the watch stands, in the corner of the rep card. */
 export function WatchChip({ live, label }: { live: boolean; label: string }) {
   return (
     <View
@@ -144,14 +138,15 @@ export function WatchChip({ live, label }: { live: boolean; label: string }) {
       accessibilityLabel={live ? "Live from your watch" : `Watch, ${label}`}
     >
       {live ? <LiveDot /> : <SymbolView name={glyphs.watch} size={13} tintColor={C.textMuted} />}
-      <Text style={[styles.chipLabel, live && styles.chipLabelLive]} numberOfLines={1}>
-        {live ? "Live from watch" : label}
-      </Text>
+      {live ? null : (
+        <Text style={styles.chipLabel} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
     </View>
   )
 }
 
-/** Exercise poster that opens the technique guide, as on the routine screens. */
 export function ExerciseThumb({
   exerciseKey,
   name,
@@ -202,7 +197,6 @@ export function ExerciseThumb({
 
 export type StripSet = { done?: number; target: number }
 
-/** One pill per set of the exercise: logged, on now, still to come. */
 export function SetStrip({
   sets,
   current,
@@ -242,12 +236,10 @@ export function SetStrip({
   )
 }
 
-/** One segment per exercise, filled by its logged sets. */
 export function ExerciseProgress({
   fills,
   current,
 }: {
-  /** Share of each exercise's sets done, 0–1; null for a skipped exercise. */
   fills: (number | null)[]
   current: number
 }) {
@@ -325,10 +317,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "500",
     color: C.textMuted,
-  },
-  chipLabelLive: {
-    fontWeight: "600",
-    color: C.accent,
   },
   thumb: {
     borderRadius: 14,

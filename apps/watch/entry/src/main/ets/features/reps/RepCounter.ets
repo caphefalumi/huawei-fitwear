@@ -84,64 +84,44 @@ const FINAL_LAG_TOKENS: number = 5;
 const MOTION_SAMPLES: number = 40;
 
 export interface RepNetOutput {
-  /** Probability that each token is inside a set; the newest token is last. */
   periodicity: Float32Array;
-  /** Expected reps per second at each token. */
   rate: Float32Array;
 }
 
-/** Runs the model on one normalized [1, 6, 256] window, channel by channel. */
 export interface RepModel {
   run: (window: Float32Array) => Promise<RepNetOutput>;
 }
 
 export class RepCounter {
   private readonly model: RepModel;
-  /** How reps of the set's exercise move the wrist. */
   readonly profile: RepProfile;
-  /** Raw rows that do not fill a block of five yet. */
   private pending: number[][] = [];
   /** This set's 20 Hz samples, row by row, rounded to float32 as in the reference. */
   private input: Float32Array = new Float32Array(CHANNELS * 1024);
   private inputLength: number = 0;
-  /** Input samples covered by the last window. */
   private lastEnd: number = 0;
-  /** Per-token sums over every window that covered the token. */
   private sumP: number[] = [];
   private sumRate: number[] = [];
   private seen: number[] = [];
-  /** Per token: the wrist moved like a rep in the 2 s ending with it. */
   private moving: boolean[] = [];
   /** The set's first 2 s have arrived, so its first tokens are judged for good. */
   private firstTokensJudged: boolean = false;
-  /** A set is open: found by the gate or by its reps, and not ended yet. */
   private gateOpen: boolean = false;
-  /** The open set was found by its reps, not by the gate. */
   private foundByReps: boolean = false;
-  /** End token of the last window that found the set going on. */
   private lastOn: number = 0;
-  /** Ended sets that count, as [first token, end token). */
   private stretches: number[][] = [];
-  /** First token of the open set. */
   private stretchStart: number = 0;
-  /** End token of the window that opened the set. */
   private openedAt: number = 0;
   /** The open set counts: its gate stayed open long enough, or its reps found it. */
   private confirmed: boolean = false;
-  /** End token of the window that ended the last counted set; -1 before any. */
   private endedAt: number = -1;
-  /** First token of the last counted set, where it goes on if found again soon. */
   private endedStart: number = 0;
-  /** End token of the last window. */
   private endToken: number = 0;
   /** Changes on reset, so a window still running from before is dropped. */
   private generation: number = 0;
   private running: boolean = false;
-  /** The count to show; it never goes down. */
   count: number = 0;
-  /** The bundle's reference count, for checks and logs. */
   referenceCount: number = 0;
-  /** The value the set gate last decided on, for logs. */
   gateSignal: number = 0;
 
   constructor(model: RepModel, profile: RepProfile) {
@@ -175,7 +155,6 @@ export class RepCounter {
     this.running = false;
   }
 
-  /** Appends raw 100 Hz rows; an unfinished block waits for the next rows. */
   push(rows: number[][]): void {
     rows.forEach((row: number[]) => {
       this.pending.push(row);
@@ -214,12 +193,10 @@ export class RepCounter {
     return this.count;
   }
 
-  /** 20 Hz input samples received so far. */
   sampleCount(): number {
     return this.inputLength;
   }
 
-  /** Input samples from `from` on, six values each, for traces that replay the set offline. */
   samplesFrom(from: number): number[] {
     const values: number[] = [];
     for (let i = Math.max(from, 0) * CHANNELS; i < this.inputLength * CHANNELS; i++) {
@@ -228,7 +205,6 @@ export class RepCounter {
     return values;
   }
 
-  /** Whether a set is being counted now, for logs. */
   inSet(): boolean {
     return this.gateOpen && this.confirmed;
   }
@@ -287,7 +263,6 @@ export class RepCounter {
     }
   }
 
-  /** Opens a set if the gate or the reps of the last window find one. */
   private find(endToken: number, recent: number): void {
     // A set found again within 10 s of ending goes on where it was, and counts at once.
     const resumes = this.endedAt >= 0 && endToken - this.endedAt <= RESUME_TOKENS;
@@ -339,7 +314,6 @@ export class RepCounter {
     this.endedStart = this.stretchStart;
   }
 
-  /** Periodicity of a token averaged over every window that covered it. */
   private periodicityAt(token: number): number {
     return this.sumP[token] / Math.max(this.seen[token], 1);
   }
@@ -436,7 +410,6 @@ export class RepCounter {
     );
   }
 
-  /** Population std of three channels together after centering each, from the input. */
   private spread(start: number, end: number, first: number): number {
     const n = end - start;
     if (n < 2) {
@@ -465,7 +438,6 @@ export class RepCounter {
     return Math.sqrt(squares / (3 * n));
   }
 
-  /** Averages the five pending rows into one input sample. */
   private appendBlock(): void {
     if (this.input.length < (this.inputLength + 1) * CHANNELS) {
       const grown = new Float32Array(this.input.length * 2);
@@ -515,7 +487,6 @@ export class RepCounter {
     return window;
   }
 
-  /** Population std over all values of three channels together (3n values). */
   private groupStd(values: Float64Array, n: number, first: number): number {
     let sum = 0;
     for (let i = 0; i < n; i++) {

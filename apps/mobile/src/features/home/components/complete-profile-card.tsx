@@ -4,10 +4,6 @@ import { StyleSheet, Text, View } from "react-native"
 import { Button } from "@/components/ui"
 import { Palette as C } from "@/theme"
 
-/**
- * Shown instead of targets while the profile is missing details a target needs.
- * `missing` names those details as the Profile screen does.
- */
 export function CompleteProfileCard({ missing }: { missing: string[] }) {
   return (
     <View style={styles.card}>

@@ -19,20 +19,16 @@ message Envelope {
   }
 }
 
-// Phone to watch, until the watch answers.
 message Hello {
   uint32 sync_version = 1;
   string phone_id = 2;
-  // What the watch calls this phone.
   string phone_name = 3;
 }
 
-// Watch to phone, in reply to Hello.
 message Welcome {
   uint32 sync_version = 1;
   // False while the phone is not paired with the watch, or the versions differ.
   bool accepted = 2;
-  // The key of the plan the watch holds, if any.
   string plan_key = 3;
   // Random per install of the watch app, so the phone can tell its watch from another.
   string watch_id = 4;
@@ -65,11 +61,8 @@ message Session {
   uint32 revision = 2;
   string plan_name = 3;
   SessionStatus status = 4;
-  // Milliseconds since the Unix epoch.
   int64 started_at_ms = 5;
-  // 0 while active.
   int64 ended_at_ms = 6;
-  // Index into the set-by-set order of the plan.
   uint32 position = 7;
   uint32 rest_remaining_ms = 8;
   // Flat [exercise_index, set_index, reps, ...], three per finished set. Packed this way to keep
@@ -78,11 +71,9 @@ message Session {
   repeated uint32 skipped_exercise_indexes = 10;
 }
 
-// The set on the watch's screen, and the phone's hand edits of it.
 message RepCount {
   string session_id = 1;
   uint32 position = 2;
-  // The count Done set records.
   uint32 reps = 3;
   bool from_wrist = 4;
   // What the wrist counted in this set, whatever the count was edited to.
@@ -112,7 +103,6 @@ message FavoriteList {
 }
 
 message Day {
-  // Local date, YYYY-MM-DD.
   string date = 1;
   string owner_id = 2;
   uint32 kcal_target = 3;
@@ -136,7 +126,6 @@ message FoodLogBatch {
 }
 
 message Ack {
-  // The frame ID of the message that arrived.
   uint32 frame_id = 1;
 }
 
@@ -156,8 +145,6 @@ enum ExerciseUnit {
 
 enum Refusal {
   REFUSAL_UNSPECIFIED = 0;
-  // The watch is paired with another phone.
   REFUSAL_PAIRED_ELSEWHERE = 1;
-  // The wearer unpaired this phone on the watch.
   REFUSAL_UNPAIRED = 2;
 }

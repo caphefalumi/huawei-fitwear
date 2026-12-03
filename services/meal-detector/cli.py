@@ -14,7 +14,7 @@ from meal_detector import MealDetector
 
 HERE = Path(__file__).parent
 EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
-COLORS = {"food": (60, 180, 75), "drink": (0, 130, 255)}  # BGR
+COLORS = {"food": (60, 180, 75), "drink": (0, 130, 255)}
 
 
 def draw(img, result):

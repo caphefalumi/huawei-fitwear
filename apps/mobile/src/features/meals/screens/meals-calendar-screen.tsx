@@ -15,7 +15,6 @@ const monthStart = (dateKey: string) => {
   return new Date(year, month - 1, 1, 12)
 }
 
-/** Calendar of every logged day. Picking a day opens it on the Meals tab. */
 export function MealsCalendarScreen() {
   const { history, historyState } = useMeals()
   const storedDate = useJournalDay((state) => state.selectedDate)

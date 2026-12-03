@@ -8,10 +8,6 @@ import { Palette as C } from "@/theme"
 
 const chevron = require("@/assets/images/profile/chevron-right.svg")
 
-/**
- * The paired watch as a device row (sits inside a MenuGroup), the way health apps list "My devices":
- * product glyph, product name, the watch's own name and a live state line.
- */
 export function WatchDeviceRow({
   enabled,
   status,

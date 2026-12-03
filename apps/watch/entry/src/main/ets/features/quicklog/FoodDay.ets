@@ -1,4 +1,3 @@
-/** Today's food: the totals the phone sent, plus quick logs it has not saved yet. */
 import { DayInfo, FavoriteMeal, FoodLog, Macros, MAX_FOOD_LOGS } from '../link/SyncProtocol';
 
 /** A quick log is held this long, so that it can still be undone. */
@@ -8,7 +7,6 @@ export interface PendingLog {
   id: string;
   ref: string;
   owner: string;
-  /** When it was logged, ms since the epoch. */
   at: number;
   name: string;
   kcal: number;
@@ -17,7 +15,6 @@ export interface PendingLog {
   fat: number;
 }
 
-/** Local date as YYYY-MM-DD, matching the phone. */
 export function isoDay(now: number): string {
   const date = new Date(now);
   const month = `0${date.getMonth() + 1}`.slice(-2);
@@ -27,9 +24,7 @@ export function isoDay(now: number): string {
 
 @ObservedV2
 export class FoodDay {
-  /** The phone's latest figures; undefined until it has sent any. */
   @Trace info: DayInfo | undefined = undefined;
-  /** Logged on the watch and not yet in the phone's figures, oldest first. */
   @Trace pending: PendingLog[] = [];
   @Trace today: string;
 
@@ -37,7 +32,6 @@ export class FoodDay {
     this.today = isoDay(now);
   }
 
-  /** Takes the phone's figures, dropping quick logs that they now include. */
   apply(info: DayInfo): void {
     // Left out means unchanged, but never carried over to another account.
     const kept: FavoriteMeal[] =
@@ -62,7 +56,6 @@ export class FoodDay {
     return this.info !== undefined;
   }
 
-  /** 0 when the phone has no target to give. */
   get kcalTarget(): number {
     return this.info?.kcalTarget ?? 0;
   }

@@ -3,7 +3,6 @@ import { fireEvent, render } from "@testing-library/react-native"
 import { ExercisePickerSheet } from "@/features/workout/components/exercise-picker-sheet"
 import { CATALOG } from "@/features/workout/utils/catalog"
 
-// The sheet's presentation is not under test; render its content when it is visible.
 jest.mock("@/components/ui/sheet", () => {
   const { View: RNView, Text: RNText } = jest.requireActual("react-native")
   return {

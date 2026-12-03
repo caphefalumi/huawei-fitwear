@@ -27,7 +27,6 @@ export function shiftDateKey(dateKey: string, days: number) {
   return toDateKey(date)
 }
 
-/** Whole calendar days from `fromKey` to `toKey` (negative when `toKey` is earlier). */
 export function daysBetween(fromKey: string, toKey: string) {
   const utc = (key: string) => {
     const [year, month, day] = key.split("-").map(Number)
@@ -36,7 +35,6 @@ export function daysBetween(fromKey: string, toKey: string) {
   return Math.round((utc(toKey) - utc(fromKey)) / 86_400_000)
 }
 
-/** "Today", "Yesterday", "Mon, Nov 23", or with the year when it is not the current one. */
 export function dayLabel(dateKey: string, todayKey: string) {
   if (dateKey === todayKey) return "Today"
   if (dateKey === shiftDateKey(todayKey, -1)) return "Yesterday"
@@ -49,12 +47,10 @@ export function dayLabel(dateKey: string, todayKey: string) {
   })
 }
 
-/** Case- and accent-insensitive form used for search ("Phở" matches "pho"). */
 export function normalizeSearch(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").trim()
 }
 
-/** Names the meal by its largest items, e.g. "Cơm tấm, Canh chua +2 more". */
 export function mealTitle(meal: Pick<MealLog, "items" | "mealType">) {
   const names = [...meal.items].sort((a, b) => b.kcal - a.kcal).map((item) => item.name)
   if (!names.length) return mealTypeLabel(meal.mealType)
@@ -70,7 +66,6 @@ export function matchesMeal(meal: MealLog, query: string) {
   )
 }
 
-/** Groups meals by their nutrition day, newest day first and meals in eating order. */
 export function groupByDay(meals: MealLog[], todayKey: string): JournalDay[] {
   const days = new Map<string, MealLog[]>()
   for (const meal of meals) {
@@ -100,13 +95,11 @@ export function macroShares({ protein, carbs, fat }: Macros) {
   return { protein: (protein * 4) / energy, carbs: (carbs * 4) / energy, fat: (fat * 9) / energy }
 }
 
-/** Monday-to-Sunday date keys of the week containing `dateKey`. */
 export function weekOf(dateKey: string) {
   const offset = (parseDateKey(dateKey).getDay() + 6) % 7
   return Array.from({ length: 7 }, (_, index) => shiftDateKey(dateKey, index - offset))
 }
 
-/** Energy per logged day, for day pickers and calendars. */
 export function kcalByDay(meals: MealLog[]) {
   const totals = new Map<string, number>()
   for (const meal of meals)
@@ -114,7 +107,6 @@ export function kcalByDay(meals: MealLog[]) {
   return totals
 }
 
-/** Fits a day's energy into a narrow cell: 980, 1.2k, 12k. */
 export function compactKcal(kcal: number) {
   if (kcal < 1000) return String(Math.round(kcal))
   const thousands = kcal / 1000

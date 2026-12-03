@@ -19,10 +19,6 @@ const BAR_HEIGHT = 64
 const shortDate = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
 
-/**
- * This week against the plan (sessions, training days, sets per muscle group)
- * and working volume for the last eight weeks.
- */
 export function WorkoutOverview({
   sessions,
   now,
@@ -31,9 +27,7 @@ export function WorkoutOverview({
 }: {
   sessions: StatsSession[]
   now: Date
-  /** Planned sessions per week. */
   target: number
-  /** Monday to Sunday: whether the plan has a workout that day. */
   plannedDays: boolean[]
 }) {
   const trained = trainedDays(sessions, now)

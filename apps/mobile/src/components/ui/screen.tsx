@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Palette as C } from "@/theme"
 import { tokens } from "@/theme/tokens"
 
-/** Scrollable screen with the shared gutter, background and safe-area padding. */
 export function Screen({
   children,
   contentStyle,
@@ -41,7 +40,6 @@ export function Screen({
   )
 }
 
-/** Page title block: optional eyebrow, then the display title and an optional subtitle. */
 export function PageHeading({
   eyebrow,
   title,

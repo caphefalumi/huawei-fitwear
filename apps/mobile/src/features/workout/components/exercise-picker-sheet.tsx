@@ -9,10 +9,8 @@ import { Palette as C } from "@/theme"
 import { CATALOG, type CatalogExercise, type MuscleGroup } from "../utils/catalog"
 import { EQUIPMENT_LABELS, MUSCLE_GROUPS } from "../utils/muscle-groups"
 
-/** Lower case without accents, so "curl" finds "Cable curl". */
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 
-/** Search and pick several exercises at once; ones already in the routine are shown but locked. */
 export function ExercisePickerSheet({
   visible,
   inRoutine,

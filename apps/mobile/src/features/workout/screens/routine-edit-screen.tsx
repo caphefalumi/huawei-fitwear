@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { usePreventRemove } from "expo-router/react-navigation"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ScrollView, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -65,7 +65,6 @@ function ExerciseRow({
   )
 }
 
-/** Edit one routine: every day it is scheduled uses the saved version. */
 export function RoutineEditScreen() {
   const { date: param } = useLocalSearchParams<{ date?: string }>()
   const now = usePlanNow()
@@ -82,6 +81,9 @@ export function RoutineEditScreen() {
   const [error, setError] = useState<string | null>(null)
   const [leave, setLeave] = useState<(() => void) | null>(null)
   const [confirmRestore, setConfirmRestore] = useState(false)
+
+  /** Shown once the sheet is gone: sooner, it would animate in unseen behind it. */
+  const undoToast = useRef<Parameters<typeof showToast>[0] | null>(null)
 
   const dirty = changed(saved, draft)
   const disableGuard = usePreventRemove(dirty, ({ repeat }) => setLeave(() => repeat))
@@ -110,11 +112,16 @@ export function RoutineEditScreen() {
     const index = draft.findIndex((entry) => entry.key === item.key)
     setOpen(null)
     setDraft((items) => items.filter((entry) => entry.key !== item.key))
-    showToast({
+    undoToast.current = {
       message: `Removed ${item.name}`,
       actionLabel: "Undo",
       onAction: () => setDraft((items) => restoreExercise(items, item, index)),
-    })
+    }
+  }
+
+  const showUndo = () => {
+    if (undoToast.current) showToast(undoToast.current)
+    undoToast.current = null
   }
 
   return (
@@ -191,6 +198,7 @@ export function RoutineEditScreen() {
         }
         onRemove={() => editing && remove(editing)}
         onClose={() => setOpen(null)}
+        onDismiss={showUndo}
       />
 
       <ExercisePickerSheet

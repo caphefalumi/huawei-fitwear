@@ -1,4 +1,3 @@
-/** What the watch shows about food, and the meals it asks the phone to log. */
 import * as SecureStore from "expo-secure-store"
 
 import {
@@ -26,10 +25,8 @@ const SAVED_LIMIT = 40
 /** Marks a meal shown while it is still being saved; the server does not know this ID. */
 const PENDING_PREFIX = "watch-pending-"
 
-/** Where the food catalogue's photos are served from, out of R2. */
 const FOOD_PHOTOS = "https://food-media.tm-project.id.vn/"
 
-/** A photo kept in R2: the user's own, stored with the meal, or a catalogue food's. */
 const hasPhoto = ({ imageUrl }: MealLog) =>
   Boolean(imageUrl?.startsWith("/meals/") || imageUrl?.startsWith(FOOD_PHOTOS))
 
@@ -97,7 +94,6 @@ export function mealTypeAt(date: Date): MealType {
   return "snack"
 }
 
-/** A new meal with the same food and photo as `source`, eaten at `at`. */
 export function copyMeal(source: MealLog, at: number) {
   const loggedAt = new Date(Math.min(at, Date.now()))
   // A photo of the user's own is stored per meal, so the server copies it; others are links.

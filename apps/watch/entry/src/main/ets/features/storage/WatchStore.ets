@@ -42,12 +42,10 @@ export class WatchStore {
     this.write(KEY_CONSENT, true);
   }
 
-  /** The ID of the phone the watch is paired with; '' when none. */
   allowedPhone(): string {
     return this.readText(KEY_PHONE);
   }
 
-  /** What the paired phone calls itself; may be ''. */
   allowedPhoneName(): string {
     return this.readText(KEY_PHONE_NAME);
   }

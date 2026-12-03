@@ -49,7 +49,6 @@ export function LoadingSkeleton({
   )
 }
 
-/** Placeholder lines that breathe while content loads, as iOS and Material skeletons do. */
 function PulsingSkeleton({ label, children }: { label: string; children: ReactNode }) {
   const pulse = useSharedValue(1)
   useEffect(() => {

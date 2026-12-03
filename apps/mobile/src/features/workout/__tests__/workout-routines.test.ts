@@ -1,7 +1,6 @@
 import { createInjury, PERIOD_AREA, UNWELL_AREA, type Injury } from "@/features/recovery"
 import { CATALOG, REST_DAY, routineOn, routinesFor, type PlanInput } from "@/features/workout"
 
-// 2026-11-09 is a Monday.
 const monday = new Date(2026, 10, 9, 9)
 const day = (offset: number) => new Date(2026, 10, 9 + offset, 9)
 const base: PlanInput = {
@@ -14,7 +13,6 @@ const base: PlanInput = {
 }
 const names = (input: PlanInput, offsets: number[]) =>
   offsets.map((offset) => routineOn(day(offset), input).name)
-/** The weekday this week that runs Full Body A. */
 const fullBodyA = [0, 2, 4].find((offset) => routineOn(day(offset), base).name === "Full Body A")!
 const keys = (input: PlanInput, date = day(fullBodyA)) =>
   routineOn(date, input).exercises.map((e) => e.key)

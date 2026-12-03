@@ -153,7 +153,6 @@ test("groups workouts by week with a summary line and opens one", async () => {
   const screen = await render(<WorkoutHistoryScreen />)
   expect(screen.getAllByText("This week").length).toBeGreaterThan(0)
   expect(screen.getByText("52 min - 3 sets - 1,020 kg")).toBeTruthy()
-  // The card chip and the muscle group row of the overview.
   expect(screen.getAllByText("Legs")).toHaveLength(2)
   expect(screen.getByText("1 session - 1,020 kg")).toBeTruthy()
   expect(screen.getByLabelText("1 of 3 planned sessions")).toBeTruthy()
@@ -210,7 +209,6 @@ test("shows sets grouped by exercise with totals and the change since last time"
   expect(screen.getByLabelText("Sets: 2")).toBeTruthy()
   expect(screen.getByLabelText("Volume kg: 340")).toBeTruthy()
   expect(screen.getByLabelText("Avg HR: 128")).toBeTruthy()
-  // Exercises start collapsed with a summary line.
   expect(screen.getByText("1 set - 340 kg + 1 warm-up")).toBeTruthy()
   expect(screen.getByText("1 set - 45 s")).toBeTruthy()
   expect(screen.queryByLabelText("Warm-up set, 20 kg, 10 reps")).toBeNull()

@@ -3,13 +3,11 @@ node_modules/
 oh_modules/
 .codegraph/
 .cursor/
-# Expo & React Native
 .expo/
 dist/
 apps/AI
 web-build/
 research/
-# DevEco Studio & HarmonyOS artifacts
 .hvigor/
 .cxx/
 local.properties
@@ -23,23 +21,19 @@ apps/mobile/src/features/watch/sync-proto.d.ts
 apps/watch/entry/src/main/ets/features/link/SyncProto.js
 apps/watch/entry/src/main/ets/features/link/SyncProto.d.ets
 
-# Environment variables
 .env
 .env.*
 !.env.example
 .dev.vars
 
-# IDE & OS files
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 *.log
 
-# Cloudflare
 .wrangler/
 
-# Tool harness metadata
 .pi-glla/
 .pi/
 .claude/
@@ -52,20 +46,15 @@ graphify-out/
 package-lock.json
 skills-lock.json
 
-# Superpowers working docs (local only)
 docs/superpowers/
 
-# Test artifacts
 test-results/
 coverage/
 build-profile.json5
-# Crawl result
 tool/crawl/pipeline/work/*
 
-# Crawl categories
 tool/crawl/pipeline/categories.json
 
 
 
-# Agent scratch (reports, briefs, review packages)
 .superpowers/

@@ -14,7 +14,6 @@ export const MAX_HELLO_CHARS: number = 256;
 const MAX_MESSAGE_CHARS: number = 16000;
 const MAX_EXERCISES: number = 30;
 const MAX_SETS: number = 20;
-/** Longest frame header, "#999.999.999#". */
 const HEADER_CHARS: number = 13;
 export const MAX_FOOD_LOGS: number = 20;
 const MAX_FAVORITES: number = 5;
@@ -25,10 +24,8 @@ export interface PlanExercise {
   key: string;
   name: string;
   sets: number;
-  /** Target per set: reps, or seconds for timed holds. */
   reps: number;
   unit: string;
-  /** Rest after each set, in seconds. */
   rest: number;
   /** Adjacent exercises with the same non-empty value are a superset. */
   superset: string;
@@ -44,21 +41,14 @@ export interface SharedSession {
   id: string;
   /** Raised on every change; the higher one wins a merge. */
   rev: number;
-  /** Name of the plan being trained. */
   plan: string;
   /** 'active', 'done' (finished, not yet saved) or 'closed' (saved or discarded). */
   status: string;
-  /** Start time, ms since the epoch. */
   at: number;
-  /** Finish time, ms since the epoch; 0 while active. */
   end: number;
-  /** Index into sessionSlots(plan). */
   pos: number;
-  /** Rest left in ms; 0 when not resting. */
   rest: number;
-  /** One [exercise, set, reps] per finished set. */
   log: number[][];
-  /** Indices of skipped exercises. */
   skip: number[];
 }
 
@@ -70,17 +60,12 @@ export interface SharedSession {
  * corrected number. The edit with more `edits` wins, and the watch wins a tie.
  */
 export interface LiveReps {
-  /** The session the set belongs to. */
   id: string;
-  /** The set's position in sessionSlots(plan). */
   pos: number;
-  /** The count Done set records: reps, or seconds for timed holds. */
   reps: number;
   /** Counted from the wrist, not with the buttons or the crown. From the phone, always false. */
   auto: boolean;
-  /** What the wrist counted in this set. */
   counted: number;
-  /** Hand edits of this set on either device so far. */
   edits: number;
   /** `reps` was corrected by hand; the wrist's later reps add to it. */
   manual: boolean;
@@ -92,7 +77,6 @@ export interface Macros {
   fat: number;
 }
 
-/** A recent meal the watch can log again. `ref` is that meal's ID on the phone. */
 export interface FavoriteMeal {
   ref: string;
   name: string;
@@ -102,24 +86,18 @@ export interface FavoriteMeal {
   fat: number;
 }
 
-/** Today's nutrition, from the phone. */
 export interface DayInfo {
-  /** Local date, YYYY-MM-DD. */
   date: string;
-  /** Whose data this is, so one account's quick logs never reach another. */
   owner: string;
-  /** 0 until the profile is complete enough to have targets. */
   kcalTarget: number;
   target: Macros;
   kcalEaten: number;
   eaten: Macros;
   /** The phone leaves it out while unchanged; FoodDay then keeps its own. */
   favorites?: FavoriteMeal[];
-  /** IDs of watch quick logs that these totals already include, or that were dropped. */
   applied: string[];
 }
 
-/** A favorite logged on the watch. The phone copies the meal `ref` points to. */
 export interface FoodLog {
   id: string;
   ref: string;
@@ -132,9 +110,7 @@ export interface SyncMessage {
   t: string;
   v?: number;
   phone?: string;
-  /** With 'hello': what to call the phone. */
   name?: string;
-  /** With 'ack': the frame ID of the message that arrived. */
   id?: number;
   ok?: boolean;
   plan?: WorkoutPlan;
@@ -143,12 +119,9 @@ export interface SyncMessage {
    * holds, so the phone need not send it again; empty when it holds none from this phone.
    */
   key?: string;
-  /** With 'welcome': this watch's ID. */
   watch?: string;
-  /** With 'welcome': why the wearer will not be asked about this phone. */
   refused?: string;
   session?: SharedSession;
-  /** With 'reps'. */
   live?: LiveReps;
   day?: DayInfo;
   logs?: FoodLog[];
@@ -161,7 +134,6 @@ export interface Slot {
 
 export interface MergeResult {
   session: SharedSession;
-  /** The merged session differs from the local one. */
   changed: boolean;
   /** The sender is out of date and should be sent the merged session. */
   reply: boolean;
@@ -216,7 +188,6 @@ function refusalOf(refused: string | undefined): voochealth.watch.v1.Refusal | u
   return refused === 'unpaired' ? voochealth.watch.v1.Refusal.REFUSAL_UNPAIRED : undefined;
 }
 
-/** The message in the shape of the schema; undefined for ones the watch never sends. */
 function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope | undefined {
   if (message.t === 'welcome') {
     const welcome: voochealth.watch.v1.IWelcome = {
@@ -287,7 +258,6 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope | undef
   return undefined;
 }
 
-/** Protobuf bytes, one per character like the frames that carry them. */
 function toProto(envelope: voochealth.watch.v1.IEnvelope): string {
   const bytes: Uint8Array = voochealth.watch.v1.Envelope.encode(envelope).finish();
   let out = '';
@@ -306,7 +276,6 @@ function macrosOf(macros: voochealth.watch.v1.IMacros | null | undefined): Macro
   return read;
 }
 
-/** Empty for an unspecified or unknown status, which the checks refuse. */
 function statusOf(status: number): string {
   return STATUSES[status - 1] ?? '';
 }
@@ -404,7 +373,6 @@ function fromProto(bytes: string): SyncMessage | undefined {
       eaten: macrosOf(day.eaten),
       applied: (day.appliedLogIds ?? []).slice(),
     };
-    // Left out while unchanged.
     const list = day.favorites;
     if (list) {
       read.favorites = (list.favorites ?? []).map(
@@ -464,15 +432,12 @@ export function encodeFrames(message: SyncMessage, maxBytes: number, id: number)
   return frames;
 }
 
-/** Rebuilds messages from frames that arrive in order, as GATT delivers them. */
 export class FrameAssembler {
-  /** Frame ID of the last message completed, so it can be acked. */
   lastId: number = -1;
   private id: number = -1;
   private next: number = 0;
   private text: string = '';
 
-  /** Returns the whole message once its last frame arrives. Anything else is dropped. */
   push(frame: string, maxChars: number = MAX_MESSAGE_CHARS): SyncMessage | undefined {
     const headerEnd = frame.indexOf('#', 1);
     if (!frame.startsWith('#') || headerEnd < 0) {

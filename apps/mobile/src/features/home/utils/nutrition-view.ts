@@ -1,6 +1,5 @@
 import type { NutritionSummary, ProfileField } from "@/features/meals"
 
-/** Names as the Profile screen shows them, so the user can find the row to fill in. */
 const PROFILE_FIELD_LABELS: Record<ProfileField, string> = {
   gender: "Sex / gender",
   birthDate: "Birthdate",
@@ -21,31 +20,23 @@ export type MacroRow = {
 
 export type NutritionView =
   | { status: "loading" }
-  /** Profile is missing something: show what was eaten, but no target. */
   | {
       status: "incomplete"
       consumedKcal: number
       consumed: { protein: number; carbs: number; fat: number }
-      /** Profile fields still to fill in, named as on the Profile screen. */
       missing: string[]
     }
   | {
       status: "ready"
       consumedKcal: number
       targetKcal: number
-      /** Never negative: going over the target leaves 0 kcal left. */
       kcalLeft: number
-      /** How far past the target, 0 while at or under it. */
       kcalOver: number
-      /** 0 to 1, for the ring. */
       progress: number
-      /** The target weight was reached, so the target is for maintaining weight. */
       targetReached: boolean
-      /** Whole grams. */
       macros: MacroRow[]
     }
 
-/** Turns the daily summary into what the Home and Nutrition screens display. */
 export function nutritionView(summary: NutritionSummary | null | undefined): NutritionView {
   if (!summary) return { status: "loading" }
   const consumedKcal = Math.round(summary.consumed.caloriesKcal)

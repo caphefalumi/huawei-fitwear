@@ -10,27 +10,21 @@ export type WatchStatus = "off" | "searching" | "connecting" | "approval" | "con
 const REST_TOLERANCE_MS = 1500
 
 export type LocalSession = Omit<SharedSession, "rev" | "rest"> & {
-  /** Wall-clock end of the current rest; 0 when not resting. */
   restEndsAt: number
 }
 
 type WatchState = {
   status: WatchStatus
   error: string | null
-  /** The workout both devices are showing, if any. */
   session: SharedSession | null
   restEndsAt: number
   /** ID of the workout the watch last changed; empty if it has not touched one. */
   watchSessionId: string
   /** Counts changes that came from the watch, so screens know when to apply them. */
   remoteSeq: number
-  /** Raised when something must be (re)sent to the watch. */
   outbox: number
-  /** The routine of the current session, or today's routine when idle. */
   routine: Routine | null
-  /** True while the workout screen is mounted. */
   sessionOpen: boolean
-  /** The count of the set on the watch's screen; null when it is not connected. */
   live: LiveReps | null
   /** The latest hand edit here of the count of the set on screen, which the watch takes too. */
   edit: LiveReps | null

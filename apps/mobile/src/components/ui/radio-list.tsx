@@ -10,7 +10,6 @@ type RadioListProps<T extends string> = {
   disabled?: boolean
 }
 
-/** Label on the left, radio on the right; tapping a row selects it. */
 export function RadioList<T extends string>({
   options,
   value,

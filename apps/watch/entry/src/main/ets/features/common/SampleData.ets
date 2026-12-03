@@ -1,6 +1,5 @@
 import { WorkoutPlan } from '../link/SyncProtocol';
 
-/** Shown until the phone sends its plan. */
 export const NO_PLAN: WorkoutPlan = { name: '', minutes: 0, exercises: [] };
 
 /** Lets debug builds be tried without a phone. Release builds start with NO_PLAN. */

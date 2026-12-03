@@ -179,7 +179,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
-  /** Sits close under the list it explains. */
   note: { marginTop: -8 },
   message: {
     color: C.text,

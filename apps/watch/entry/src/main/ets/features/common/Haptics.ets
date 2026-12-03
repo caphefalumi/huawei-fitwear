@@ -13,7 +13,6 @@ export const HAPTIC_ALERT_MS: number = 600;
  */
 const CROWN_EFFECTS: string[] = ['watchhaptic.feedback.crown.strength3', 'haptic.clock.timer'];
 
-/** The first crown effect this watch supports, '' if none. Looked up once. */
 let crownEffect: string | undefined = undefined;
 
 export function vibrate(durationMs: number): void {
@@ -54,11 +53,6 @@ function supportedCrownEffect(): string {
   return found;
 }
 
-/**
- * One crown detent, played the way the system app list plays it: touch usage, so it follows
- * the watch's haptic feedback setting. Silent on a watch with neither effect, since a plain
- * motor pulse is the buzz this replaces.
- */
 export function crownTick(): void {
   const effectId = supportedCrownEffect();
   if (effectId === '') {

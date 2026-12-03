@@ -290,7 +290,6 @@ describe("Persistent feature APIs", () => {
       imageUrl: `data:image/webp;base64,${btoa("RIFF\0\0\0\0WEBPVP8 ")}`,
     })
 
-    // Logging the same food again copies the photo, but only the owner's.
     const again = { mealType: "lunch", items: [foodItem], copyPhotoFrom: id }
     const copy = await (await request("/meals", owner, "POST", again)).json()
     expect(copy.imageUrl).toBe(`/meals/${copy.id}/photo`)
@@ -298,7 +297,6 @@ describe("Persistent feature APIs", () => {
     const theirs = await (await request("/meals", stranger, "POST", again)).json()
     expect(theirs.imageUrl).toBeNull()
 
-    // A meal without a photo can be given one, by its owner only.
     const bare = await (
       await request("/meals", owner, "POST", { mealType: "lunch", items: [foodItem] })
     ).json()
@@ -373,7 +371,6 @@ describe("Persistent feature APIs", () => {
     expect((await summary("2026-01-10")).mealCount).toBe(0)
     expect((await summary("2026-01-09")).mealCount).toBe(1)
 
-    // A local day one ahead of UTC is accepted for the same instant.
     const local = await request(path, own.session.token, "PATCH", {
       loggedAt: "2026-01-09T20:00:00.000Z",
       targetDate: "2026-01-10",
@@ -491,7 +488,6 @@ describe("Persistent feature APIs", () => {
     expect(resolved.targets.calorieTargetKcal % 10).toBe(0)
     expect(resolved.targets.proteinTargetG).toBe(140)
 
-    // A stored override for the day must not change what the dashboard receives.
     const stored = await request("/targets", token, "PUT", {
       date: "2026-01-10",
       calorieTargetKcal: 1800,
@@ -538,17 +534,14 @@ describe("Persistent feature APIs", () => {
     const start = await kcal()
     expect(start.reached).toBe(false)
 
-    // Scale noise below 5 kg changes nothing.
     await log("2026-01-01", 78)
     expect(await kcal()).toEqual(start)
 
-    // 5 kg down: calculated again from the new weight.
     await log("2026-01-02", 75)
     const stepped = await kcal()
     expect(stepped.kcal).toBeLessThan(start.kcal)
     expect(stepped.reached).toBe(false)
 
-    // Target reached: the goal counts as maintenance, so kcal goes up.
     await log("2026-01-03", 70)
     const reached = await kcal()
     expect(reached.reached).toBe(true)
@@ -556,7 +549,6 @@ describe("Persistent feature APIs", () => {
     const summary = await (await request("/meals/summary", token)).json()
     expect(summary.targetReached).toBe(true)
 
-    // Setting a new target weight starts over from the current weight.
     await request("/auth/update-user", token, "PUT", { targetWeightKg: 65 })
     expect((await kcal()).reached).toBe(false)
   })

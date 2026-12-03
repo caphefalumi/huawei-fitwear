@@ -197,9 +197,7 @@ export function openOfflineCache(client: QueryClient, owner: Owner) {
     // An unreadable cache is never used as an authentication or data source.
     try {
       clearOfflineCache()
-    } catch {
-      // Storage may be unavailable.
-    }
+    } catch {}
   }
 
   let pending: ReturnType<typeof setTimeout> | undefined
@@ -253,9 +251,7 @@ export function openOfflineCache(client: QueryClient, owner: Owner) {
       if (data === undefined) return
       entries.set(JSON.stringify(key), { key, at, data })
       pending ??= setTimeout(flush, 0)
-    } catch {
-      // Ignore a response that doesn't have the allowlisted shape.
-    }
+    } catch {}
   })
   return () => {
     unsubscribe()

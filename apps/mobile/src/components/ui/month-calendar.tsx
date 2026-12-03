@@ -9,7 +9,6 @@ const pad = (value: number) => String(value).padStart(2, "0")
 const keyOf = (year: number, month: number, day: number) => `${year}-${pad(month + 1)}-${pad(day)}`
 const dayOf = (key: string) => Number(key.slice(8, 10))
 
-/** Monday-first grid of the month containing `month`, padded with nulls. */
 export function monthGrid(month: Date) {
   const year = month.getFullYear()
   const index = month.getMonth()
@@ -24,10 +23,6 @@ export function monthGrid(month: Date) {
 const shiftMonth = (month: Date, by: number) =>
   new Date(month.getFullYear(), month.getMonth() + by, 1, 12)
 
-/**
- * Month grid with previous and next month arrows. Days are `YYYY-MM-DD` keys in local time.
- * `marked` adds a dot under the date, `inRange` tints a span, and `today` gets a ring.
- */
 export function MonthCalendar({
   month,
   onMonthChange,

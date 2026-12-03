@@ -21,7 +21,6 @@ export function PrefetchExerciseLoops() {
     const download = () => {
       for (const key of keys.split(",")) {
         const media = exerciseLoops[key]
-        // The exercise guide shows the failure and offers a retry.
         if (media) void loadExerciseLoop(media[0]).catch(() => undefined)
       }
     }

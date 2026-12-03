@@ -103,7 +103,6 @@ describe("a new account with no meals logged", () => {
   })
 })
 
-/** A whole day, as nutrition.ts builds it, with what a test cares about. */
 const wireDay = (over: Partial<WireDay>): WireDay => ({
   date: "2026-03-02",
   owner: "u1",

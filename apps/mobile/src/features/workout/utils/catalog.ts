@@ -8,7 +8,6 @@ export type CatalogExercise = {
   group: MuscleGroup
   equipment: "barbell" | "dumbbell" | "cable" | "machine" | "bodyweight"
   compound: boolean
-  /** First entry is the primary muscle. */
   muscles: string[]
   /** Joints under load; tagged conservatively so injury filters err on the safe side. */
   joints: Joint[]

@@ -220,7 +220,6 @@ function SearchDayHeader({ day }: { day: JournalDay }) {
   )
 }
 
-/** Energy against the day's target, with macro progress in a legend behind the info button. */
 function DaySummary({ day }: { day: JournalDay }) {
   const [open, setOpen] = useState(false)
   const targets = useDaySummary(day.dateKey)?.targets ?? null

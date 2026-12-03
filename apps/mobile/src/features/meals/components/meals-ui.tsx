@@ -59,7 +59,6 @@ export function Glyph({ glyph, size = 19 }: { glyph: MealGlyph; size?: number })
   )
 }
 
-/** The food's photo, or its group's icon when it has none or the photo cannot load. */
 export function FoodThumb({
   image,
   glyph,
@@ -161,7 +160,6 @@ export function SearchInput({
   onChangeText: (text: string) => void
   onClear: () => void
   placeholder: string
-  /** What a screen reader calls the field; the placeholder disappears once typing starts. */
   label?: string
   clearLabel?: string
   size?: number
@@ -202,7 +200,6 @@ export function SearchInput({
   )
 }
 
-/** 2×2 editable nutrient inputs used by the Database and AI Review screens. */
 export function NutrientGrid({
   values,
   onChange,
@@ -262,7 +259,6 @@ export function NutrientGrid({
   )
 }
 
-/** Sliding-pill choice group with the same bubble feel as the bottom tab bar. */
 export function SegmentedChoice<T extends string>({
   label,
   options,

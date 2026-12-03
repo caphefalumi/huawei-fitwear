@@ -24,7 +24,6 @@ jest.mock("@/features/health", () => ({
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
 }))
 
-// Thursday, Nov 26 2026, local time.
 const now = new Date(2026, 10, 26, 18, 0)
 const at = (month: number, day: number, hour = 9) => new Date(2026, month, day, hour).toISOString()
 

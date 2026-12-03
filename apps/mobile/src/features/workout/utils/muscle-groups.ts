@@ -1,6 +1,5 @@
 import { CATALOG, type CatalogExercise, type MuscleGroup } from "./catalog"
 
-/** The six muscle groups with their body icons, in display order. */
 export const MUSCLE_GROUPS: readonly { group: MuscleGroup; icon: number }[] = [
   { group: "Chest", icon: require("@/assets/images/recovery/body-chest.svg") },
   { group: "Back", icon: require("@/assets/images/recovery/body-back.svg") },
@@ -20,7 +19,6 @@ export const EQUIPMENT_LABELS: Record<CatalogExercise["equipment"], string> = {
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** Muscle group from a route param such as "chest", falling back to Chest. */
 export const groupFromParam = (param?: string): MuscleGroup =>
   MUSCLE_GROUPS.find(({ group }) => group.toLowerCase() === param?.toLowerCase())?.group ?? "Chest"
 

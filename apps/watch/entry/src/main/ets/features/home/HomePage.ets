@@ -36,14 +36,12 @@ const CONTROLS_PAGE: number = 1;
 /** Crown rotation per detent. Direction and size need tuning on a real watch. */
 const CROWN_STEP_DEGREES: number = 30;
 const TICK_MS: number = 500;
-/** How often unsaved quick logs are offered to the phone again. */
 const FOOD_RETRY_MS: number = 60000;
 
 function initialPlan(): WorkoutPlan {
   return BuildProfile.DEBUG ? SAMPLE_PLAN : NO_PLAN;
 }
 
-/** The watch app's single screen: W1 normal and workout states, W2–W4 on top. */
 @Entry
 @ComponentV2
 // The entry point is loaded by route name ('features/home/HomePage'), so nothing references this class.
@@ -54,17 +52,12 @@ struct HomePage {
   private readonly workoutPager: SwiperController = new SwiperController();
   private readonly link: PhoneLink = new PhoneLink();
   private readonly autoReps: AutoReps = new AutoReps();
-  /** The phone's latest plan, held while a different workout is still on screen. */
   private phonePlan: WorkoutPlan | undefined = undefined;
-  /** The phone's ID for phonePlan, named in the welcome so the phone need not send it again. */
   private phonePlanKey: string = '';
-  /** Session id and revision the phone already has. */
   private sentKey: string = '';
-  /** The set and count the phone was last shown. */
   private sentReps: string = '';
   @Local session: WorkoutSession = new WorkoutSession(initialPlan());
   @Local day: FoodDay = new FoodDay();
-  /** Quick logs last offered to the phone, and when. */
   private sentFood: string = '';
   private sentFoodAt: number = 0;
   @Local consented: boolean = false;
@@ -74,15 +67,14 @@ struct HomePage {
   @Local workoutPage: number = SET_PAGE;
   @Local showingForm: boolean = false;
   @Local confirmingEnd: boolean = false;
-  /** The paired phone's name while asking whether to unpair it; empty otherwise. */
   @Local unpairing: string = '';
   @Local summaryDismissed: boolean = false;
-  /** Asking whether to continue a workout the wearer walked away from. */
   @Local interrupted: boolean = false;
   /** The wearer left the app mid-workout (the screen merely sleeping does not count). */
   private exited: boolean = false;
   private ticker: number = -1;
   private crownDegrees: number = 0;
+  private crownTurning: boolean = false;
   private today: string = dayKey(Date.now());
 
   /** Sends a change as it happens instead of at the next tick, which stays as the fallback. */
@@ -91,20 +83,17 @@ struct HomePage {
     this.publish();
   }
 
-  /** Shows each rep on the phone as it is counted or edited, after the session that places it. */
   @Monitor('session.reps', 'session.counted', 'session.edits', 'session.manual')
   onRepsChange(): void {
     this.publish();
     this.publishReps();
   }
 
-  /** Starts and stops counting reps as sets begin, pause and end. */
   @Monitor('session', 'session.status', 'session.phase', 'session.paused', 'session.position')
   onSetChange(): void {
     this.countReps();
   }
 
-  /** Counts reps from the wrist during a set, unless the wearer has left the app. */
   private countReps(): void {
     const context = this.getUIContext().getHostContext() as common.Context;
     this.autoReps.sync(this.exited ? undefined : this.session, context.resourceManager);
@@ -155,7 +144,6 @@ struct HomePage {
     }
   }
 
-  /** Nothing to time and no phone to keep up to date. */
   private idleInBackground(): boolean {
     return (
       !this.visible &&
@@ -164,7 +152,6 @@ struct HomePage {
     );
   }
 
-  /** Pauses an unfinished workout until the wearer says what to do with it. */
   private interrupt(): void {
     if (this.session.status !== WorkoutStatus.ACTIVE) {
       return;
@@ -189,7 +176,6 @@ struct HomePage {
     }
   }
 
-  /** Starts the workout over; the unfinished one is discarded. */
   private startNewCycle(): void {
     this.interrupted = false;
     if (this.phonePlan?.name === this.session.plan.name) {
@@ -199,7 +185,6 @@ struct HomePage {
     this.publish();
   }
 
-  /** Asks for Bluetooth the first time, then waits for the phone. */
   private startLink(): void {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     abilityAccessCtrl
@@ -246,7 +231,6 @@ struct HomePage {
     };
   }
 
-  /** Tapping the phone chip: connects, or once looking or connected, offers to unpair. */
   private onPhoneTap(): void {
     if (this.link.state !== LinkState.OFF && this.store.allowedPhone() !== '') {
       this.unpairing = this.store.allowedPhoneName() || 'Phone';
@@ -258,7 +242,6 @@ struct HomePage {
   private unpair(): void {
     this.unpairing = '';
     this.store.forgetPhone();
-    // The next phone has not given the watch a plan yet.
     this.phonePlanKey = '';
     this.link.unpair();
   }
@@ -321,7 +304,6 @@ struct HomePage {
     }
   }
 
-  /** Sends the workout whenever it has changed since the phone last saw it. */
   private publish(): void {
     const shared = this.session.shared(Date.now());
     if (!shared || this.link.state !== LinkState.CONNECTED) {
@@ -339,7 +321,6 @@ struct HomePage {
     }
   }
 
-  /** Sends the count of the set on screen whenever it, or the set, has changed. */
   private publishReps(): void {
     const session = this.session;
     if (
@@ -513,7 +494,6 @@ struct HomePage {
     this.session.resume(Date.now());
   }
 
-  /** Records the set with any rep counted but not shown yet. */
   private doneSet(): void {
     this.autoReps.finish(this.session);
     this.session.doneSet(Date.now());
@@ -546,16 +526,38 @@ struct HomePage {
     this.crownDegrees = 0;
 
     if (this.session.status === WorkoutStatus.ACTIVE) {
-      // In a workout the crown does nothing: reps change only with −/+, so a brush of the
-      // crown mid-set cannot change the count. The swipe alone opens controls.
+      // Only between the set and the controls: reps still change only with −/+.
+      const covered =
+        this.session.askingStillTraining || this.confirmingEnd || this.showingForm;
+      if (!covered) {
+        this.turnPage(this.workoutPager, this.workoutPage, step, SET_PAGE, CONTROLS_PAGE);
+      }
       return;
     }
     if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
       return;
     }
-    const page = this.homePage + step;
-    if (page >= QUICK_LOG_PAGE && page <= PRIVACY_PAGE) {
-      this.homePager.changeIndex(page, true);
+    this.turnPage(this.homePager, this.homePage, step, QUICK_LOG_PAGE, PRIVACY_PAGE);
+  }
+
+  private turnPage(
+    pager: SwiperController,
+    from: number,
+    step: number,
+    first: number,
+    last: number,
+  ): void {
+    const page = from + step;
+    if (page >= first && page <= last) {
+      this.crownTurning = true;
+      pager.changeIndex(page, true);
+    }
+  }
+
+  /** One tick per page the crown moves to, not one per crown step. */
+  private onPageChosen(): void {
+    if (this.crownTurning) {
+      this.crownTurning = false;
       crownTick();
     }
   }
@@ -646,6 +648,7 @@ struct HomePage {
       .vertical(true)
       .loop(false)
       .indicator(pageDots())
+      .onSelected(() => this.onPageChosen())
       .onChange((index: number) => {
         this.workoutPage = index;
         if (index === CONTROLS_PAGE) {
@@ -705,6 +708,7 @@ struct HomePage {
     .vertical(true)
     .loop(false)
     .indicator(pageDots())
+    .onSelected(() => this.onPageChosen())
     .onChange((index: number) => {
       this.homePage = index;
     })

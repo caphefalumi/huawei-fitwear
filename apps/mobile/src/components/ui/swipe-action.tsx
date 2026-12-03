@@ -30,25 +30,13 @@ export const swipeGlyphs = {
   edit: { ios: "pencil", android: "edit", web: "edit" },
 } satisfies Record<string, SymbolViewProps["name"]>
 
-/**
- * The action revealed behind a swipeable row, as in Gmail: a stadium-shaped block attached to
- * the card's edge. It grows out from behind the card as the finger moves, the icon sits centred
- * in it, and once the drag passes the commit distance the icon pops and the phone ticks, telling
- * the user that letting go will act.
- *
- * Use it as `renderLeftActions` / `renderRightActions` of a `ReanimatedSwipeable` whose
- * thresholds are `SWIPE_COMMIT`. The actions then span the row, so a committed swipe carries
- * the row all the way off screen.
- */
 export function SwipeAction({
   translation,
   side,
   color,
   icon,
 }: {
-  /** The row's current offset, handed to `render*Actions` by the swipeable. */
   translation: SharedValue<number>
-  /** The edge the block is attached to: where the row started moving away from. */
   side: "left" | "right"
   color: string
   icon: SymbolViewProps["name"]
@@ -118,7 +106,6 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   pill: {
-    // Grows to the row's height; its animated width comes from the drag.
     flex: 1,
     alignItems: "center",
     justifyContent: "center",

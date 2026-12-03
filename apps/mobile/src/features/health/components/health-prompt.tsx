@@ -11,7 +11,6 @@ import { connectDeviceHealth, isDeviceHealthAvailable } from "../api/device-heal
 
 const PROMPTED_KEY = "health.prompted"
 
-/** Offers Apple Health or Health Connect once, the first time someone is signed in. */
 export function HealthPrompt() {
   const provider = Platform.OS === "ios" ? "Apple Health" : "Health Connect"
   const [visible, setVisible] = useState(false)
@@ -24,7 +23,6 @@ export function HealthPrompt() {
     void (async () => {
       try {
         if ((await SecureStore.getItemAsync(PROMPTED_KEY)) === "1") return
-        // Without the health app there is nothing to connect; ask again once there is.
         if ((await isDeviceHealthAvailable()) && !cancelled) setVisible(true)
       } catch {
         captureException(new Error("Could not check whether to offer health access."))

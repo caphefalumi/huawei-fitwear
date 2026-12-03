@@ -9,7 +9,6 @@ const LABELS: Record<WatchStatus, string> = {
   connected: "Connected",
 }
 
-/** One wording for the watch connection everywhere it is shown. */
 export function useWatchStatus() {
   const enabled = usePairing((state) => state.enabled)
   const status = useWatchStore((state) => state.status)
@@ -22,9 +21,7 @@ export function useWatchStatus() {
     error: status === "connected" ? null : error,
     connected: status === "connected",
     label,
-    /** The watch's own name; empty until one has connected. */
     name,
-    /** The name once connected, otherwise the state. For one-line mentions. */
     summary: status === "connected" && name ? name : label,
   }
 }

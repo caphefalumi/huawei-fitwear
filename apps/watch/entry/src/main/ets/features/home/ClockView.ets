@@ -1,9 +1,7 @@
 import { MIN_TARGET, Palette, TABULAR, Type } from '../common/Ui';
 import { FoodDay } from '../quicklog/FoodDay';
 
-/** The phone chip while it offers to connect: a full button to tap. */
 const CONNECT_HEIGHT: number = 38;
-/** The phone chip once it only reports the link. */
 const STATUS_HEIGHT: number = 28;
 
 const WEEKDAYS: string[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -79,14 +77,12 @@ struct Note {
   }
 }
 
-/** W1a: time first, then the phone link, kcal left and macro bars. */
 @ComponentV2
 export struct ClockView {
   @Require @Param now: number;
   @Require @Param day: FoodDay;
   @Param connected: boolean = false;
   @Param phoneLabel: string = '';
-  /** Looking for a phone: a spinner replaces the status dot. */
   @Param searching: boolean = false;
   @Event onConnect: () => void = () => {};
   @Event onOpenDemos: () => void = () => {};
@@ -103,10 +99,6 @@ export struct ClockView {
     return this.offersConnect() ? CONNECT_HEIGHT : STATUS_HEIGHT;
   }
 
-  /**
-   * The phone link. Before the first sync it is a button; otherwise it is a status capsule. Its width follows the screen, and a long phone
-   * name is cut short rather than pushing the capsule into the round edge.
-   */
   @Builder
   phoneChip() {
     Row({ space: 6 }) {
@@ -157,7 +149,7 @@ export struct ClockView {
           .fontFeature(TABULAR)
           .fontColor(Palette.TEXT)
           .lineHeight(Type.HERO + 4)
-      }// Hidden developer entry to the IMU sensor page.
+      }
       .gesture(LongPressGesture({ duration: 800 }).onAction(() => this.onOpenDemos()))
       this.phoneChip()
       if (!this.day.hasData) {
@@ -173,7 +165,6 @@ export struct ClockView {
     .justifyContent(FlexAlign.Center);
   }
 
-  /** Calories left, macro progress and the protein still to eat. */
   @Builder
   targets() {
     Column({ space: 4 }) {

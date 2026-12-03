@@ -5,11 +5,9 @@ export type WeightGoal =
   | {
       status: "progress"
       goalKg: number
-      /** Absolute kilograms left, one decimal. */
       leftKg: number
       /** Weight the progress is measured from: the first log. */
       startKg: number
-      /** 0 to 1. */
       progress: number
       /** Linear trend over recent logs; only when it heads to the goal within a year. */
       eta: Date | null
@@ -79,7 +77,6 @@ export function weightGoal(
   return { status: "progress", goalKg, leftKg, startKg, progress, eta, away }
 }
 
-/** True when a weight change moves toward the goal, so the change can be shown as good news. */
 export function towardGoal(changeKg: number, currentKg: number | null, goalKg: number | null) {
   if (goalKg === null || currentKg === null || changeKg === 0) return null
   return Math.sign(changeKg) === Math.sign(goalKg - (currentKg - changeKg))

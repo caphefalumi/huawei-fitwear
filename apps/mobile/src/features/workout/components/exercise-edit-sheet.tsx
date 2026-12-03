@@ -68,7 +68,6 @@ function Stepper({
   )
 }
 
-/** Sets, reps, rest, warm-up sets and position for one exercise in the routine being edited. */
 export function ExerciseEditSheet({
   exercise,
   canMoveUp,
@@ -77,6 +76,7 @@ export function ExerciseEditSheet({
   onMove,
   onRemove,
   onClose,
+  onDismiss,
 }: {
   exercise: RoutineExercise | null
   canMoveUp: boolean
@@ -85,6 +85,7 @@ export function ExerciseEditSheet({
   onMove: (direction: -1 | 1) => void
   onRemove: () => void
   onClose: () => void
+  onDismiss?: () => void
 }) {
   const catalog = exercise ? findExercise(exercise.key) : undefined
   const seconds = exercise?.unit === "seconds"
@@ -94,7 +95,12 @@ export function ExerciseEditSheet({
   const warm = exercise ? warmUpCount(exercise) : 0
   const working = catalog ? (loadFor(catalog)?.kg ?? 0) : 0
   return (
-    <Sheet visible={exercise !== null} title={exercise?.name ?? ""} onClose={onClose}>
+    <Sheet
+      visible={exercise !== null}
+      title={exercise?.name ?? ""}
+      onClose={onClose}
+      onDismiss={onDismiss}
+    >
       {exercise ? (
         <View style={styles.body}>
           {catalog ? (

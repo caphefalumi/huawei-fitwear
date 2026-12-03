@@ -113,7 +113,6 @@ function Stat({ value, label }: { value: string; label: string }) {
   )
 }
 
-/** Leave on the leading edge, the clock in the middle, Finish on the trailing edge. */
 function TopBar({
   title,
   elapsed,
@@ -148,7 +147,6 @@ function TopBar({
   )
 }
 
-/** The screen's one main action, held above the home indicator. */
 function Footer({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
   return (
@@ -198,7 +196,6 @@ export function SessionScreen() {
   return <ActiveSession key={user.id} input={input} initialDraft={loadedDraft.draft} />
 }
 
-/** Guided workout: one set at a time, a rest timer between sets, then a summary. */
 function ActiveSession({
   input,
   initialDraft,
@@ -237,7 +234,6 @@ function ActiveSession({
   const saveRepTargets = usePlanPreferences((state) => state.saveRepTargets)
   const addFinished = useWorkoutLog((state) => state.add)
 
-  // --- Draft / resume ---
   const [sessionDate, setSessionDate] = useState(() => param ?? dateKey(planToday))
   const existingDraft = initialDraft
   // A draft of this routine, including one left on an earlier day, resumes in place.
@@ -269,7 +265,6 @@ function ActiveSession({
       ? ownDraft.weights
       : initialWeights(routine.exercises),
   )
-  /** Sets finished on either device; the watch sends reps, weights stay here. */
   const mergeLog = (
     current: (LoggedSet | undefined)[][],
     log: [number, number, number][],
@@ -314,7 +309,6 @@ function ActiveSession({
   const appliedProgression = useRef(Boolean(ownDraft))
   const [skipProgression, setSkipProgression] = useState(false)
 
-  /** Discard the persisted draft (session completed or user chose to start fresh). */
   const discardDraft = () => {
     if (user?.id) void clearSessionDraft(user.id)
   }
@@ -385,7 +379,6 @@ function ActiveSession({
     setResumePrompt(false)
   }
 
-  // --- Watch sync ---
   useEffect(() => {
     useWatchStore.setState({ sessionOpen: true })
     return () => useWatchStore.setState({ sessionOpen: false })
@@ -426,7 +419,6 @@ function ActiveSession({
   })
   useEffect(() => applyRemote(), [remoteSeq])
 
-  // Tell the watch about every change made here.
   const publishLocal = useEffectEvent(() => {
     if (resumePrompt || !slots.length || remoteSeq !== appliedSeq.current) return
     useWatchStore.getState().publish(
@@ -464,7 +456,6 @@ function ActiveSession({
     ],
   )
 
-  /** Starts over: the unfinished workout is discarded here and on the watch. */
   const startNewCycle = () => {
     const unfinishedId = adopted?.session.id ?? existingDraft?.saveId
     if (unfinishedId) useWatchStore.getState().close(unfinishedId)
@@ -516,7 +507,6 @@ function ActiveSession({
   const slot = slots[Math.min(position, slots.length - 1)]
   const exercise = routine.exercises[slot?.index ?? 0]
   const catalog = findExercise(exercise?.key)
-  /** Warm-up loads ramp toward the working weight unless changed for that set. */
   const [warmLoads, setWarmLoads] = useState<Record<string, number>>({})
   const step = catalog ? loadStep(catalog) : 2.5
   const loadAt = (target: Slot | undefined) => {
@@ -538,10 +528,8 @@ function ActiveSession({
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
 
-  /** The watch came back with this workout after the link was lost. */
   const recovered = useWatchStore((state) => state.recovered)
 
-  // --- Live reps from the watch ---
   const live = useWatchStore((state) => state.live)
   const setKey = `${saveId}:${position}`
   const liveHere =
@@ -594,7 +582,6 @@ function ActiveSession({
   const followingWatch = watchCount !== null && (watchCount.edits >= own.edits || !own.manual)
   /** Edited by hand here, so the watch's count no longer moves the one shown. */
   const editedHere = own.manual && !own.watch
-  /** What the wrist counted, offered while a count set by hand differs from it. */
   const offeredCount =
     watchCount && own.manual && watchCount.counted !== draft ? watchCount.counted : null
 
@@ -628,7 +615,6 @@ function ActiveSession({
     void Haptics.selectionAsync().catch(() => {})
   }
 
-  // The rep ring fills toward the target; a ring past the target stays full.
   const repProgress = useSharedValue(0)
   const repFill = target > 0 ? draft / target : 0
   useEffect(() => {
@@ -703,7 +689,6 @@ function ActiveSession({
     setPhase("set")
   }
 
-  // Summary numbers from what was actually logged.
   const done = routine.exercises
     .map((item, index) => ({
       item,
@@ -856,7 +841,6 @@ function ActiveSession({
       </Screen>
     )
 
-  /** Sets neither logged nor in a skipped exercise. */
   const setsLeft = slots.filter(
     ({ index, set }) => !skipped.includes(index) && !logged[index]?.[set],
   ).length
@@ -901,7 +885,7 @@ function ActiveSession({
           contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 36 }]}
         >
           <View style={styles.celebrate}>
-            {/* The finish badge pops in and the results follow it, like Apple Fitness and Hevy. */}
+            {}
             <Animated.View entering={BADGE_ENTER} style={styles.doneBadge}>
               <SymbolView name={glyphs.check} size={30} tintColor={C.onAccent} />
             </Animated.View>
@@ -1024,7 +1008,6 @@ function ActiveSession({
       ? null
       : (logged[index]?.filter(Boolean).length ?? 0) / Math.max(1, allSets(item)),
   )
-  /** Goes back to the wrist's count, on both devices, which then follows each counted rep. */
   const takeWatchCount = () => {
     if (offeredCount !== null) editCount(offeredCount, false)
   }
@@ -1056,7 +1039,7 @@ function ActiveSession({
           </Text>
         </View>
       </View>
-      {/* Warm-up and working sets each get their own strip, so the pills match the label. */}
+      {}
       <SetStrip
         sets={(logged[slot.index] ?? [])
           .slice(slot.set - slot.n, slot.set - slot.n + slot.of)
@@ -1221,7 +1204,7 @@ function ActiveSession({
         <ExerciseProgress fills={fills} current={slot.index} />
       </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
-        {/* Set and rest cross-fade instead of cutting, keyed so each change replays it. */}
+        {}
         <Animated.View key={phase} entering={FadeIn.duration(Motion.duration.base)}>
           {phase === "rest" ? restView : setView}
         </Animated.View>

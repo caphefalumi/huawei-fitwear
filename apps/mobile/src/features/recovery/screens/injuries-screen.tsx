@@ -81,7 +81,6 @@ const phaseDays = (injury: Injury, phase: Phase) =>
 const phaseStart = (injury: Injury, phase: Phase) =>
   phase === "exclude" ? injury.startDate : addDays(injury.startDate, injury.excludeDays)
 
-/** Picks when recovery started, or when one phase ends, skips it, or keeps it for good. */
 function PhaseSheet({
   injury,
   target,
@@ -242,7 +241,6 @@ function AddInjurySheet({
           options={SEVERITY_OPTIONS}
           value={severity}
           onChange={(next) => {
-            // Custom starts from the severity the user had picked.
             if (next === CUSTOM && severity !== CUSTOM) setCustom(SEVERITIES[severity])
             setSeverity(next)
           }}
@@ -302,7 +300,6 @@ function AddInjurySheet({
   )
 }
 
-/** Three dots: when recovery started, when Exclude ends and when Light ends. */
 function Timeline({
   injury,
   today,
@@ -404,7 +401,6 @@ function Timeline({
 
 const ALIGN = { start: "flex-start", center: "center", end: "flex-end" } as const
 
-/** One dot on the timeline with its date in a tappable chip below. */
 function Stop({
   align,
   dotStyle,

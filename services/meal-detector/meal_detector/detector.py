@@ -9,7 +9,7 @@ import onnxruntime as ort
 
 from .labels import build_labels
 
-PAD_VALUE = 114  # Ultralytics letterbox grey
+PAD_VALUE = 114
 
 
 def letterbox(img, size):
@@ -87,7 +87,7 @@ class MealDetector:
 
     @staticmethod
     def _imgsz(sess):
-        shape = sess.get_inputs()[0].shape  # [1, 3, H, W]
+        shape = sess.get_inputs()[0].shape
         if not all(isinstance(d, int) for d in shape) or shape[2] != shape[3]:
             raise ValueError(f"expected a static square input, got {shape}")
         return shape[2]
@@ -112,7 +112,7 @@ class MealDetector:
 
         t0 = time.perf_counter()
         hw = image.shape[:2]
-        tensors = {s: letterbox(image, s) for s in {self.food_size, self.drink_size}}  # one pass when sizes match
+        tensors = {s: letterbox(image, s) for s in {self.food_size, self.drink_size}}
         food_job = self._pool.submit(self._run, self.food, tensors[self.food_size], self.food_conf)
         drink_job = self._pool.submit(self._run, self.drink, tensors[self.drink_size], self.drink_conf)
         food, drink = food_job.result(), drink_job.result()

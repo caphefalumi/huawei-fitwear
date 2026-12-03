@@ -11,7 +11,6 @@ const READY_MESSAGE: string = 'VoocHealth Watch Ready';
 
 /** Private Fitwear GATT service UUID (not a Bluetooth SIG assigned number). */
 export const SERVICE_UUID: string = 'F17E0001-6B2A-4C8E-9D15-3A7F2E8C4B01';
-/** Message characteristic, carrying protocol frames: read / write / notify. */
 export const CHAR_MESSAGE_UUID: string = 'F17E0002-6B2A-4C8E-9D15-3A7F2E8C4B02';
 
 /**
@@ -20,7 +19,6 @@ export const CHAR_MESSAGE_UUID: string = 'F17E0002-6B2A-4C8E-9D15-3A7F2E8C4B02';
  */
 export const MAX_MESSAGE_BYTES: number = 180;
 
-/** ATT Error Code for Invalid Attribute Value Length */
 const ATT_ERR_INVALID_ATTR_VALUE_LEN: number = 0x0d;
 
 /**
@@ -29,7 +27,6 @@ const ATT_ERR_INVALID_ATTR_VALUE_LEN: number = 0x0d;
  */
 const ADV_INTERVAL_SLOTS: number = 32;
 
-/** How long fast advertising runs without a client before it slows down to save battery. */
 const ADV_TIMEOUT_MS: number = 120_000;
 
 /**
@@ -40,7 +37,6 @@ const SLOW_ADV_INTERVAL_SLOTS: number = 1636;
 
 export interface BleGattServerListener {
   onStatus: (text: string) => void;
-  /** Non-empty deviceId once a phone uses the service; empty string when disconnected. */
   onConnection: (deviceId: string) => void;
   onReceived: (text: string) => void;
 }
@@ -80,9 +76,7 @@ export class BleGattServerService {
   private advRequest: number = 0;
   private serverRunning: boolean = false;
   private connectedDeviceId: string = '';
-  /** Outbound watch-to-phone data (notified to phone, read by phone). */
   private outboundBuffer: ArrayBuffer = frameBytes(READY_MESSAGE);
-  /** Inbound phone-to-watch data (written by phone). */
   private inboundBuffer: ArrayBuffer = new ArrayBuffer(0);
   /** Client Characteristic Configuration Descriptor: [0, 0] = disabled, [1, 0] = notify. */
   private cccBuffer: ArrayBuffer = new ArrayBuffer(2);
@@ -90,7 +84,6 @@ export class BleGattServerService {
   /** Effective ATT MTU negotiated with client. Starts at BLE default (23). */
   private negotiatedMtu: number = 23;
 
-  /** Battery-saving advertising timeout timer ID. */
   private advTimeoutTimer: number = -1;
 
   constructor(listener: BleGattServerListener) {
@@ -117,9 +110,6 @@ export class BleGattServerService {
     return this.negotiatedMtu;
   }
 
-  /**
-   * Returns max payload bytes fitting within current ATT MTU (MTU minus 3 bytes ATT header).
-   */
   getEffectiveMaxPayload(): number {
     return Math.max(20, Math.min(MAX_MESSAGE_BYTES, this.negotiatedMtu - 3));
   }
@@ -142,10 +132,6 @@ export class BleGattServerService {
     this.listener.onStatus('BLE Stopped');
   }
 
-  /**
-   * Notifies one frame exactly as given. Resolves false if there is no subscribed phone
-   * or the stack rejects it.
-   */
   sendFrame(frame: string): Promise<boolean> {
     const server = this.gattServer;
     const encoded = frameBytes(frame);
@@ -343,7 +329,6 @@ export class BleGattServerService {
     this.negotiatedMtu = 23;
     this.listener.onConnection('');
     this.setKeepScreen(false);
-    // Reset CCC so next session starts unsubscribed
     const cccView = new Uint8Array(this.cccBuffer);
     cccView[0] = 0;
     cccView[1] = 0;
@@ -360,7 +345,6 @@ export class BleGattServerService {
       this.connectedDeviceId = '';
       this.negotiatedMtu = 23;
       this.listener.onConnection('');
-      // Reset CCC; next client must re-subscribe.
       const cccView = new Uint8Array(this.cccBuffer);
       cccView[0] = 0;
       cccView[1] = 0;
@@ -441,7 +425,6 @@ export class BleGattServerService {
     if (req.needRsp) {
       this.sendWriteStatus(req, 0);
     }
-    // Store phone write in inboundBuffer so outboundBuffer is not clobbered
     this.inboundBuffer = req.value;
     const incoming = frameText(req.value);
     if (incoming.length > 0) {

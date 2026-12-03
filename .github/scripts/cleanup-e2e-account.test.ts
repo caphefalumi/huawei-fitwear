@@ -45,7 +45,6 @@ beforeEach(() => {
   tempDir = fs.mkdtempSync(path.join(tmpdir(), "e2e-account-"))
   db = new Database(":memory:")
   db.exec("PRAGMA foreign_keys = ON")
-  // Use the repository's real user/session schema, including the custom-auth migration.
   for (const migration of ["0000_true_pandemic.sql", "0001_public_galactus.sql"]) {
     db.exec(
       fs.readFileSync(
@@ -82,7 +81,6 @@ function options() {
     expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${token}`)
     const request = JSON.parse(String(init?.body)) as { sql: string; params: string[] }
     requests.push(request)
-    // Execute the script's actual SQL/bindings, not canned query responses.
     const results = db.query(request.sql).all(...request.params)
     const { changes } = db.query("SELECT changes() AS changes").get() as { changes: number }
     return Response.json({

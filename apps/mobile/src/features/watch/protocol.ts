@@ -17,17 +17,14 @@ const MAX_EXERCISES = 30
 const MAX_SETS = 20
 export const MAX_FOOD_LOGS = 20
 export const MAX_FAVORITES = 5
-/** Longest frame header, "#999.999.999#". */
 const HEADER_CHARS = 13
 
 export type PlanExercise = {
   key: string
   name: string
   sets: number
-  /** Target per set: reps, or seconds for timed holds. */
   reps: number
   unit: "reps" | "seconds"
-  /** Rest after each set, in seconds. */
   rest: number
   /** Adjacent exercises with the same non-empty value are a superset. */
   superset: string
@@ -39,21 +36,16 @@ export type SharedSession = {
   id: string
   /** Raised on every change; the higher one wins a merge. */
   rev: number
-  /** Name of the plan being trained. */
   plan: string
   /** `done` is finished but not yet saved; `closed` is saved or discarded. */
   status: "active" | "done" | "closed"
-  /** Start time, ms since the epoch. */
   at: number
   /** Finish time, ms since the epoch; 0 while active. */
   end: number
-  /** Index into the set-by-set order of the plan. */
   pos: number
-  /** Rest left in ms; 0 when not resting. */
   rest: number
   /** One [exercise, set, reps] per finished set. */
   log: [exercise: number, set: number, reps: number][]
-  /** Indices of skipped exercises. */
   skip: number[]
 }
 
@@ -65,17 +57,13 @@ export type SharedSession = {
  * until then. The edit with more `edits` wins, and the watch wins a tie.
  */
 export type LiveReps = {
-  /** The session the set belongs to. */
   id: string
-  /** The set's position in the set-by-set order. */
   pos: number
   /** The count Done set records: reps, or seconds for timed holds. */
   reps: number
   /** Counted from the wrist, not with the watch's buttons. From the phone, always false. */
   auto: boolean
-  /** What the wrist counted in this set. */
   counted: number
-  /** Hand edits of this set on either device so far. */
   edits: number
   /** `reps` was set by hand, so the wrist's count no longer moves it. */
   manual: boolean
@@ -83,12 +71,9 @@ export type LiveReps = {
 
 export type WireMacros = { protein: number; carbs: number; fat: number }
 
-/** A recent meal the watch can log again. `ref` is that meal's ID. */
 export type WireFavorite = WireMacros & { ref: string; name: string; kcal: number }
 
-/** Today's nutrition, as the watch shows it. */
 export type WireDay = {
-  /** Local date, YYYY-MM-DD. */
   date: string
   /** Whose data this is, so one account's quick logs never reach another. */
   owner: string
@@ -102,13 +87,11 @@ export type WireDay = {
   applied: string[]
 }
 
-/** A favorite logged on the watch. The phone copies the meal `ref` points to. */
 export type WireFoodLog = { id: string; ref: string; owner: string; at: number }
 
 export type Refused = "paired-elsewhere" | "unpaired"
 
 export type SyncMessage =
-  /** `name` is what the watch calls this phone. */
   | { t: "hello"; v: number; phone: string; name?: string }
   /**
    * `v` is the watch's SYNC_VERSION. `key` names the plan it holds, if any, and `watch` is its ID.
@@ -160,7 +143,6 @@ function lean<T>(value: T): T {
   return Object.fromEntries(kept.map(([key, item]) => [key, lean(item)])) as T
 }
 
-/** The message in the shape of the schema. */
 function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
   switch (message.t) {
     case "hello":
@@ -260,7 +242,6 @@ function toProto(envelope: voochealth.watch.v1.IEnvelope) {
   return bytes
 }
 
-/** The app's message in protobuf bytes, before the usual checks. Throws if they are broken. */
 function fromProto(bytes: string): SyncMessage | undefined {
   const envelope = Envelope.decode(Uint8Array.from(bytes, (char) => char.charCodeAt(0)))
   // The phone only ever receives these. Decoded fields left out read as zero or empty.
@@ -328,7 +309,6 @@ export function encodeFrames(message: SyncMessage, maxBytes: number, id: number)
   )
 }
 
-/** Rebuilds messages from frames that arrive in order, as GATT delivers them. */
 export class FrameAssembler {
   /** Frame ID of the last message completed, so it can be acked. */
   lastId = -1

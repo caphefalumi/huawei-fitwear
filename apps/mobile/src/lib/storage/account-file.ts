@@ -6,7 +6,6 @@ import { captureException } from "@/lib/analytics/posthog"
 
 const fileName = (owner: string, name: string) => `${name}-${encodeURIComponent(owner)}.json`
 
-/** The text of one of the account's files on this device, or null when it has none. */
 export function readAccountFile(owner: string, name: string): string | null {
   const key = fileName(owner, name)
   if (Platform.OS === "web") return globalThis.localStorage?.getItem(key) ?? null
@@ -33,17 +32,11 @@ export function writeAccountFile(owner: string, name: string, text: string) {
   }
 }
 
-/**
- * Keeps some of a store's fields in one of the account's files: loads them, with the defaults for
- * any not saved or not valid, then writes each change. The returned function stops saving and
- * puts the defaults back, so the next account to sign in never sees this one's settings.
- */
 export function keepForAccount<T extends object>(
   store: Pick<StoreApi<T>, "getState" | "getInitialState" | "setState" | "subscribe">,
   owner: string,
   name: string,
   keys: readonly (keyof T)[],
-  /** The fields of `saved` that are valid; the rest fall back to their defaults. */
   parse: (saved: Record<string, unknown>) => Partial<T>,
 ) {
   const pick = (state: T) =>
@@ -83,7 +76,6 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string")
 
-/** A record of numbers within [min, max], or undefined if any entry is not one. */
 export const numberRecord = (value: unknown, min: number, max: number) =>
   isRecord(value) &&
   Object.values(value).every(

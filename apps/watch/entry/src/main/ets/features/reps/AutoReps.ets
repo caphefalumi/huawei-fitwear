@@ -37,7 +37,6 @@ function countableProfile(session: WorkoutSession): RepProfile | undefined {
 
 @ObservedV2
 export class AutoReps {
-  /** The reps on screen are being counted from the wrist. */
   @Trace counting: boolean = false;
   private net: RepNet | undefined = undefined;
   private loading: boolean = false;
@@ -46,13 +45,10 @@ export class AutoReps {
   private session: WorkoutSession | undefined = undefined;
   private position: number = -1;
   private counter: RepCounter | undefined = undefined;
-  /** The counter's reps already added to the set. */
   private applied: number = 0;
   private rowsSinceRun: number = 0;
-  /** Input samples of the counter already written to the RepTrace log. */
   private traced: number = 0;
   private busy: boolean = false;
-  /** A run was skipped while the model was busy or loading. */
   private due: boolean = false;
   private readonly resampler: ImuResampler = new ImuResampler();
   private readonly model: RepModel = {
@@ -74,7 +70,6 @@ export class AutoReps {
       this.feed(this.resampler.addGyro(timestamp, x, y, z)),
   });
 
-  /** Starts, follows or stops counting to match the workout; undefined stops it. */
   sync(session: WorkoutSession | undefined, resources: resourceManager.ResourceManager): void {
     const profile = session === undefined ? undefined : countableProfile(session);
     if (session === undefined || profile === undefined || this.unavailable) {
@@ -258,7 +253,6 @@ export class AutoReps {
       });
   }
 
-  /** Leaves reps to the buttons for the rest of the app's life. */
   private disable(reason: string): void {
     hilog.warn(0x0000, 'AutoReps', '%{public}s', reason);
     this.unavailable = true;

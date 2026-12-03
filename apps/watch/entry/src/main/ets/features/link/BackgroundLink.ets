@@ -1,4 +1,3 @@
-/** Keeps the Bluetooth link running while the watch app is not on screen. */
 import { common, wantAgent } from '@kit.AbilityKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { BusinessError } from '@kit.BasicServicesKit';

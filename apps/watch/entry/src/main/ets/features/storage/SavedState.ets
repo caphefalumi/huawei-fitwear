@@ -1,4 +1,3 @@
-/** What the watch keeps between launches. Pure functions, so they can be unit tested. */
 import { DayInfo, isDay, isPlan, WorkoutPlan } from '../link/SyncProtocol';
 import { FoodDay, PendingLog } from '../quicklog/FoodDay';
 import { SessionSnapshot, WorkoutSession, WorkoutStatus } from '../workout/WorkoutSession';
@@ -9,11 +8,8 @@ interface SavedState {
   version: number;
   day: string;
   summaryDismissed: boolean;
-  /** The phone's latest nutrition figures. */
   nutrition?: DayInfo;
-  /** Quick logs the phone has not saved yet. */
   pending?: PendingLog[];
-  /** The plan last sent by the phone. */
   plan: WorkoutPlan;
   session: SessionSnapshot;
 }

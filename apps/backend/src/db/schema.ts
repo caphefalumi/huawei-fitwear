@@ -165,10 +165,8 @@ export const foods = sqliteTable("foods", {
   fatPer100G: real("fatPer100G").notNull(),
   /** Accent-free lowercase Vietnamese and English names, separated by "|". */
   searchName: text("searchName").notNull().default(""),
-  /** One usual portion, in servingUnit. */
   servingSize: real("servingSize"),
   densityGMl: real("densityGMl"),
-  /** A public WebP photo of the food, from data/food-images.csv. */
   imageUrl: text("imageUrl"),
   /** The photo's author and licence, shown with it. */
   imageCredit: text("imageCredit"),

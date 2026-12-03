@@ -23,10 +23,8 @@ test(
     await openSignIn(screen)
     await signIn(ui)
 
-    // Session survives an app restart.
     await relaunch(ui)
 
-    // Check the read-only fitness surfaces without changing health data.
     await byId(screen, "tab-profile").tap()
     await waitVisible(byText(screen, "Health data"), 20000)
     await byId(screen, "tab-meals").tap()

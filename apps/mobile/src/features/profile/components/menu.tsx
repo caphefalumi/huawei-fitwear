@@ -9,7 +9,6 @@ import { Palette as C } from "@/theme"
 
 const chevron = require("@/assets/images/profile/chevron-right.svg")
 
-/** A rounded card of divided rows, under an optional section title. */
 export function MenuGroup({ title, children }: PropsWithChildren<{ title?: string }>) {
   return (
     <View style={styles.section}>
@@ -38,7 +37,6 @@ export function MenuRow({
   icon?: SymbolViewProps["name"]
   label: string
   value?: string
-  /** Without it the row only shows information. */
   onPress?: () => void
 }) {
   const content = (

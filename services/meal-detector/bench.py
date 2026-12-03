@@ -35,7 +35,7 @@ print(f"{platform.machine()} {platform.processor() or ''} | {platform.platform()
 print(f"model load (both sessions + checksums): {load_ms:.0f} ms")
 print(f"{'case':<32}{'mean ms':>9}{'p95 ms':>9}{'runs':>6}")
 for name, fn in cases.items():
-    for i in range(3):  # warm-up
+    for i in range(3):
         fn(imgs[i % len(imgs)])
     ms = []
     for i in range(a.runs):

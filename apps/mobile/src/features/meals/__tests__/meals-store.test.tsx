@@ -26,7 +26,6 @@ jest.mock("@/lib/api/client", () => ({
   ...jest.requireActual("@/lib/api/client"),
   apiRequest: jest.fn(),
 }))
-// The photo cache needs the native file system; these tests cover meal data, not photos.
 jest.mock("@/lib/storage/meal-photo-cache", () => ({
   removeCachedMealPhoto: jest.fn(async () => undefined),
 }))
@@ -357,7 +356,6 @@ test("undoable deletion hides the meal at once and only deletes after the Undo w
     expect(result.current.history).toEqual([])
     expect(useToastStore.getState().toast?.message).toBe("Meal deleted")
 
-    // Undo restores the meal without contacting the server.
     await act(async () => useToastStore.getState().toast?.onAction?.())
     expect(result.current.history.map((meal) => meal.id)).toEqual(["meal-a"])
     await act(async () => jest.advanceTimersByTime(TOAST_DURATION_MS))

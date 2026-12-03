@@ -62,9 +62,7 @@ export function createD1Query({
           else if (messages.some((message: string) => /syntax error/i.test(message)))
             reason = "; SQL syntax error"
         }
-      } catch {
-        // A non-JSON response still has a useful HTTP status.
-      }
+      } catch {}
       const operation = sql.startsWith('SELECT "id" FROM "user"')
         ? "account lookup"
         : sql.startsWith('SELECT "id" FROM "session"')
@@ -188,8 +186,6 @@ export async function runAccountCommand(command: "snapshot" | "cleanup", options
   const createdMeals = (await mealIds(options.query, state.userId)).filter(
     (id) => !baselineMeals.has(id),
   )
-  // Report only the numeric value of the synthetic E2E meal before cleanup.
-  // This distinguishes input errors from history rendering or API errors.
   if (createdMeals.length) {
     try {
       for (let offset = 0; offset < createdMeals.length; offset += 99) {

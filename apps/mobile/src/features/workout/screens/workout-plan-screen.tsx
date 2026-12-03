@@ -20,7 +20,6 @@ const icons = {
   shieldCheck: require("@/assets/images/home/shield-check.svg"),
 }
 
-/** Monday-to-Sunday dates of the week containing `today`. */
 function currentWeek(today: Date) {
   const monday = new Date(today)
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
@@ -31,7 +30,6 @@ function currentWeek(today: Date) {
   })
 }
 
-/** Session names short enough for the week strip. */
 const SHORT_NAMES: Record<string, string> = {
   "Full Body A": "Full A",
   "Full Body B": "Full B",
@@ -44,7 +42,6 @@ const SHORT_NAMES: Record<string, string> = {
 const shortName = (name: string) => SHORT_NAMES[name] ?? name
 
 const TOAST_MS = 4000
-/** Plan settings as last seen on this screen, to say what changed when the user comes back. */
 let seenPlan: Record<string, string> | null = null
 
 function planParts(input: PlanInput) {
@@ -87,7 +84,6 @@ function ExerciseRows({ routine }: { routine: Routine }) {
   )
 }
 
-// The plan is a tab opened many times a day, so its cards are simply there, with no entrance.
 export function WorkoutPlanScreen() {
   const { plan } = useHealth()
   const minutes = usePlanPreferences((state) => state.minutes)
@@ -119,7 +115,6 @@ export function WorkoutPlanScreen() {
           dateKey(new Date(session.completedAt)) === todayKey,
       ))
 
-  // Tell the user what changed when they come back after editing their plan.
   const [toast, setToast] = useState<string | null>(null)
   const signature = JSON.stringify(planParts(input))
   useFocusEffect(

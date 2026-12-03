@@ -9,7 +9,6 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>
 }
 
-/** Section title with an optional action on the right (button when `onPress` is set). */
 export function SectionHeading({
   title,
   actionLabel,

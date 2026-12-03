@@ -27,7 +27,6 @@ import { useDeviceFlag, useDeviceFlags } from "./device-flags"
 
 beforeEach(() => {
   mockFiles.clear()
-  // A fresh app session: nothing read from disk yet.
   useDeviceFlags.setState({ flags: null })
 })
 

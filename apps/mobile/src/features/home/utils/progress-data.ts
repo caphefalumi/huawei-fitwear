@@ -1,7 +1,6 @@
 export const RANGES = ["Week", "Month", "3 mo", "Year"] as const
 export type Range = (typeof RANGES)[number]
 export type RangeData = {
-  /** Change from the first to the last log in the range, or null with fewer than two logs. */
   changeKg: number | null
   delta: string
   weights: number[]
@@ -9,7 +8,6 @@ export type RangeData = {
 }
 export const RANGE_DAYS: Record<Range, number> = { Week: 7, Month: 30, "3 mo": 90, Year: 365 }
 
-/** Subtitle under the page title for the range being viewed. */
 export const RANGE_PERIODS: Record<Range, string> = {
   Week: "Last 7 days",
   Month: "Last 30 days",

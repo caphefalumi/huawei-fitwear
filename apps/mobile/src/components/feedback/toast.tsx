@@ -1,3 +1,4 @@
+import { useSegments } from "expo-router"
 import { useEffect } from "react"
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native"
 import Animated, { Keyframe } from "react-native-reanimated"
@@ -10,8 +11,8 @@ import { EASE_OUT } from "@/theme/easing"
 import { Motion } from "@/theme/motion"
 
 export const TOAST_DURATION_MS = 5000
-/** Keeps the toast clear of the tab bar. */
 const TAB_BAR_CLEARANCE = 72
+const EDGE_GAP = 16
 
 type Toast = {
   id: number
@@ -55,11 +56,12 @@ export const useToastStore = create<ToastState>((set, get) => ({
 export const showToast = (toast: Omit<Toast, "id">) => useToastStore.getState().show(toast)
 export const hideToast = (id?: number) => useToastStore.getState().hide(id)
 
-/** One app-wide snackbar. A new toast replaces the current one. */
 export function ToastHost() {
   const toast = useToastStore((state) => state.toast)
   const hide = useToastStore((state) => state.hide)
   const insets = useSafeAreaInsets()
+  const segments: string[] = useSegments()
+  const clearance = segments[0] === "(tabs)" ? TAB_BAR_CLEARANCE : EDGE_GAP
 
   useEffect(() => {
     if (!toast) return
@@ -70,10 +72,7 @@ export function ToastHost() {
 
   // The host stays mounted so the toast can animate out; keying by id swaps a replacement in.
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.host, { bottom: insets.bottom + TAB_BAR_CLEARANCE }]}
-    >
+    <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + clearance }]}>
       {toast ? (
         <Animated.View
           key={toast.id}

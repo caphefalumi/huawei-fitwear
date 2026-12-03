@@ -1,4 +1,3 @@
-// Writes a coverage table from an lcov report to the GitHub Actions job summary.
 // Usage: bun .github/scripts/coverage-summary.ts <title> <lcov.info>
 import { appendFileSync, readFileSync } from "node:fs"
 
@@ -53,5 +52,4 @@ const markdown = [
 ].join("\n")
 
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown)
-// The totals also go to the log.
 console.log(markdown.split("\n", 3).join("\n"))

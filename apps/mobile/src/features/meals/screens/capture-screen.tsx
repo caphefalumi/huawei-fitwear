@@ -61,8 +61,6 @@ function lookupCode(data: string, compressedUpc: boolean) {
 
 const ON_DARK = "#FFFFFF"
 
-/** A symbol over an optional short label, for the actions around the camera.
- * `onPreview` is for a button that sits on the camera image instead of the screen. */
 function CameraAction({
   icon,
   label,
@@ -147,7 +145,6 @@ export function MealCaptureScreen() {
   const [torch, setTorch] = useState(false)
   const [tipsOpen, setTipsOpen] = useState(false)
   const [confirmReplace, setConfirmReplace] = useState(false)
-  // What the screen says while a photo is on its way from the camera or library.
   const [pending, setPending] = useState<string | null>(null)
   const camera = useMealCamera({
     active: focused && !image && !cameraFailed,
@@ -285,7 +282,6 @@ export function MealCaptureScreen() {
     return entry.request
   }
 
-  /** Shows the photo and starts uploading it, so Analyze has less left to wait for. */
   function showPhoto(photo: PickedImage) {
     setImage(photo)
     // Quiet here: Analyze retries and reports a failure.

@@ -33,7 +33,6 @@ const BUBBLE_DURATION = 250
 const CONTENT_DURATION = 200
 const LABEL_HEIGHT = 15
 const LABEL_GAP = 4
-/** The capture button is small, so it needs a deeper press than a card to read as one. */
 const CAPTURE_PRESS_SCALE = 0.94
 const BUBBLE_INSET_X = 8
 const BUBBLE_HEIGHT = 44

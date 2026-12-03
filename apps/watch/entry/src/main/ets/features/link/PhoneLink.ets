@@ -1,4 +1,3 @@
-/** The watch's connection to the paired phone, on top of the BLE GATT server. */
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BleGattServerListener, BleGattServerService } from '../ble/BleGattServerService';
@@ -17,10 +16,8 @@ import {
 } from './SyncProtocol';
 
 const TAG: string = 'PhoneLink';
-/** How long a session or food message waits for the phone's ack, doubling on each try. */
 const ACK_MS: number = 2000;
 const ACK_MAX_MS: number = 30000;
-/** The `@ohos.bluetooth` error code for Bluetooth turned off. */
 const BLUETOOTH_DISABLED: number = 2900003;
 
 interface Awaiting {
@@ -31,26 +28,19 @@ interface Awaiting {
 
 export enum LinkState {
   OFF,
-  /** Advertising, or connected to a phone that has not said hello. */
   SEARCHING,
-  /** A new phone is waiting for the wearer to allow it. */
   APPROVAL,
   CONNECTED,
 }
 
 export interface PhoneLinkHandlers {
-  /** The paired phone's ID; empty when the watch is not paired. */
   allowedPhone: () => string;
-  /** Pairs with this phone, or updates the paired one's name. */
   allowPhone: (phone: string, name: string) => void;
   watchId: () => string;
-  /** The phone is ready to receive. */
   onReady: () => void;
-  /** The key of the phone's plan the watch holds, or empty. */
   planKey: () => string;
   onPlan: (plan: WorkoutPlan, key: string) => void;
   onSession: (session: SharedSession) => void;
-  /** A hand edit of the count on the phone; not acked, the phone sends it again after a drop. */
   onReps: (live: LiveReps) => void;
   onDay: (day: DayInfo) => void;
   /** The phone never acked the latest 'session' or 'food' message: send that kind again. */
@@ -60,7 +50,6 @@ export interface PhoneLinkHandlers {
 @ObservedV2
 export class PhoneLink {
   @Trace state: LinkState = LinkState.OFF;
-  /** The name the current phone gave itself; empty if it gave none. */
   @Trace phoneName: string = '';
   /** Bluetooth was off when the link last tried to start; the next start tries again. */
   @Trace bluetoothOff: boolean = false;
@@ -71,11 +60,8 @@ export class PhoneLink {
   private deviceId: string = '';
   private pendingPhone: string = '';
   private messageId: number = 0;
-  /** Frames go out one at a time, in order. */
   private sending: Promise<void> = Promise.resolve();
-  /** The latest session and food message the phone has not acked yet. */
   private awaiting: Map<string, Awaiting> = new Map<string, Awaiting>();
-  /** Tries so far for a kind being sent again, so the wait keeps doubling. */
   private retryTries: Map<string, number> = new Map<string, number>();
   private ackTimer: number = -1;
 
@@ -117,7 +103,6 @@ export class PhoneLink {
     this.state = LinkState.OFF;
   }
 
-  /** The wearer's answer to "Pair phone?". */
   allow(): void {
     if (this.state !== LinkState.APPROVAL) {
       return;
@@ -146,14 +131,12 @@ export class PhoneLink {
     }
   }
 
-  /** Resolves false if the session did not go out, so the caller can send it again. */
   sendSession(session: SharedSession): Promise<boolean> {
     return this.state === LinkState.CONNECTED
       ? this.send({ t: 'session', session: session })
       : Promise.resolve(false);
   }
 
-  /** Resolves false if the count did not go out. */
   sendReps(live: LiveReps): Promise<boolean> {
     return this.state === LinkState.CONNECTED
       ? this.send({ t: 'reps', live: live })
@@ -251,7 +234,6 @@ export class PhoneLink {
     }
   }
 
-  /** Tells the phone that the message just put together arrived. */
   private ack(): void {
     this.send({ t: 'ack', id: this.assembler.lastId });
   }
@@ -265,7 +247,6 @@ export class PhoneLink {
     });
   }
 
-  /** Waits for the phone to ack the message just sent, if it is one the phone acks. */
   private awaitAck(kind: string, id: number): void {
     if (kind !== 'session' && kind !== 'food') {
       return;
@@ -293,7 +274,6 @@ export class PhoneLink {
     }
   }
 
-  /** The page sends the current state again on its next tick. */
   private checkAcks(): void {
     if (this.state !== LinkState.CONNECTED || !this.handlers) {
       return;

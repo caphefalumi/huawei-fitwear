@@ -25,7 +25,6 @@ export const SESSION_MINUTES = [30, 45, 60, 90]
 export const EMPHASES: readonly Emphasis[] = ["Balanced", "Lower body"]
 export const EXPERIENCES: readonly Experience[] = ["Beginner", "Regular"]
 
-/** The user's emphasis, or lower body by default for women. */
 export const emphasisFor = (chosen: Emphasis | null, sex: Sex | null): Emphasis =>
   chosen ?? (sex === "Female" ? "Lower body" : "Balanced")
 
@@ -35,7 +34,6 @@ type PlanPreferencesState = Snapshot & {
   /** Null until the user picks one, so the default can follow their sex. */
   emphasis: Emphasis | null
   experience: Experience
-  /** Reps kept from finished workouts, by `repTargetKey`. */
   repTargets: Record<string, number>
   hintDismissed: boolean
   routineOwner: string | null
@@ -48,11 +46,8 @@ type PlanPreferencesState = Snapshot & {
   setEmphasis: (emphasis: Emphasis) => void
   setExperience: (experience: Experience) => void
   saveRepTargets: (targets: Record<string, number>) => void
-  /** Like, or back to neutral when already liked. */
   toggleLike: (key: string) => void
-  /** Dislike, or back to neutral when already disliked. */
   toggleDislike: (key: string) => void
-  /** Clears likes and dislikes and returns them so the reset can be undone. */
   reset: () => Snapshot
   restore: (snapshot: Snapshot) => void
   dismissHint: () => void
@@ -100,7 +95,6 @@ const readRoutines = (owner: string): Record<string, Routine> => {
 const writeRoutines = (owner: string, routines: Record<string, Routine>) =>
   writeAccountFile(owner, ROUTINES_FILE, JSON.stringify(routines))
 
-/** Planner settings and account-scoped routine edits, both kept on this device. */
 export const usePlanPreferences = create<PlanPreferencesState>((set, get) => ({
   minutes: 45,
   emphasis: null,
@@ -166,7 +160,6 @@ export const usePlanPreferences = create<PlanPreferencesState>((set, get) => ({
   dismissHint: () => set({ hintDismissed: true }),
 }))
 
-/** Keeps the planner settings of the signed-in account on this device, across launches. */
 export const keepPlanPreferences = (owner: string) =>
   keepForAccount(
     usePlanPreferences,
@@ -193,7 +186,6 @@ export const keepPlanPreferences = (owner: string) =>
     },
   )
 
-/** The planner input from the user's current settings. */
 export function usePlanInput(): PlanInput {
   const { plan, sex } = useHealth()
   const { user } = useAuth()
@@ -218,7 +210,6 @@ export function usePlanInput(): PlanInput {
   }
 }
 
-/** Today's and the next routine from the user's plan settings. */
 export function useRoutines(date?: Date) {
   const now = usePlanNow()
   return routinesFor(usePlanInput(), date ?? now)

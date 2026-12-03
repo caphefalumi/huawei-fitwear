@@ -3,7 +3,6 @@ import { useCallback, useEffect } from "react"
 import { Platform } from "react-native"
 import { create } from "zustand"
 
-/** One-time UI flags, such as dismissed tips, kept on this device only. */
 export type DeviceFlag = "mealSwipeTipDismissed" | "mealCaptureTipsSeen"
 
 const NAME = "fitwear-device-flags-v1.json"

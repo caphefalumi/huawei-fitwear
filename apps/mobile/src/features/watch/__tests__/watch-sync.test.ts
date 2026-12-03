@@ -20,7 +20,6 @@ const { Envelope } = voochealth.watch.v1
  */
 const HELLO_HEX = "0a170808120270311a0fc49069e1bb876e2074686fe1baa169"
 const WELCOME_HEX = "120c080810011a026b3122027731"
-/** Version 8, not accepted, watch "w1", paired with another phone. */
 const REFUSED_HEX = "1208080822027731" + "2801"
 const PLAN_HEX =
   "1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c"
@@ -34,7 +33,6 @@ const REPS_HEX = "2a110a036f6e65100118042001280530013801"
 const EDIT_HEX = "2a0d0a036f6e651001180630023801"
 const ACK_HEX = "4202082a"
 
-/** A frame as sent: the header, then one character per byte. */
 const frame = (hex: string, id = 1) =>
   `#${id}.0.1#` + String.fromCharCode(...(hex.match(/../g) ?? []).map((pair) => parseInt(pair, 16)))
 
@@ -227,11 +225,9 @@ describe("protobuf", () => {
 
   test("ignores broken or invalid bytes", () => {
     const whole = frame(SESSION_HEX)
-    // Cut short, not protobuf at all, no known message.
     expect(read(whole.slice(0, -1))).toBeUndefined()
     expect(read("#1.0.1#\xff\xff\xff")).toBeUndefined()
     expect(read(bytes({}))).toBeUndefined()
-    // Well-formed but invalid: an unspecified or unknown status, a log not in threes, no ID.
     const valid = { id: "one", revision: 1, planName: "Push", status: 1, startedAtMs: AT }
     expect(read(bytes({ session: { ...valid, status: 0 } }))).toBeUndefined()
     expect(read(bytes({ session: { ...valid, status: 4 as never } }))).toBeUndefined()

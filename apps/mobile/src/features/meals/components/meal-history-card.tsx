@@ -13,7 +13,6 @@ import { mealTypeLabel, type MealLog } from "../hooks/meals-hooks"
 import { mealTitle } from "../utils/meal-journal"
 import { MealPhoto } from "./meal-photo"
 
-/** A logged meal: tap to open it, swipe left to Delete and right to Edit (both open the meal for edits). */
 export function MealHistoryCard({
   meal,
   onPress,

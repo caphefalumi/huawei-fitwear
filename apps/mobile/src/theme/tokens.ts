@@ -1,6 +1,5 @@
 import { Platform } from "react-native"
 
-/** Brand palette used by the app's designed light surfaces. */
 export const Palette = {
   background: "#FAF9F6",
   surface: "#FFFFFF",
@@ -14,12 +13,10 @@ export const Palette = {
   accentSoft: "#E2A6AD",
   track: "#D6D0C9",
   previewTint: "#F7F5F2",
-  /** Dark backdrop behind exercise media. */
   video: "#3A3532",
   onAccent: "#FFFFFF",
 } as const
 
-/** Semantic colors for theme-aware primitives. */
 export const Colors = {
   light: {
     text: "#000000",
@@ -58,13 +55,9 @@ export const tokens = {
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: "system-ui",
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: "ui-serif",
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: "ui-rounded",
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: "ui-monospace",
   },
   default: {
