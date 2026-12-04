@@ -23,6 +23,56 @@ import {
 // CI cleanup) and logs a current and target weight (kept). Injuries and exercise
 // preferences stay on the device and go with the next clean launch.
 
+const API = "https://fitwear.tm-project.id.vn"
+
+/**
+ * Adds a week of past workouts so the progress bars and history have something to
+ * show. The CI cleanup removes every session created during the run.
+ */
+async function seedWeek() {
+  let token = ""
+  const post = async (path: string, body: object) => {
+    const response = await fetch(`${API}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error(`seedWeek: ${path} returned ${response.status}`)
+    return (await response.json()) as { session: { token: string } }
+  }
+  const signedIn = await post("/auth/sign-in", {
+    email: process.env.E2E_TEST_EMAIL,
+    password: process.env.E2E_TEST_PASSWORD,
+  })
+  token = signedIn.session.token
+  // [days ago, minutes]
+  for (const [ago, minutes] of [
+    [5, 52],
+    [4, 74],
+    [2, 61],
+    [1, 85],
+  ] as const) {
+    const startedAt = new Date(Date.now() - ago * 24 * 60 * 60 * 1000)
+    await post("/workouts/completed", {
+      id: `e2e-planner-${Date.now()}-${ago}`,
+      sessionTitle: "Push",
+      workoutSplit: "Push",
+      startedAt: startedAt.toISOString(),
+      completedAt: new Date(startedAt.getTime() + minutes * 60 * 1000).toISOString(),
+      sets: ["bench-press", "incline-dumbbell-press", "lateral-raise"].flatMap(
+        (exerciseId, exercise) =>
+          [12, 10, 9].map((reps, set) => ({
+            exerciseId,
+            setIndex: exercise * 3 + set + 1,
+            weightKg: [40, 16, 7.5][exercise],
+            targetReps: 10,
+            userConfirmedReps: reps,
+          })),
+      ),
+    })
+  }
+}
+
 async function start(ui: Ui) {
   await launchClean(ui)
   await openSignIn(ui.screen)
@@ -98,6 +148,7 @@ async function saveWeight(ui: Ui, row: RegExp, title: string, value: string, sav
 
 test("3 views progress", tags, async ({ app, device, screen }) => {
   const ui = { app, device, screen }
+  await seedWeek()
   await start(ui)
   // Prerequisite: the progress screen needs a current and a target weight.
   await byId(screen, "tab-profile").tap()
@@ -140,6 +191,8 @@ test("4 adds an injury", tags, async ({ app, device, screen }) => {
   await tapAcrossModal(byText(screen, /^OK$/))
   await shot(ui, "4d-recovery-timeline")
   await press(ui, /^Save$/)
+  await scrollTo(screen, byText(screen, "Back to Profile"), "up")
+  await byText(screen, "Back to Profile").tap()
   await byId(screen, "tab-workout").tap()
   await waitVisible(byText(screen, "Recovery"), 20000)
   await shot(ui, "4e-adjusted-plan")
@@ -164,8 +217,9 @@ test("6 reviews workout history", tags, async ({ app, device, screen }) => {
   await press(ui, "Workout history ›")
   await waitVisible(byText(screen, "Your saved workouts and sets."), 20000)
   await shot(ui, "6a-history")
-  // Newest first: whichever routine the account trained last.
-  await press(ui, /^(Push|Pull|Legs|Full Body|Upper|Lower)[^,]*, /)
+  // Lift the list so the newest seeded session is clear of the bottom edge.
+  await screen.swipe({ from: { x: 540, y: 1800 }, to: { x: 540, y: 700 }, duration: 600 })
+  await press(ui, /^Push, /)
   await waitVisible(byText(screen, "Expand all"), 20000)
   await shot(ui, "6b-session")
   await press(ui, /, \d+ sets? - /)
