@@ -14,6 +14,7 @@ import {
   WorkoutPlan,
 } from '../link/SyncProtocol';
 import { prefetchAnimations } from '../media/ExerciseMedia';
+import { CrownPager } from '../common/CrownPager';
 import { crownTick, HAPTIC_ALERT_MS, HAPTIC_SIGNAL_MS, vibrate } from '../common/Haptics';
 import { pageDots, Palette } from '../common/Ui';
 import { PrivacyView } from '../privacy/PrivacyView';
@@ -33,8 +34,6 @@ const CLOCK_PAGE: number = 1;
 const PRIVACY_PAGE: number = 3;
 const SET_PAGE: number = 0;
 const CONTROLS_PAGE: number = 1;
-/** Crown rotation per detent. Direction and size need tuning on a real watch. */
-const CROWN_STEP_DEGREES: number = 30;
 const TICK_MS: number = 500;
 const FOOD_RETRY_MS: number = 60000;
 
@@ -73,7 +72,8 @@ struct HomePage {
   /** The wearer left the app mid-workout (the screen merely sleeping does not count). */
   private exited: boolean = false;
   private ticker: number = -1;
-  private crownDegrees: number = 0;
+  private homeCrown: CrownPager = new CrownPager();
+  private workoutCrown: CrownPager = new CrownPager();
   private crownTurning: boolean = false;
   private today: string = dayKey(Date.now());
 
@@ -479,6 +479,7 @@ struct HomePage {
   }
 
   private resetWorkoutScreens(): void {
+    this.workoutCrown.forget();
     this.workoutPage = SET_PAGE;
     this.showingForm = false;
     this.confirmingEnd = false;
@@ -488,12 +489,14 @@ struct HomePage {
   private dismissSummary(): void {
     this.summaryDismissed = true;
     this.homePage = CLOCK_PAGE;
+    this.homeCrown.forget();
     if (this.phonePlan) {
       this.receivePlan(this.phonePlan, this.phonePlanKey);
     }
   }
 
   private continueWorkout(): void {
+    this.workoutCrown.forget();
     this.workoutPage = SET_PAGE;
     this.session.resume(Date.now());
   }
@@ -519,39 +522,29 @@ struct HomePage {
       return;
     }
     if (event.action === CrownAction.END) {
-      this.crownDegrees = 0;
+      this.homeCrown.release();
+      this.workoutCrown.release();
       return;
     }
-    this.crownDegrees += event.degree;
-    if (Math.abs(this.crownDegrees) < CROWN_STEP_DEGREES) {
-      return;
-    }
-    const step = this.crownDegrees > 0 ? 1 : -1;
-    this.crownDegrees = 0;
 
     if (this.session.status === WorkoutStatus.ACTIVE) {
       // Only between the set and the controls: reps still change only with −/+.
       const covered = this.session.askingStillTraining || this.confirmingEnd || this.showingForm;
       if (!covered) {
-        this.turnPage(this.workoutPager, this.workoutPage, step, SET_PAGE, CONTROLS_PAGE);
+        this.turnPage(this.workoutPager, this.workoutCrown.turn(
+          event.degree, this.workoutPage, SET_PAGE, CONTROLS_PAGE, Date.now()));
       }
       return;
     }
     if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
       return;
     }
-    this.turnPage(this.homePager, this.homePage, step, QUICK_LOG_PAGE, PRIVACY_PAGE);
+    this.turnPage(this.homePager, this.homeCrown.turn(
+      event.degree, this.homePage, QUICK_LOG_PAGE, PRIVACY_PAGE, Date.now()));
   }
 
-  private turnPage(
-    pager: SwiperController,
-    from: number,
-    step: number,
-    first: number,
-    last: number,
-  ): void {
-    const page = from + step;
-    if (page >= first && page <= last) {
+  private turnPage(pager: SwiperController, page: number): void {
+    if (page >= 0) {
       this.crownTurning = true;
       pager.changeIndex(page, true);
     }
@@ -652,6 +645,7 @@ struct HomePage {
       .loop(false)
       .indicator(pageDots())
       .onSelected(() => this.onPageChosen())
+      .onGestureSwipe(() => this.workoutCrown.forget())
       .onChange((index: number) => {
         this.workoutPage = index;
         if (index === CONTROLS_PAGE) {
@@ -712,6 +706,7 @@ struct HomePage {
     .loop(false)
     .indicator(pageDots())
     .onSelected(() => this.onPageChosen())
+    .onGestureSwipe(() => this.homeCrown.forget())
     .onChange((index: number) => {
       this.homePage = index;
     })
