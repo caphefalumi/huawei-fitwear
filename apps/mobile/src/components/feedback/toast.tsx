@@ -1,7 +1,7 @@
 import { useSegments } from "expo-router"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native"
-import Animated, { Keyframe } from "react-native-reanimated"
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { create } from "zustand"
 
@@ -32,14 +32,7 @@ let nextId = 1
 // Material snackbars fade and rise a short distance with no overshoot, and leave the way they
 // came, a little faster than they arrived. Both use ease-out: an ease-in exit starts slow.
 const RISE = 16
-const enterAnimation = new Keyframe({
-  0: { opacity: 0, transform: [{ translateY: RISE }] },
-  100: { opacity: 1, transform: [{ translateY: 0 }], easing: EASE_OUT },
-}).duration(Motion.duration.base)
-const exitAnimation = new Keyframe({
-  0: { opacity: 1, transform: [{ translateY: 0 }] },
-  100: { opacity: 0, transform: [{ translateY: RISE }], easing: EASE_OUT },
-}).duration(200)
+const EXIT_MS = 200
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toast: null,
@@ -63,6 +56,29 @@ export function ToastHost() {
   const segments: string[] = useSegments()
   const clearance = segments[0] === "(tabs)" ? TAB_BAR_CLEARANCE : EDGE_GAP
 
+  // A hidden toast stays rendered until it has faded out.
+  const [shown, setShown] = useState(toast)
+  if (toast && toast !== shown) setShown(toast)
+
+  // Driven by a shared value, not `entering`/`exiting`: a toast mounted shortly after another
+  // left could stay fully transparent on Android, which also hid its Undo.
+  const progress = useSharedValue(0)
+  const id = toast?.id
+  useEffect(() => {
+    if (id !== undefined) {
+      progress.set(0)
+      progress.set(withTiming(1, { duration: Motion.duration.base, easing: EASE_OUT }))
+      return
+    }
+    progress.set(withTiming(0, { duration: EXIT_MS, easing: EASE_OUT }))
+    const timer = setTimeout(() => setShown(null), EXIT_MS)
+    return () => clearTimeout(timer)
+  }, [id, progress])
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+    transform: [{ translateY: (1 - progress.get()) * RISE }],
+  }))
+
   useEffect(() => {
     if (!toast) return
     AccessibilityInfo.announceForAccessibility(toast.message)
@@ -70,32 +86,30 @@ export function ToastHost() {
     return () => clearTimeout(timer)
   }, [toast, hide])
 
-  // The host stays mounted so the toast can animate out; keying by id swaps a replacement in.
   return (
     <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + clearance }]}>
-      {toast ? (
+      {shown ? (
         <Animated.View
-          key={toast.id}
-          entering={enterAnimation}
-          exiting={exitAnimation}
-          style={styles.toast}
+          key={shown.id}
+          style={[styles.toast, animatedStyle]}
+          pointerEvents={toast ? "auto" : "none"}
           accessibilityLiveRegion="polite"
           testID="toast"
         >
           <Text style={styles.message} numberOfLines={2}>
-            {toast.message}
+            {shown.message}
           </Text>
-          {toast.actionLabel && toast.onAction ? (
+          {shown.actionLabel && shown.onAction ? (
             <Pressable
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel={toast.actionLabel}
+              accessibilityLabel={shown.actionLabel}
               onPress={() => {
-                hide(toast.id)
-                toast.onAction?.()
+                hide(shown.id)
+                shown.onAction?.()
               }}
             >
-              <Text style={styles.action}>{toast.actionLabel}</Text>
+              <Text style={styles.action}>{shown.actionLabel}</Text>
             </Pressable>
           ) : null}
         </Animated.View>
@@ -111,7 +125,6 @@ const styles = StyleSheet.create({
     right: 16,
   },
   toast: {
-    // Absolute so a leaving toast never pushes its replacement around while both are on screen.
     position: "absolute",
     bottom: 0,
     left: 0,

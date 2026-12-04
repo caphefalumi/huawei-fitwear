@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react-native"
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
 
 import { showToast, ToastHost, useToastStore } from "@/components/feedback/toast"
 
@@ -95,5 +95,5 @@ test("the toast runs its action once and then closes", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "View" }))
   expect(onAction).toHaveBeenCalledTimes(1)
   expect(useToastStore.getState().toast).toBeNull()
-  expect(screen.queryByText("Saved Phở bò")).toBeNull()
+  await waitFor(() => expect(screen.queryByText("Saved Phở bò")).toBeNull())
 })

@@ -94,12 +94,20 @@ const APP_ID = "com.voochealth.mobile"
  * going away is the signal that counts.
  */
 export async function closeSheet(control: Locator, sheet: Locator) {
+  await tapAcrossModal(control)
+  await waitHidden(sheet, 10000)
+}
+
+/**
+ * Taps a control that opens or closes a modal window. The engine can report
+ * such a tap as leaving the app, so assert on what the tap should show.
+ */
+export async function tapAcrossModal(control: Locator) {
   try {
     await control.tap()
   } catch (error) {
     if (!String(error).includes(`left ${APP_ID}`)) throw error
   }
-  await waitHidden(sheet, 10000)
 }
 
 export async function skipHealthConnectOffer({ screen }: Pick<Ui, "screen">) {
@@ -122,6 +130,8 @@ export async function setOffline({ device, screen }: Pick<Ui, "device" | "screen
   const banner = byText(screen, /^Offline mode/)
   if (on) {
     await device.setAirplaneMode(true)
+    // Android can keep Wi-Fi on in airplane mode once it was re-enabled there.
+    await device.setNetwork("offline")
     // A modal screen can cover the root banner, so its absence is no error.
     await maybeVisible(banner, 10000)
     return

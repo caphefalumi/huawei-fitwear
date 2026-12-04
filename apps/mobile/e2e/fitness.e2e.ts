@@ -7,8 +7,10 @@ import {
   closeCaptureSheet,
   launchClean,
   openSignIn,
+  pause,
   relaunch,
   signIn,
+  tapAcrossModal,
   waitHidden,
   waitVisible,
 } from "./support"
@@ -41,8 +43,17 @@ test(
     await byText(screen, "Choose from library").tap()
     const photo = byText(screen, /^Photo taken on/)
     await waitVisible(photo, 15000)
-    await photo.tap()
-    await waitVisible(byText(screen, /H[aả]o H[aả]o/iu), 30000)
+    await tapAcrossModal(photo)
+    // The lookup depends on an outside product database. Retry as a user would,
+    // from the app's own button; the product still has to come back.
+    const product = byText(screen, /H[aả]o H[aả]o/iu)
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await waitVisible(product.or(byText(screen, "Try again")).first(), 30000)
+      if (await product.isVisible()) break
+      await pause(5000)
+      await tapAcrossModal(byText(screen, "Try again"))
+    }
+    await waitVisible(product, 30000)
     await expect(byText(screen, "Barcode 8934563138165")).toBeVisible()
     await byText(screen, "Review product").tap()
     await waitVisible(byText(screen, "Product match · Open Food Facts"), 15000)

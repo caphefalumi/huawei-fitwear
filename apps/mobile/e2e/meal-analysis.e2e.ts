@@ -10,6 +10,7 @@ import {
   pause,
   scrollTo,
   signIn,
+  tapAcrossModal,
   waitVisible,
 } from "./support"
 
@@ -39,7 +40,7 @@ test(
     await byText(screen, "Choose from library").tap()
     const photos = screen.getByText(/^Photo taken on/, { visible: true })
     await waitVisible(photos.first(), 15000)
-    await photos.nth(1).tap()
+    await tapAcrossModal(photos.nth(1))
     await waitVisible(byText(screen, "Analyze photo"), 20000)
     await pause(2000)
 

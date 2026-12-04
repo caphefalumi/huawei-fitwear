@@ -45,7 +45,10 @@ beforeEach(() => {
   tempDir = fs.mkdtempSync(path.join(tmpdir(), "e2e-account-"))
   db = new Database(":memory:")
   db.exec("PRAGMA foreign_keys = ON")
-  for (const migration of ["0000_true_pandemic.sql", "0001_public_galactus.sql"]) {
+  for (const migration of fs
+    .readdirSync(path.join(import.meta.dir, "../../apps/backend/migrations"))
+    .filter((name) => name.endsWith(".sql"))
+    .sort()) {
     db.exec(
       fs.readFileSync(
         path.join(import.meta.dir, "../../apps/backend/migrations", migration),
@@ -109,15 +112,18 @@ test("cleanup preserves baseline data and removes only a passing run's session a
     deletedSessions: 0,
     baselineMeals: 1,
     deletedMeals: 0,
+    baselineWorkouts: 0,
+    deletedWorkouts: 0,
   })
   const state = fs.readFileSync(opts.statePath, "utf8")
   expect(JSON.parse(state)).toEqual({
-    version: 2,
+    version: 3,
     cloudflareAccountId,
     databaseId,
     userId: "dedicated-user",
     sessionIds: ["existing-session"],
     mealIds: ["existing-meal"],
+    workoutIds: [],
   })
   for (const secret of [email, token, "existing-password-hash", "secret-session-token"]) {
     expect(state).not.toContain(secret)
@@ -135,6 +141,8 @@ test("cleanup preserves baseline data and removes only a passing run's session a
     deletedSessions: 205,
     baselineMeals: 1,
     deletedMeals: 205,
+    baselineWorkouts: 0,
+    deletedWorkouts: 0,
   })
   expect(retainedIds()).toEqual([
     { id: "existing-session" },
@@ -164,6 +172,8 @@ test("cleanup preserves baseline data and removes only a passing run's session a
     deletedSessions: 0,
     baselineMeals: 1,
     deletedMeals: 0,
+    baselineWorkouts: 0,
+    deletedWorkouts: 0,
   })
   expect(fs.readFileSync(opts.statePath, "utf8")).toBe(state)
 })
@@ -176,6 +186,8 @@ test("an empty baseline removes only a failed run's session and leaves meals alo
     deletedSessions: 0,
     baselineMeals: 1,
     deletedMeals: 0,
+    baselineWorkouts: 0,
+    deletedWorkouts: 0,
   })
   addSession("new-session")
   expect(await runAccountCommand("cleanup", opts)).toEqual({
@@ -183,6 +195,8 @@ test("an empty baseline removes only a failed run's session and leaves meals alo
     deletedSessions: 1,
     baselineMeals: 1,
     deletedMeals: 0,
+    baselineWorkouts: 0,
+    deletedWorkouts: 0,
   })
   expect(retainedIds()).toEqual([{ id: "other-session" }])
   expect(retainedMealIds()).toEqual([{ id: "existing-meal" }])
@@ -330,6 +344,8 @@ test("failed cleanup keeps its original baseline and can safely resume", async (
   expect(await runAccountCommand("cleanup", opts)).toMatchObject({
     deletedSessions: 1,
     deletedMeals: 1,
+    baselineWorkouts: 0,
+    deletedWorkouts: 0,
   })
   expect(retainedMealIds()).toEqual([{ id: "existing-meal" }])
   expect(retainedItems()).toEqual([{ id: "item-existing-meal", mealLogId: "existing-meal" }])
@@ -376,4 +392,34 @@ test("D1 schema diagnostics expose only a safe category", async () => {
   await expect(query('SELECT "id" FROM "user" WHERE "email" = ?', [email])).rejects.toThrow(
     "D1 account lookup failed (HTTP 400; codes: 7500; missing table)",
   )
+})
+
+test("cleanup removes only the workouts and sets this run created", async () => {
+  const opts = options()
+  db.query('INSERT INTO "exercises" ("id", "name", "muscleGroup") VALUES (?, ?, ?)').run(
+    "exercise",
+    "E2E exercise",
+    "Chest",
+  )
+  const addWorkout = (id: string, userId = "dedicated-user") => {
+    db.query(
+      'INSERT INTO "workout_sessions" ("id", "userId", "sessionTitle", "workoutSplit", "startedAt", "createdAt") VALUES (?, ?, ?, ?, 1, 1)',
+    ).run(id, userId, "Push", "push")
+    db.query(
+      'INSERT INTO "workout_sets" ("id", "workoutSessionId", "exerciseId", "setIndex", "weightKg", "userConfirmedReps", "createdAt") VALUES (?, ?, ?, 0, 20, 10, 1)',
+    ).run(`set-${id}`, id, "exercise")
+  }
+  addWorkout("existing-workout")
+  await runAccountCommand("snapshot", opts)
+  addWorkout("new-workout")
+  addWorkout("other-workout", "other-user")
+  expect(await runAccountCommand("cleanup", opts)).toMatchObject({
+    baselineWorkouts: 1,
+    deletedWorkouts: 1,
+  })
+  const kept = [{ id: "existing-workout" }, { id: "other-workout" }]
+  expect(db.query('SELECT "id" FROM "workout_sessions" ORDER BY "id"').all()).toEqual(kept)
+  expect(
+    db.query('SELECT "workoutSessionId" AS "id" FROM "workout_sets" ORDER BY 1').all(),
+  ).toEqual(kept)
 })
