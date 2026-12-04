@@ -5,12 +5,28 @@ on:
     - cron: "0 1 * * *"
       timezone: Asia/Ho_Chi_Minh
   workflow_dispatch:
+    inputs:
+      e2e:
+        description: Build only the Android emulator APK for E2E tests
+        type: boolean
+      force_rebuild:
+        description: E2E only. Bypass APK cache and build from source
+        type: boolean
+  # mobile-e2e.yml calls this with e2e on.
+  workflow_call:
+    inputs:
+      e2e:
+        type: boolean
+        default: false
+      force_rebuild:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-build-${{ github.ref }}
+  group: mobile-build-${{ inputs.e2e && 'e2e-' || '' }}${{ github.ref }}
   cancel-in-progress: false
 env:
   CI: "true"
@@ -23,6 +39,7 @@ env:
 jobs:
   build:
     name: Release ${{ matrix.platform }}
+    if: ${{ !inputs.e2e }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
@@ -166,3 +183,113 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  # The APK mobile-e2e.yml tests, restored from cache when nothing it is built
+  # from has changed. This whole file is part of the cache key.
+  e2e-apk:
+    name: Build Android E2E APK
+    if: ${{ inputs.e2e }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.E2E_API_URL }}
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NONINTERACTIVE: "1"
+      CI: "true"
+      APK_DIR: apps/mobile/android/app/build/outputs/apk/release
+      # Test runs must not reach analytics.
+      EXPO_PUBLIC_POSTHOG_HOST: ""
+      EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN: ""
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Fingerprint Android APK build inputs
+        id: fingerprint
+        run: |
+          # Tracked mobile code and dependencies, excluding tests/docs.
+          # The staging API URL is bundled into the APK, so include it.
+          key="$({ git ls-files -s -z -- \
+            apps/mobile proto scripts/sync-proto.ts package.json bun.lock .github/workflows/mobile-build.yml .github/actions/setup/action.yml \
+            ':(exclude)apps/mobile/e2e/**' \
+            ':(exclude)apps/mobile/e2e.config.ts' \
+            ':(exclude)apps/mobile/docs/**' \
+            ':(exclude)apps/mobile/src/test-utils/**' \
+            ':(exclude,glob)apps/mobile/src/**/__tests__/**' \
+            ':(exclude)apps/mobile/jest.config.ts' \
+            ':(exclude)apps/mobile/jest-setup.ts' \
+            ':(exclude)apps/mobile/README.md'; \
+            printf '%s' "$EXPO_PUBLIC_API_URL"; } | sha256sum | cut -d' ' -f1)"
+          echo "cache-key=android-e2e-apk-v1-${RUNNER_OS}-${key}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore APK with identical build inputs
+        id: apk-cache
+        if: ${{ !inputs.force_rebuild }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.APK_DIR }}/app-release.apk
+          key: ${{ steps.fingerprint.outputs.cache-key }}
+
+      - name: Setup workspace
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup
+
+      - name: Setup Java
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Generate Android project
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run: bunx expo prebuild --platform android --no-install
+
+      # Android 14 samples GWP-ASan on some launches, and its stack walk segfaults
+      # on Hermes fiber stacks on x86_64 (meta/hermes#1873). Emulator APK only.
+      - name: Turn off GWP-ASan in the emulator build
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile/android/app/src/main
+        run: |
+          sed -i 's/<application /<application android:gwpAsanMode="never" /' AndroidManifest.xml
+          grep -q 'android:gwpAsanMode="never"' AndroidManifest.xml
+
+      - name: Setup Gradle
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Build Android release APK for emulator
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon --build-cache -Pandroid.enableMinifyInReleaseBuilds=false -PreactNativeArchitectures=x86_64
+
+      - name: Save APK for future test-only changes
+        if: steps.apk-cache.outputs.cache-hit != 'true' && !inputs.force_rebuild
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.APK_DIR }}/app-release.apk
+          key: ${{ steps.fingerprint.outputs.cache-key }}
+
+      - name: Record Android build or reuse
+        env:
+          CACHE_HIT: ${{ steps.apk-cache.outputs.cache-hit }}
+        run: |
+          if [[ "$CACHE_HIT" == "true" ]]; then
+            echo "### Android APK: reused cache for identical build inputs" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Android APK: fresh build from source" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload APK from this commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ env.APK_DIR }}/app-release.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 7

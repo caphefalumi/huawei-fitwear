@@ -40,7 +40,7 @@ flowchart TB
 - **Runner:** `ubuntu-latest`, 15-minute timeout.
 - **Path filter:** `apps/mobile/**`, `package.json`, `bun.lock`, workflow file.
 - **Steps:** `bun install --frozen-lockfile` → `bun run --cwd apps/mobile typecheck` → `bun run --cwd apps/mobile test` (Jest, `--runInBand`).
-- **APK build:** `.github/workflows/mobile-e2e-build.yml`, called by `mobile-e2e.yml`. It reuses the cached APK until the app, its dependencies, the staging API URL or the build workflow changes.
+- **APK build:** the `e2e` input of `.github/workflows/mobile-build.yml`, which `mobile-e2e.yml` calls; ticking it on a manual Mobile Build run builds only that APK. It reuses the cached APK until the app, its dependencies, the staging API URL or `mobile-build.yml` changes.
 
 **Concurrency:** `${{ workflow }}-${{ ref }}`, cancel in progress.
 - **Skipped PRs:** If only non-mobile paths change, a skip notice is printed and jobs are skipped.

@@ -99,12 +99,13 @@ jobs:
           E2E_CLEANUP_STATE: ${{ runner.temp }}/e2e-preflight.json
         run: bun .github/scripts/cleanup-e2e-account.ts snapshot
 
-  # The build lives in its own file, which is part of the APK cache key, so
+  # The build lives in mobile-build.yml, which is part of the APK cache key, so
   # changes to the test jobs here reuse the cached APK.
   build:
     needs: validate
-    uses: ./.github/workflows/mobile-e2e-build.yml
+    uses: ./.github/workflows/mobile-build.yml
     with:
+      e2e: true
       force_rebuild: ${{ inputs.force_rebuild || false }}
 
   e2e:
