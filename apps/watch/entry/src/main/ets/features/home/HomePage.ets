@@ -31,6 +31,7 @@ import { ClockView } from './ClockView';
 
 const QUICK_LOG_PAGE: number = 0;
 const CLOCK_PAGE: number = 1;
+const WORKOUT_PAGE: number = 2;
 const PRIVACY_PAGE: number = 3;
 const SET_PAGE: number = 0;
 const CONTROLS_PAGE: number = 1;
@@ -285,6 +286,10 @@ struct HomePage {
         return;
       }
       this.session = target;
+      // Left on the phone: open the start page, where the workout can be continued.
+      if (target.leftOnPhone) {
+        this.homePage = WORKOUT_PAGE;
+      }
       // Training carried on from the phone, so the wearer did not walk away from it.
       this.exited = false;
       // The phone moved the workout on, so there is nothing left to ask.
@@ -430,7 +435,7 @@ struct HomePage {
       }
       return true;
     }
-    if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
+    if (this.awaitingSummary()) {
       this.dismissSummary();
       return true;
     }
@@ -440,6 +445,15 @@ struct HomePage {
     }
     // On Log meal a left-to-right swipe means "previous food", never "exit".
     return this.homePage === QUICK_LOG_PAGE;
+  }
+
+  /** A finished workout whose summary is still to be dismissed. A left one is continued instead. */
+  private awaitingSummary(): boolean {
+    return (
+      this.session.status !== WorkoutStatus.IDLE &&
+      !this.summaryDismissed &&
+      !this.session.leftOnPhone
+    );
   }
 
   private tick(): void {
@@ -544,7 +558,7 @@ struct HomePage {
       }
       return;
     }
-    if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
+    if (this.awaitingSummary()) {
       return;
     }
     this.turnPage(
@@ -756,7 +770,7 @@ struct HomePage {
         });
       } else if (this.session.status === WorkoutStatus.ACTIVE) {
         this.workout();
-      } else if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
+      } else if (this.awaitingSummary()) {
         this.summary();
       } else if (this.unpairing !== '') {
         ConfirmView({

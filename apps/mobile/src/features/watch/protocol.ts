@@ -49,8 +49,8 @@ export type SharedSession = {
   /** Raised on every change; the higher one wins a merge, except for the log, merged per set. */
   rev: number
   plan: string
-  /** `done` is finished but not yet saved; `closed` is saved or discarded. */
-  status: "active" | "done" | "closed"
+  /** `done` is finished but not yet saved; `left` is unfinished, left on the phone; `closed` is saved or discarded. */
+  status: "active" | "done" | "left" | "closed"
   at: number
   /** Finish time, ms since the epoch; 0 while active. */
   end: number
@@ -131,7 +131,7 @@ export function planKey(plan: WirePlan): string {
   return `${(hash >>> 0).toString(16).padStart(8, "0")}${json.length.toString(36)}`
 }
 
-const STATUSES = ["active", "done", "closed"] as const
+const STATUSES = ["active", "done", "closed", "left"] as const
 /** In the order of the schema's Refusal, whose 0 is "unspecified". */
 const REFUSALS = [undefined, "paired-elsewhere", "unpaired"] as const
 
@@ -368,7 +368,7 @@ function isSession(session: SharedSession | undefined) {
     session.id !== "" &&
     isCount(session.rev, 1_000_000) &&
     isText(session.plan, 60) &&
-    ["active", "done", "closed"].includes(session.status) &&
+    ["active", "done", "closed", "left"].includes(session.status) &&
     Number.isFinite(session.at) &&
     Number.isFinite(session.end) &&
     isCount(session.pos, MAX_EXERCISES * MAX_SETS) &&

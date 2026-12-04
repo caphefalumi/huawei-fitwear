@@ -441,6 +441,13 @@ function ActiveSession({
   })
   useEffect(() => applyRemote(), [remoteSeq])
 
+  const watchLog = (): SetEntry[] =>
+    logged.flatMap((sets, index) =>
+      sets.flatMap((value, set): SetEntry[] =>
+        value ? [[index, set, value.reps, value.source ?? SOURCE.SHOWN, value.at ?? 0]] : [],
+      ),
+    )
+
   const publishLocal = useEffectEvent(() => {
     if (resumePrompt || !slots.length || remoteSeq !== appliedSeq.current) return
     useWatchStore.getState().publish(
@@ -452,11 +459,7 @@ function ActiveSession({
         end: phase === "summary" ? (finishedAt ?? Date.now()) : 0,
         pos: position,
         restEndsAt: phase === "rest" ? restEndsAt : 0,
-        log: logged.flatMap((sets, index) =>
-          sets.flatMap((value, set): SetEntry[] =>
-            value ? [[index, set, value.reps, value.source ?? SOURCE.SHOWN, value.at ?? 0]] : [],
-          ),
-        ),
+        log: watchLog(),
         skip: skipped,
       },
       routine,
@@ -477,6 +480,28 @@ function ActiveSession({
       skipped,
     ],
   )
+
+  // Leaving this screen leaves the workout on the watch too. It is sent as unfinished, so the watch
+  // offers to continue it. Saving first closes it, and a closed workout is not sent again.
+  const leaveOnWatch = useEffectEvent(() => {
+    if (resumePrompt || !slots.length || remoteSeq !== appliedSeq.current) return
+    useWatchStore.getState().publish(
+      {
+        id: saveId,
+        plan: routine.name,
+        // A workout finished here but not saved stays finished on the watch.
+        status: phase === "summary" ? "done" : "left",
+        at: startedAt,
+        end: finishedAt ?? Date.now(),
+        pos: position,
+        restEndsAt: 0,
+        log: watchLog(),
+        skip: skipped,
+      },
+      routine,
+    )
+  })
+  useEffect(() => () => leaveOnWatch(), [])
 
   const startNewCycle = () => {
     const unfinishedId = adopted?.session.id ?? existingDraft?.saveId
@@ -817,7 +842,9 @@ function ActiveSession({
     setExitApproved(true)
     disableExitGuard()
     if (!loggedCount && user?.id) await clearSessionDraft(user.id)
-    router.dismissTo("/workout")
+    // A workout the watch opened here returns to the screen it was opened over, not the Workout tab.
+    if (fromWatch === "1") router.back()
+    else router.dismissTo("/workout")
   }
 
   if (resumePrompt)

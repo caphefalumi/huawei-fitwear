@@ -58,6 +58,8 @@ export interface SessionSnapshot {
   rev: number;
   startedAt: number;
   closed: boolean;
+  /** Left out by builds before a workout could be left on the phone. */
+  leftOnPhone?: boolean;
   endedAt: number;
   status: WorkoutStatus;
   phase: WorkoutPhase;
@@ -104,6 +106,8 @@ export class WorkoutSession {
   private startedAt: number = 0;
   private endedAt: number = 0;
   private closed: boolean = false;
+  /** Unfinished and left on the phone: the wearer is offered to continue it, not shown a summary. */
+  @Trace leftOnPhone: boolean = false;
   private restEndsAt: number = 0;
   private runningSince: number = 0;
   private lastActivityAt: number = 0;
@@ -160,6 +164,7 @@ export class WorkoutSession {
     this.rev = 1;
     this.startedAt = now;
     this.closed = false;
+    this.leftOnPhone = false;
     this.records = [];
     this.skipped = [];
     this.activeMs = 0;
@@ -170,6 +175,7 @@ export class WorkoutSession {
   reopen(now: number): void {
     if (this.status === WorkoutStatus.ENDED_EARLY && !this.closed) {
       this.rev++;
+      this.leftOnPhone = false;
       this.moveTo(this.position);
       this.activate(now);
     }
@@ -365,6 +371,7 @@ export class WorkoutSession {
       this.activeMs = 0;
       this.runningSince = 0;
       this.status = WorkoutStatus.IDLE;
+      this.leftOnPhone = false;
     }
     const moved = isNew || shared.pos !== this.position;
     const pending = this.unfinishedEntry(shared, now);
@@ -392,6 +399,7 @@ export class WorkoutSession {
     this.lastActivityAt = now;
     this.askingStillTraining = false;
     if (shared.status === 'active') {
+      this.leftOnPhone = false;
       if (this.status !== WorkoutStatus.ACTIVE) {
         this.status = WorkoutStatus.ACTIVE;
         this.paused = false;
@@ -409,13 +417,14 @@ export class WorkoutSession {
       if (!sameRest) {
         this.restartRing();
       }
-    } else if (shared.status === 'done') {
+    } else if (shared.status === 'done' || shared.status === 'left') {
       if (this.status === WorkoutStatus.ACTIVE || this.status === WorkoutStatus.IDLE) {
         if (isNew) {
           this.runningSince = 0;
         }
         const complete = this.records.length >= this.slots.length;
         this.finish(complete ? WorkoutStatus.DONE : WorkoutStatus.ENDED_EARLY, shared.end || now);
+        this.leftOnPhone = !complete && shared.status === 'left';
       }
     } else if (this.status === WorkoutStatus.ACTIVE) {
       this.finish(WorkoutStatus.IDLE, now);
@@ -430,6 +439,7 @@ export class WorkoutSession {
       rev: this.rev,
       startedAt: this.startedAt,
       closed: this.closed,
+      leftOnPhone: this.leftOnPhone,
       endedAt: this.endedAt,
       status: this.status,
       phase: this.phase,
@@ -465,6 +475,7 @@ export class WorkoutSession {
     this.rev = saved.rev;
     this.startedAt = saved.startedAt;
     this.closed = saved.closed;
+    this.leftOnPhone = saved.leftOnPhone ?? false;
     this.endedAt = saved.endedAt;
     this.status = saved.status;
     this.phase = saved.phase;
