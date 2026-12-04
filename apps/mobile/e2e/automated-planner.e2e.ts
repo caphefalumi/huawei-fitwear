@@ -23,16 +23,18 @@ import {
 // CI cleanup) and logs a current and target weight (kept). Injuries and exercise
 // preferences stay on the device and go with the next clean launch.
 
-const API = "https://fitwear.tm-project.id.vn"
-
 /**
  * Adds a week of past workouts so the progress bars and history have something to
  * show. The CI cleanup removes every session created during the run.
  */
 async function seedWeek() {
+  // The backend the APK was built against, which is also the one the cleanup covers.
+  // No fallback: seeding any other backend would leave the workouts there.
+  const api = process.env.E2E_API_URL?.replace(/\/$/, "")
+  if (!api) throw new Error("seedWeek: E2E_API_URL is not set")
   let token = ""
   const post = async (path: string, body: object) => {
-    const response = await fetch(`${API}${path}`, {
+    const response = await fetch(`${api}${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
@@ -81,7 +83,7 @@ async function start(ui: Ui) {
 
 async function shot({ app }: Ui, name: string) {
   // Let entrances and image loading finish.
-  await pause(1500)
+  await pause(3000)
   await app.screenshot(name)
 }
 
