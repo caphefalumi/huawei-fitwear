@@ -75,7 +75,8 @@ export function ProgressRing({
   progress: SharedValue<number>
   children: ReactNode
 }) {
-  const radius = (size - stroke) / 2
+  // A pixel inside the edge: Android rounds the view and shaves a stroke that touches it.
+  const radius = (size - stroke) / 2 - 1
   const length = 2 * Math.PI * radius
   const arc = useAnimatedProps(() => ({
     strokeDashoffset: length * (1 - Math.min(1, Math.max(0, progress.get()))),
