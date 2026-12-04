@@ -12,7 +12,8 @@ export default {
       app: { bundleId: "com.voochealth.mobile", environment: "staging" },
       // Set on the target, so a run that cannot record fails instead of
       // silently skipping the video. Every test gets its own recording.
-      video: "on",
+      // The screenshot journeys turn it off: see run-e2e-android.sh.
+      video: process.env.E2E_VIDEO === "off" ? "off" : "on",
     },
   ],
   tests: "e2e/**/*.e2e.ts",
