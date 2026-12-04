@@ -164,6 +164,9 @@ Summary generator always exits 0 so reporting does not mask a failed test step.
 | Fitness / auth journey | `apps/mobile/e2e/fitness.e2e.ts` | `e2e`, `fitness` |
 | Meal journal history | `apps/mobile/e2e/meal-history.e2e.ts` | `e2e`, `meals` |
 | Automated planner journeys (screenshots) | `apps/mobile/e2e/automated-planner.e2e.ts` | `e2e`, `planner` |
+| Reset password with emailed code | `apps/mobile/e2e/reset-password.e2e.ts` | `e2e`, `password-reset` |
+
+The reset password test reads its code from the Resend receiving inbox `testing@tm-project.id.vn`. It needs the `E2E_RESEND_API_KEY` repository secret (a full-access Resend key) and a `RESEND_API_KEY` secret on the staging Worker, without which staging sends no email.
 
 **App id:** `com.voochealth.mobile`. Config: `apps/mobile/e2e.config.ts`. Tests are ES modules in `.ts` files matching `e2e/**/*.e2e.ts`; shared steps live in `e2e/support.ts`. They use locators and `expect` only, so no AI model or API key is needed.
 

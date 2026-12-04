@@ -207,6 +207,7 @@ jobs:
     timeout-minutes: 45
     env:
       E2E_TELEMETRY_DISABLED: "1"
+      E2E_RESEND_API_KEY: ${{ secrets.E2E_RESEND_API_KEY }}
       E2E_API_URL: ${{ vars.E2E_API_URL }}
       E2E_D1_DATABASE_ID: ${{ secrets.E2E_D1_DATABASE_ID }}
       E2E_TEST_EMAIL: ${{ secrets.MAESTRO_TEST_EMAIL }}
