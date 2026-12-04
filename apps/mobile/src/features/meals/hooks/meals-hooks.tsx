@@ -1,4 +1,11 @@
-import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  onlineManager,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query"
+import * as Crypto from "expo-crypto"
 import {
   createContext,
   useCallback,
@@ -14,6 +21,8 @@ import { AppState } from "react-native"
 import { hideToast, showToast, TOAST_DURATION_MS } from "@/components/feedback/toast"
 import { useAuth } from "@/features/auth"
 import { apiErrorMessage } from "@/lib/api/client"
+import { isUnreachable, QUEUED_MESSAGE, sendOrQueue } from "@/lib/offline/outbox"
+import { persistQuery } from "@/lib/query/offline-cache"
 import { refetchAllThrowing } from "@/lib/query/retry"
 import { removeCachedMealPhoto } from "@/lib/storage/meal-photo-cache"
 
@@ -334,17 +343,33 @@ export function MealsProvider({ children }: { children: ReactNode }) {
       await removeCachedMealPhoto(userId, mealId).catch(() => undefined)
     }
   }
+  const removed = useRef<MealLog | undefined>(undefined)
   const writeMutation = useMutation({
     mutationKey: [...mealsQueryKeys.all(userId ?? "signed-out"), "write"],
     // Interactive saves must report offline failures, not queue until reconnect.
     networkMode: "always",
-    mutationFn: (input: WriteMutationInput) => writeMeal(input),
+    mutationFn: async (input: WriteMutationInput) => {
+      const { path, method, body } = input
+      // Logging and deleting a meal are kept for later when there is no connection.
+      if (userId && method === "POST" && path === "/meals") {
+        const sent = await saveMeal(queryClient, userId, body as NewMeal)
+        return { result: sent.meal as unknown, queued: sent.queued }
+      }
+      const deleted = method === "DELETE" ? /^\/meals\/([^/]+)$/.exec(path)?.[1] : undefined
+      if (userId && deleted) {
+        // `onMutate` has already taken it out of the list.
+        const queued = await deleteMealLog(queryClient, userId, deleted, removed.current)
+        return { result: undefined as unknown, queued }
+      }
+      return { result: await writeMeal(input), queued: false }
+    },
     onMutate: async ({ path, method, body }) => {
       if (!userId) return undefined
       const key = mealsQueryKeys.history(userId)
       await queryClient.cancelQueries({ queryKey: key })
       const previous = queryClient.getQueryData<MealLog[]>(key)
       const match = /^\/meals\/([^/]+)$/.exec(path)
+      removed.current = previous?.find((meal) => meal.id === match?.[1])
       if (previous && match && method === "DELETE") {
         queryClient.setQueryData(
           key,
@@ -383,8 +408,10 @@ export function MealsProvider({ children }: { children: ReactNode }) {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(context.key, context.previous)
     },
-    onSuccess: async (result, variables) => {
-      await invalidateMeals(result, variables)
+    onSuccess: async ({ result, queued }, variables) => {
+      // A queued write has already been applied to what the screens show.
+      if (queued) showToast({ message: QUEUED_MESSAGE })
+      else await invalidateMeals(result, variables)
       variables.onSuccess?.()
     },
   })
@@ -407,12 +434,14 @@ export function MealsProvider({ children }: { children: ReactNode }) {
     body?: unknown,
     onSuccess?: () => void,
   ): Promise<T> =>
-    (await writeMutation.mutateAsync({
-      path,
-      method,
-      body,
-      ...(onSuccess ? { onSuccess } : {}),
-    })) as T
+    (
+      await writeMutation.mutateAsync({
+        path,
+        method,
+        body,
+        ...(onSuccess ? { onSuccess } : {}),
+      })
+    ).result as T
   useEffect(() => {
     if (user?.updatedAt && onlineManager.isOnline()) void refetchSummary()
   }, [user?.updatedAt, refetchSummary])
@@ -473,8 +502,13 @@ export function MealsProvider({ children }: { children: ReactNode }) {
     items.forEach(validateItem)
     let photoId = draftImageData?.photoId
     if (!photoId && draftImage) {
-      photoId = await uploadMealPhoto(draftImage)
-      setDraftPhoto(draftImage, { photoId })
+      try {
+        photoId = await uploadMealPhoto(draftImage)
+        setDraftPhoto(draftImage, { photoId })
+      } catch (error) {
+        if (!isUnreachable(error)) throw error
+        showToast({ message: "The photo needs a connection, so this meal is saved without it." })
+      }
     }
     // Without a photo of its own, the meal takes the first food's catalogue photo.
     const imageUrl = photoId ? undefined : items.find((item) => item.image)?.image
@@ -482,6 +516,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
       "/meals",
       "POST",
       {
+        id: Crypto.randomUUID(),
         mealType,
         targetDate: localDate(),
         loggedAt: new Date().toISOString(),
@@ -525,8 +560,12 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         // save error on whichever meal screen is open. Keep the meal hidden until the
         // refetch after a successful delete removes it.
         const input = { path: `/meals/${id}`, method: "DELETE" }
-        writeMeal(input)
-          .then((result) => invalidateMeals(result, input))
+        const remove = async () => {
+          if (!userId) return invalidateMeals(await writeMeal(input), input)
+          if (await deleteMealLog(queryClient, userId, id)) showToast({ message: QUEUED_MESSAGE })
+          else await invalidateMeals(undefined, input)
+        }
+        remove()
           .catch(() =>
             showToast({ message: "Could not delete the meal. It is back in your list." }),
           )
@@ -634,16 +673,93 @@ export function useFoodSearch(query: string, browse = false) {
     error:
       debounced === normalized && searchQuery.error
         ? apiErrorMessage(searchQuery.error, "food search")
-        : null,
+        : searchQuery.fetchStatus === "paused" && !searchQuery.data
+          ? "Food search needs an internet connection."
+          : null,
     loading: Boolean((normalized || browse) && (debounced !== normalized || searchQuery.isLoading)),
     refreshing: searchQuery.isFetching && !searchQuery.isLoading,
     empty: Boolean(
       (normalized || browse) &&
       debounced === normalized &&
       !searchQuery.isLoading &&
+      searchQuery.fetchStatus !== "paused" &&
       !searchQuery.error &&
       matches.length === 0,
     ),
     retry: searchQuery.refetch,
   }
+}
+
+// Logging and deleting meals, which also work with no connection.
+
+/** Adds a meal to the cached list and day totals, or with `sign` -1 takes it out. */
+function applyMeal(client: QueryClient, userId: string, meal: MealLog, sign: 1 | -1) {
+  const history = mealsQueryKeys.history(userId)
+  client.setQueryData<MealLog[]>(history, (meals) => {
+    if (!meals) return meals
+    const others = meals.filter((entry) => entry.id !== meal.id)
+    return sign > 0 ? [meal, ...others] : others
+  })
+  persistQuery(client, history)
+  const day = mealsQueryKeys.summary(userId, meal.targetDate)
+  client.setQueryData<NutritionSummary>(day, (summary) => {
+    if (!summary) return summary
+    const add = (totals: NutritionSummary["consumed"], factor: number) => ({
+      caloriesKcal: totals.caloriesKcal + factor * meal.kcal,
+      proteinG: totals.proteinG + factor * meal.macros.protein,
+      carbsG: totals.carbsG + factor * meal.macros.carbs,
+      fatG: totals.fatG + factor * meal.macros.fat,
+    })
+    return {
+      ...summary,
+      consumed: add(summary.consumed, sign),
+      remaining: summary.remaining && add(summary.remaining, -sign),
+      mealCount: Math.max(0, summary.mealCount + sign),
+    }
+  })
+  persistQuery(client, day)
+}
+
+export type NewMeal = {
+  /** Names the meal, so sending it twice logs it once. */
+  id: string
+  mealType: ApiMeal["mealType"]
+  targetDate: string
+  loggedAt: string
+  items: ApiMeal["items"]
+  imageUrl?: string
+}
+
+/** Logs a meal. Offline, the meal returned is the phone's own copy and `queued` is true. */
+export async function saveMeal(client: QueryClient, userId: string, body: NewMeal) {
+  const input = { path: "/meals", method: "POST", body } as const
+  const sent = await sendOrQueue(userId, { ...input, id: body.id, label: "meal" }, () =>
+    writeMeal(input),
+  )
+  if (!sent.queued) return { meal: sent.result as ApiMeal, queued: false }
+  const { id, mealType, targetDate, loggedAt, items } = body
+  const imageUrl = body.imageUrl ?? null
+  const meal: ApiMeal = { id, mealType, targetDate, loggedAt, items, imageUrl }
+  applyMeal(client, userId, fromApiMeal(meal), 1)
+  return { meal, queued: true }
+}
+
+/**
+ * Deletes a meal and says whether that waits for a connection. `removed` is the meal if the
+ * caller has already taken it out of the list.
+ */
+export async function deleteMealLog(
+  client: QueryClient,
+  userId: string,
+  id: string,
+  removed?: MealLog,
+) {
+  const meal =
+    removed ??
+    client.getQueryData<MealLog[]>(mealsQueryKeys.history(userId))?.find((entry) => entry.id === id)
+  const input = { path: `/meals/${id}`, method: "DELETE" } as const
+  const write = { ...input, id: `delete-${id}`, label: "deletion" }
+  const sent = await sendOrQueue(userId, write, () => writeMeal(input))
+  if (sent.queued && meal) applyMeal(client, userId, meal, -1)
+  return sent.queued
 }

@@ -38,3 +38,6 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   },
   SwipeDirection: { LEFT: "left", RIGHT: "right" },
 }))
+
+// SQLite has no native module under Jest; Node's stands in.
+jest.mock("expo-sqlite", () => require("./src/test-utils/sqlite").mockExpoSqlite())

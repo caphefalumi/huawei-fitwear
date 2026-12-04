@@ -26,6 +26,8 @@ const itemBody = t.Object({
   boundingBoxJson: t.Optional(t.String()),
 })
 const createBody = t.Object({
+  // Chosen by the app so that a meal sent again, after a lost reply, is logged once.
+  id: t.Optional(t.String({ pattern: "^[A-Za-z0-9-]{1,64}$" })),
   targetDate: t.Optional(dateKey),
   mealType,
   imageUrl: t.Optional(t.String()),

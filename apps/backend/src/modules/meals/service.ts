@@ -65,6 +65,15 @@ export abstract class Meals {
     d1?: D1Database,
   ): Promise<MealWithItems> {
     const db = getDb(d1)
+    if (body.id) {
+      const existing = await db
+        .select({ userId: mealLogsTable.userId })
+        .from(mealLogsTable)
+        .where(eq(mealLogsTable.id, body.id))
+        .get()
+      // `byId` answers "not found" for another user's meal, and nothing is written.
+      if (existing) return Meals.byId(userId, body.id, d1)
+    }
     const now = new Date()
     const loggedAt = body.loggedAt === undefined ? now : new Date(body.loggedAt)
     if (body.targetDate && !isDateKey(body.targetDate)) {
@@ -76,7 +85,7 @@ export abstract class Meals {
     }
 
     const mealLog = {
-      id: generateId(),
+      id: body.id ?? generateId(),
       userId,
       targetDate: body.targetDate ?? toDateKey(loggedAt),
       mealType: body.mealType,

@@ -22,8 +22,10 @@ import {
   userFacingAuthError,
   userFacingSessionError,
 } from "@/lib/api/client"
+import { startOutbox } from "@/lib/offline/outbox"
 import { clearOfflineCache, openOfflineCache } from "@/lib/query/offline-cache"
 import { sessionStorage } from "@/lib/storage"
+import { clearOutboxRows } from "@/lib/storage/database"
 import { clearMealPhotoCache } from "@/lib/storage/meal-photo-cache"
 
 import {
@@ -199,10 +201,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const showSession = useCallback(
     (identity: OfflineIdentity, user: SessionUser) => {
-      stopSnapshot.current ??= openOfflineCache(queryClient, {
-        accountId: identity.user.id,
-        sessionId: identity.sessionId,
-      })
+      if (!stopSnapshot.current) {
+        const accountId = identity.user.id
+        const stopCache = openOfflineCache(queryClient, { accountId })
+        const stopUploads = Platform.OS === "web" ? () => {} : startOutbox(queryClient, accountId)
+        stopSnapshot.current = () => {
+          stopCache()
+          stopUploads()
+        }
+      }
       setSession({ user, expiresAt: identity.expiresAt })
       setError(null)
     },
@@ -562,8 +569,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setError(null)
     setPending(true)
     try {
+      const accountId = credential.current?.identity?.user.id
       await deleteAccountAsync()
       posthog?.capture("account_deleted")
+      // Uploads waiting for a deleted account have nowhere to go.
+      if (accountId) await clearOutboxRows(accountId).catch(() => {})
       await clearSession()
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) {

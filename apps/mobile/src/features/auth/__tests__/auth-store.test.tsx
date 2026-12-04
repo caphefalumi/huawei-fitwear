@@ -1,7 +1,12 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query"
 import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react-native"
 import { AxiosError, type AxiosResponse } from "axios"
-import { addNetworkStateListener, getNetworkStateAsync, NetworkStateType } from "expo-network"
+import {
+  addNetworkStateListener,
+  getNetworkStateAsync,
+  NetworkStateType,
+  useNetworkState,
+} from "expo-network"
 import * as SecureStore from "expo-secure-store"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 
@@ -16,6 +21,7 @@ import { validatedIdentity, writeOfflineIdentity } from "@/features/auth/utils/o
 import { apiRequest, setApiToken } from "@/lib/api/client"
 import { openOfflineCache } from "@/lib/query/offline-cache"
 import { sessionStorage } from "@/lib/storage"
+import * as database from "@/lib/storage/database"
 import { createQueryWrapper } from "@/test-utils/query-wrapper"
 
 jest.mock("@/lib/storage", () => ({
@@ -25,7 +31,7 @@ jest.mock("@/lib/storage", () => ({
 jest.mock("expo-network", () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
   getNetworkStateAsync: jest.fn(),
-  useNetworkState: () => ({ isConnected: true, isInternetReachable: true }),
+  useNetworkState: jest.fn(() => ({ isConnected: true, isInternetReachable: true })),
   NetworkStateType: { WIFI: "WIFI", NONE: "NONE" },
 }))
 
@@ -156,11 +162,14 @@ function accountWrapper(onClient?: (client: QueryClient) => void) {
   })
 }
 
+const cachedRows = () => database.readCacheRows("member-a")
+const cachedText = async () => JSON.stringify(await cachedRows())
+
 async function seedSnapshot() {
   const client = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity, retry: false } },
   })
-  const stop = openOfflineCache(client, { accountId: "member-a", sessionId: "session-a" })
+  const stop = openOfflineCache(client, { accountId: "member-a" })
   try {
     await client.fetchQuery({ queryKey: weightKey, queryFn: () => Promise.resolve(weights) })
     client.setQueryData(weightKey, [{ ...weights[0], weightKg: -1 }])
@@ -190,7 +199,7 @@ async function seedSnapshot() {
       queryKey: ["meals", "member-a", "photo", "meal-a"],
       queryFn: () => Promise.resolve("https://private.example/signed"),
     })
-    await waitFor(() => expect([...disk.files.values()][0]).toContain("workout-a"))
+    await waitFor(async () => expect(await cachedText()).toContain("workout-a"))
   } finally {
     stop()
     client.clear()
@@ -214,7 +223,8 @@ function renderAccount() {
   }))
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await database.clearCacheRows()
   disk.files.clear()
   disk.failDeletion = false
   leases.clear()
@@ -299,6 +309,7 @@ test("airplane-mode cold start restores successful reads immediately, then valid
   expect(result.current.user).toMatchObject({ id: "member-a" })
   expect(result.current.user?.email).toBeUndefined()
   expect(result.current.offline).toBe(true)
+  await waitFor(() => expect(client.getQueryData(workoutKey)).toBeDefined())
   expect(client.getQueryData(weightKey)).toEqual(weights)
   expect(client.getQueryData(mealKey)).toMatchObject([
     { id: "meal-a", imageUrl: null, photoUnavailableOffline: true },
@@ -307,7 +318,7 @@ test("airplane-mode cold start restores successful reads immediately, then valid
     pages: [{ count: 1, sessions: [{ id: "workout-a" }] }],
     pageParams: [0],
   })
-  const serialized = [...disk.files.values()][0]
+  const serialized = await cachedText()
   for (const excluded of ["secret-a", "private.example", "private-photo", "raw-attempt"]) {
     expect(serialized).not.toContain(excluded)
   }
@@ -338,7 +349,7 @@ test("airplane-mode cold start restores successful reads immediately, then valid
     jest.mocked(addNetworkStateListener).mock.lastCall?.[0](wifi)
   })
   await waitFor(() => expect(result.current.user).toBeNull())
-  await waitFor(() => expect(disk.files.size).toBe(0))
+  await waitFor(async () => expect(await cachedRows()).toEqual([]))
   expect(client.getQueryData(weightKey)).toBeUndefined()
   expect(saved.clearToken).toHaveBeenCalled()
   expect(leases.size).toBe(0)
@@ -411,8 +422,29 @@ test("shows offline mode if Wi-Fi is connected but the API cannot be reached", a
       </SafeAreaProvider>
     </Wrapper>,
   )
-  await screen.findByText(/Offline mode/)
+  await screen.findByText(/Can't reach VoocHealth\. Saved information may be out of date\./)
   expect(request.mock.calls[0][0]?.url).toBe("/auth/session")
+})
+
+test("says the device is offline when it has no network", async () => {
+  const network = jest.mocked(useNetworkState)
+  const connected = network.getMockImplementation()!
+  jest.mocked(useNetworkState).mockReturnValue(airplane)
+  const Wrapper = accountWrapper()
+  const screen = await render(
+    <Wrapper>
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, height: 640, width: 320 },
+          insets: { top: 0, right: 0, bottom: 0, left: 0 },
+        }}
+      >
+        <NetworkStatusBanner />
+      </SafeAreaProvider>
+    </Wrapper>,
+  )
+  await screen.findByText(/You're offline\./)
+  network.mockImplementation(connected)
 })
 
 test.each([401, 403, 500])("HTTP %s cannot use a valid offline lease", async (status) => {
@@ -449,14 +481,14 @@ test.each(["expired", "another token", "unreadable lease"])(
 test("expired query data is not restored even while the same device session is valid", async () => {
   await seedLease()
   await seedSnapshot()
-  const [file, contents] = [...disk.files][0]
-  const snapshot = JSON.parse(contents) as { entries: { at: number }[] }
-  for (const entry of snapshot.entries) entry.at = Date.now() - 8 * 86_400_000
-  disk.files.set(file, JSON.stringify(snapshot))
+  for (const row of await cachedRows()) {
+    await database.writeCacheRow("member-a", { ...row, updatedAt: Date.now() - 31 * 86_400_000 })
+  }
   saved.getToken.mockResolvedValue("secret-a")
   jest.mocked(getNetworkStateAsync).mockResolvedValue(airplane)
   const { result, client } = await renderAccount()
   await waitFor(() => expect(result.current.user?.id).toBe("member-a"))
+  await waitFor(async () => expect(await cachedRows()).toEqual([]))
   expect(client.getQueryData(weightKey)).toBeUndefined()
 })
 
@@ -467,8 +499,8 @@ test("clears local state on sign-out and cannot restore another account's file a
   request.mockResolvedValueOnce(json(200, authenticated()))
   const first = await renderAccount()
   await waitFor(() => expect(first.result.current.user?.id).toBe("member-a"))
-  expect(first.client.getQueryData(weightKey)).toEqual(weights)
-  disk.failDeletion = true
+  await waitFor(() => expect(first.client.getQueryData(weightKey)).toEqual(weights))
+  jest.spyOn(database, "clearCacheRows").mockRejectedValueOnce(new Error("Database unavailable"))
   request.mockResolvedValueOnce(json(200, {}))
   await act(async () => {
     await first.result.current.signOut()
@@ -476,7 +508,7 @@ test("clears local state on sign-out and cannot restore another account's file a
   expect(first.result.current.user).toBeNull()
   expect(first.client.getQueryData(weightKey)).toBeUndefined()
   expect(first.result.current.error).toMatch(/some saved account data could not be removed/)
-  expect(disk.files.size).toBe(1)
+  expect((await cachedRows()).length).toBeGreaterThan(0)
   expect(leases.size).toBe(0)
   await first.unmount()
 

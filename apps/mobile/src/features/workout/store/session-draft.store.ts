@@ -1,7 +1,7 @@
 import { captureException } from "@/lib/analytics/posthog"
+import { clearDraftPayload, readDraftPayload, writeDraftPayload } from "@/lib/storage/database"
 
 import type { RoutineExercise } from "../utils/routines"
-import { clearDraftPayload, readDraftPayload, writeDraftPayload } from "./database"
 
 export type SessionDraft = {
   userId: string

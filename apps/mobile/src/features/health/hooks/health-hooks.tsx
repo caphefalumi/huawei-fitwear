@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react"
 
+import { showToast } from "@/components/feedback/toast"
 import { useAuth } from "@/features/auth"
 import { apiErrorMessage } from "@/lib/api/client"
+import { QUEUED_MESSAGE, sendOrQueue } from "@/lib/offline/outbox"
+import { persistQuery } from "@/lib/query/offline-cache"
 import { refetchAllThrowing } from "@/lib/query/retry"
 
 import { fetchWeights, putWeight } from "../api/health-api"
@@ -82,14 +85,33 @@ export function HealthProvider({ children }: { children: ReactNode }) {
       : null
   const saveWeightMutation = useMutation({
     mutationKey: [...healthQueryKeys.all(userId ?? "signed-out"), "save-weight"],
-    mutationFn: async (weightKg: number) => putWeight(weightKg, dateKey()),
-    onSuccess: (weight) => {
+    // Offline, the weight is kept on the phone rather than waiting in memory.
+    networkMode: "always",
+    mutationFn: async (weightKg: number): Promise<{ weight: WeightLog; queued: boolean }> => {
+      const date = dateKey()
+      if (!userId) return { weight: await putWeight(weightKg, date), queued: false }
+      const write = {
+        id: `weight-${date}`,
+        path: "/health/weight",
+        method: "PUT",
+        body: { weightKg, date },
+        label: "weight",
+      } as const
+      const sent = await sendOrQueue(userId, write, () => putWeight(weightKg, date))
+      if (!sent.queued) return { weight: sent.result, queued: false }
+      return { weight: { id: `pending-${date}`, loggedDate: date, weightKg }, queued: true }
+    },
+    onSuccess: ({ weight, queued }) => {
       if (!userId) return
       queryClient.setQueryData<WeightLog[]>(healthQueryKeys.weights(userId), (previous = []) =>
         [...previous.filter((row) => row.loggedDate !== weight.loggedDate), weight].sort((a, b) =>
           a.loggedDate.localeCompare(b.loggedDate),
         ),
       )
+      if (queued) {
+        persistQuery(queryClient, healthQueryKeys.weights(userId))
+        showToast({ message: QUEUED_MESSAGE })
+      }
       setWeightUpdated(true)
     },
   })
@@ -98,8 +120,9 @@ export function HealthProvider({ children }: { children: ReactNode }) {
     await refetchAllThrowing(refetchWeights)
   }, [refetchWeights])
   const saveWeight = async (weightKg: number) => {
-    await saveWeightMutation.mutateAsync(weightKg)
-    await updateUser({})
+    const { queued } = await saveWeightMutation.mutateAsync(weightKg)
+    // The profile is read again from the server, which a queued weight has not reached.
+    if (!queued) await updateUser({})
   }
   const saveSex = async (next: Sex) => {
     await updateUser({ gender: next === "Male" ? "male" : next === "Female" ? "female" : "other" })

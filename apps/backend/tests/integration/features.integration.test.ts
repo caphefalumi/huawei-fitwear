@@ -330,6 +330,19 @@ describe("Persistent feature APIs", () => {
     expect(page.count).toBe(exercises.length)
   })
 
+  it("logs a meal once however often the app sends it", async () => {
+    const own = await account()
+    const other = await account("other-repeat@fitwear.dev")
+    const body = { id: crypto.randomUUID(), mealType: "lunch", items: [foodItem] }
+    const first = await (await request("/meals", own.session.token, "POST", body)).json()
+    const repeat = await request("/meals", own.session.token, "POST", body)
+    expect(first.id).toBe(body.id)
+    expect((await repeat.json()).items).toHaveLength(1)
+    const listed = await (await request("/meals", own.session.token)).json()
+    expect(JSON.stringify(listed).split(`"mealLogId":"${body.id}"`)).toHaveLength(2)
+    expect((await request("/meals", other.session.token, "POST", body)).status).toBe(404)
+  })
+
   it("moves a meal to another time and day", async () => {
     const own = await account()
     const other = await account("other-move@fitwear.dev")

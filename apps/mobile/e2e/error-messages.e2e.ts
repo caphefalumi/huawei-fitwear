@@ -3,6 +3,7 @@ import { credentials, expect } from "e2e"
 
 import {
   DEDICATED_ACCOUNT,
+  OFFLINE_BANNER,
   type Ui,
   byId,
   byText,
@@ -163,7 +164,7 @@ test(
     // Android can keep Wi-Fi on in airplane mode once it was re-enabled there.
     await device.setNetwork("offline")
     await app.open()
-    await waitVisible(byText(screen, /^Offline mode/), 30000)
+    await waitVisible(byText(screen, OFFLINE_BANNER), 30000)
     await expect(byText(screen, "Today")).toBeVisible()
     await device.closeApp()
     await device.setAirplaneMode(false)
@@ -187,7 +188,7 @@ test(
       byText(screen, "Enter a name, positive amount and all nutrition values (zero is allowed)."),
     ).toBeVisible()
 
-    // kcal value is unique so the history assertion proves the retried write.
+    // kcal value is unique so the history assertion proves the queued write.
     await scrollTo(screen, field(screen, "Food or drink name"), "up")
     await field(screen, "Food or drink name").fill("E2E Offline Meal")
     await enter(device, field(screen, "Amount, g"), "100")
@@ -204,31 +205,11 @@ test(
     await byText(screen, "Add item").tap()
     await waitVisible(byText(screen, "Log meal"), 20000)
     await setOffline(ui, true)
+    // Offline the meal is kept on the phone, and the draft empties as it does after a save.
     await byText(screen, "Log meal").tap()
-    await screen.scrollUntilVisible(byText(screen, "Could not save your meal"), {
-      direction: "up",
-      timeout: 30000,
-    })
-    await expect(
-      byText(
-        screen,
-        "Could not connect to save your change. Check your connection and try again. Your entries are still here.",
-      ),
-    ).toBeVisible()
-    await setOffline(ui, false)
-    // As at sign-in, the emulator's network can lag behind airplane mode, so a
-    // first retry may fail the same way. The error clears when a retry starts
-    // and comes back if it fails, so retry until it stays away.
-    const saveError = byText(screen, "Could not save your meal")
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      await byText(screen, "Try again").tap()
-      await waitHidden(saveError, 30000)
-      if (!(await maybeVisible(saveError, 15000))) break
-    }
-    await waitHidden(saveError, 5000)
-    // The error clears as soon as the retry starts; the draft only empties once the
-    // save resolves, so wait for the cleared list before restarting the app.
     await scrollTo(screen, byText(screen, /^No items yet/), "down")
+    await setOffline(ui, false)
+    // Starting again uploads what is waiting.
     await app.restart()
     await waitVisible(byText(screen, "Today"), 30000)
     await byId(screen, "tab-meals").tap()

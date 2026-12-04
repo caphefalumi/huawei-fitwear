@@ -1,12 +1,12 @@
 import { DatabaseSync } from "node:sqlite"
 
-import { writeDraftPayload } from "@/features/workout/store/database"
 import {
   clearSessionDraft,
   readSessionDraft,
   writeSessionDraft,
   type SessionDraft,
 } from "@/features/workout/store/session-draft.store"
+import { writeDraftPayload } from "@/lib/storage/database"
 
 jest.mock("@/lib/analytics/posthog", () => ({ captureException: jest.fn() }))
 

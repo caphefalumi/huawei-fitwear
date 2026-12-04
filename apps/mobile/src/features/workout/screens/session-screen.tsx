@@ -20,6 +20,7 @@ import Animated, {
 } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { showToast } from "@/components/feedback/toast"
 import { BackHeader, Button, Card, PageHeading, Screen } from "@/components/ui"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pressable } from "@/components/ui/pressable"
@@ -29,6 +30,7 @@ import { dateKey } from "@/features/health"
 import { useWatchStatus, useWatchStore } from "@/features/watch"
 import { posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage, apiRequest } from "@/lib/api/client"
+import { QUEUED_MESSAGE, sendOrQueue } from "@/lib/offline/outbox"
 import { planNow, usePlanNow } from "@/lib/time/demo-clock"
 import { Palette as C } from "@/theme"
 import { EASE_IN_OUT, EASE_OUT } from "@/theme/easing"
@@ -56,6 +58,7 @@ import { formatLoad, loadStep, loadUnit, useLoads } from "../store/training-weig
 import { useWorkoutLog } from "../store/workout-log.store"
 import { findExercise } from "../utils/catalog"
 import { EQUIPMENT_LABELS } from "../utils/muscle-groups"
+import { addQueuedWorkout } from "../utils/offline-workout"
 import { nextLoad, type ExerciseProgression } from "../utils/progression"
 import {
   fromDateKey,
@@ -741,19 +744,22 @@ function ActiveSession({
               : []
           })
           .map((entry, index) => ({ ...entry, setIndex: index + 1 }))
-        await writeWorkout({
-          path: "/workouts/completed",
-          method: "POST",
-          body: {
-            id: saveId,
-            sessionTitle: routine.name,
-            workoutSplit: routine.name,
-            startedAt: new Date(startedAt).toISOString(),
-            completedAt: new Date(finishedAt ?? Date.now()).toISOString(),
-            sets,
-          },
-        })
-        void queryClient.invalidateQueries({ queryKey: workoutQueryKeys.all(user.id) })
+        const body = {
+          id: saveId,
+          sessionTitle: routine.name,
+          workoutSplit: routine.name,
+          startedAt: new Date(startedAt).toISOString(),
+          completedAt: new Date(finishedAt ?? Date.now()).toISOString(),
+          sets,
+        }
+        const input = { path: "/workouts/completed", method: "POST", body } as const
+        // The server takes one workout per ID, so sending a queued one again is harmless.
+        const write = { ...input, id: saveId, label: "workout" }
+        const sent = await sendOrQueue(user.id, write, () => writeWorkout(input))
+        if (sent.queued) {
+          addQueuedWorkout(queryClient, user.id, body)
+          showToast({ message: QUEUED_MESSAGE })
+        } else void queryClient.invalidateQueries({ queryKey: workoutQueryKeys.all(user.id) })
       } catch (error) {
         setSaveError(apiErrorMessage(error, "your workout", "save"))
         setSaving(false)
@@ -805,18 +811,20 @@ function ActiveSession({
     )
 
   if (!skipProgression && !progression.data) {
+    // Paused means offline: nothing arrives until the connection does.
+    const unavailable = progression.isError || progression.fetchStatus === "paused"
     return (
       <Screen contentStyle={styles.content}>
         <BackHeader label="Back" onPress={() => router.back()} />
         <PageHeading
-          title={progression.isError ? "Could not load previous workouts" : "Preparing workout"}
+          title={unavailable ? "Could not load previous workouts" : "Preparing workout"}
           subtitle={
-            progression.isError
+            unavailable
               ? "Retry for progression suggestions, or continue without them."
               : "Loading your previous training…"
           }
         />
-        {progression.isError ? (
+        {unavailable ? (
           <>
             <Button label="Retry" onPress={() => void progression.refetch()} />
             <Button

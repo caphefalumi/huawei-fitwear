@@ -5,7 +5,13 @@ import { useEffect, useRef, useState } from "react"
 import { AppState, Platform } from "react-native"
 
 import { useAuth } from "@/features/auth"
-import { fetchMealSummary, mealsQueryKeys, useMeals } from "@/features/meals"
+import {
+  fetchMealSummary,
+  mealsQueryKeys,
+  useMeals,
+  saveMeal,
+  type NewMeal,
+} from "@/features/meals"
 import { useRoutines } from "@/features/workout"
 import { captureException } from "@/lib/analytics/posthog"
 
@@ -82,6 +88,8 @@ export function WatchBridge() {
                     throw error
                   }
                 },
+                // Offline the meal is kept on the phone and uploaded later.
+                write: async (body) => (await saveMeal(queryClient, owner, body as NewMeal)).meal,
                 onPending: (meal, source) => showPendingMeal(queryClient, owner, meal, source),
                 onSaved: () =>
                   void queryClient.invalidateQueries({ queryKey: mealsQueryKeys.all(owner) }),
