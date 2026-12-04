@@ -163,6 +163,7 @@ Summary generator always exits 0 so reporting does not mask a failed test step.
 | Error messages & validation | `apps/mobile/e2e/error-messages.e2e.ts` | `e2e`, `errors` |
 | Fitness / auth journey | `apps/mobile/e2e/fitness.e2e.ts` | `e2e`, `fitness` |
 | Meal journal history | `apps/mobile/e2e/meal-history.e2e.ts` | `e2e`, `meals` |
+| Automated planner journeys (screenshots) | `apps/mobile/e2e/automated-planner.e2e.ts` | `e2e`, `planner` |
 
 **App id:** `com.voochealth.mobile`. Config: `apps/mobile/e2e.config.ts`. Tests are ES modules in `.ts` files matching `e2e/**/*.e2e.ts`; shared steps live in `e2e/support.ts`. They use locators and `expect` only, so no AI model or API key is needed.
 
