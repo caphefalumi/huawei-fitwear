@@ -210,6 +210,11 @@ struct HomePage {
         this.sentKey = '';
         this.sentReps = '';
         this.sentFood = '';
+        // What changed while the phone was away goes now, not at the next tick, which may not run
+        // while the screen is off.
+        this.publish();
+        this.publishReps();
+        this.publishFood(Date.now());
       },
       planKey: () => this.phonePlanKey,
       onPlan: (plan: WorkoutPlan, key: string) => this.receivePlan(plan, key),
