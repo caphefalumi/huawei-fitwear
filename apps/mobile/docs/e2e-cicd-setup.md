@@ -65,7 +65,6 @@ Not used by the E2E pipeline (E2E builds or reuses a **release** APK on Linux).
 - **Schedule:** `0 1 * * *` in timezone `Asia/Ho_Chi_Minh` (always builds a fresh APK).
 - **Manual:** `workflow_dispatch` inputs:
   - `include_tags` — comma-separated test tags (any match). Empty = every test in `apps/mobile/e2e/`.
-  - `force_rebuild` — build a new release APK even when only flows/docs/tests changed.
 
 **Concurrency:** Group `mobile-e2e-dedicated-account`, `cancel-in-progress: false` so only one E2E run uses the dedicated account at a time.
 
@@ -76,7 +75,7 @@ Not used by the E2E pipeline (E2E builds or reuses a **release** APK on Linux).
 ## Job 1: Decide APK source (`prepare`)
 
 1. **Checkout** — only when `github.event_name != 'schedule'` _(see [Known limitations](#known-limitations))_.
-2. **paths-filter** (non-schedule, `force_rebuild` false): diff vs `main` for app sources — `apps/mobile/**` excluding `apps/mobile/tests/**` and `apps/mobile/README.md`, plus `package.json` and `bun.lock`.
+2. **paths-filter** (non-schedule): diff vs `main` for app sources — `apps/mobile/**` excluding `apps/mobile/tests/**` and `apps/mobile/README.md`, plus `package.json` and `bun.lock`.
 3. **Plan APK build** — `bun .github/scripts/e2e-apk-plan.ts` → output `rebuild_apk`.
 
 ### APK plan logic (`e2e-apk-plan.ts`)
@@ -84,7 +83,6 @@ Not used by the E2E pipeline (E2E builds or reuses a **release** APK on Linux).
 | Condition                                                                           | `rebuild_apk` |
 | ----------------------------------------------------------------------------------- | ------------- |
 | `schedule` event                                                                    | `true`        |
-| `force_rebuild` input                                                               | `true`        |
 | `filter.rebuild_apk` on `main` branch                                               | `true`        |
 | App sources unchanged since last successful **`build`** job on branch (then `main`) | `false`       |
 | No prior successful build to reuse                                                  | `true`        |
@@ -234,9 +232,6 @@ gh workflow run mobile-e2e.yml
 
 # Subset by tag
 gh workflow run mobile-e2e.yml -f include_tags=fitness,errors
-
-# Force fresh Gradle build
-gh workflow run mobile-e2e.yml -f force_rebuild=true
 ```
 
 ---

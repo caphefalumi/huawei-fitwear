@@ -18,9 +18,6 @@ on:
       provision_account:
         description: One-time creation of the dedicated account in an empty staging user table
         type: boolean
-      force_rebuild:
-        description: Bypass APK cache and build from source
-        type: boolean
 
 permissions:
   contents: read
@@ -106,7 +103,6 @@ jobs:
     uses: ./.github/workflows/mobile-build.yml
     with:
       e2e: true
-      force_rebuild: ${{ inputs.force_rebuild || false }}
 
   e2e:
     name: Android E2E

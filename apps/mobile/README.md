@@ -200,7 +200,7 @@ bun run lint
 
 The **Mobile E2E** workflow runs on `workflow_dispatch`, the daily `schedule` at **01:00 Asia/Ho_Chi_Minh**, and pushes to `feat/build-mobile` while that branch is verifying the release build. There are no E2E pull request triggers. Manual dispatch must target `main` or `feat/build-mobile`. The separate Mobile CI workflow continues handling Jest and typechecking on pull requests.
 
-Every E2E run uses an **x86_64 Android release APK matching the checked-out app inputs and staging API URL**, then installs it on an API 34 AOSP Pixel 6 emulator with KVM. A GitHub Actions cache is keyed by tracked mobile application sources, dependency manifests/lockfile, workflow build configuration, and staging API URL. **Changes only to E2E tests, mobile tests, or README content reuse the cached APK** without rerunning Expo/Gradle. Changes to app code, dependencies, native configuration, or API URL produce a cache miss and a fresh build. A missing or evicted cache also triggers a fresh build, never a fallback to an unrelated APK. A manual run can set `force_rebuild=true` to bypass the cache. Each workflow run uploads its selected APK as a same-run artifact for the emulator job. Native Gradle minification and Sentry upload are disabled for fresh builds. The [`e2e`](https://www.npmjs.com/package/e2e) runner with the [`@e2e-dev/mobile`](https://www.npmjs.com/package/@e2e-dev/mobile) engine runs `apps/mobile/e2e/**/*.e2e.ts` (config in `apps/mobile/e2e.config.ts`). Tests are ES modules written in `.ts`; shared steps live in `apps/mobile/e2e/support.ts`. They use locators only, so no AI model is needed. These tests do not require Google services.
+Every E2E run uses an **x86_64 Android release APK matching the checked-out app inputs and staging API URL**, then installs it on an API 34 AOSP Pixel 6 emulator with KVM. A GitHub Actions cache is keyed by tracked mobile application sources, dependency manifests/lockfile, workflow build configuration, and staging API URL. **Changes only to E2E tests, mobile tests, or README content reuse the cached APK** without rerunning Expo/Gradle. Changes to app code, dependencies, native configuration, or API URL produce a cache miss and a fresh build. A missing or evicted cache also triggers a fresh build, never a fallback to an unrelated APK. Each workflow run uploads its selected APK as a same-run artifact for the emulator job. Native Gradle minification and Sentry upload are disabled for fresh builds. The [`e2e`](https://www.npmjs.com/package/e2e) runner with the [`@e2e-dev/mobile`](https://www.npmjs.com/package/@e2e-dev/mobile) engine runs `apps/mobile/e2e/**/*.e2e.ts` (config in `apps/mobile/e2e.config.ts`). Tests are ES modules written in `.ts`; shared steps live in `apps/mobile/e2e/support.ts`. They use locators only, so no AI model is needed. These tests do not require Google services.
 
 **Required staging configuration, before enabling the nightly workflow:**
 
@@ -227,9 +227,6 @@ Or select a subset by test tag:
 
 ```bash
 gh workflow run mobile-e2e.yml --ref main -f include_tags=fitness,errors
-
-# Bypass cache when needed
-gh workflow run mobile-e2e.yml --ref main -f force_rebuild=true
 ```
 
 Omitting `include_tags` runs every test. E2E runs are globally serialized for the dedicated account and never cancel an existing run.
