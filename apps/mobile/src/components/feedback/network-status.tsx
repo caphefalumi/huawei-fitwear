@@ -1,15 +1,46 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useNetworkState } from "expo-network"
 import { StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { useAuth } from "@/features/auth"
+import { usePendingUploads } from "@/lib/offline/outbox"
 import { Palette as C } from "@/theme"
+
+/** When the newest of the saved account data was read from the server. */
+function savedAt(times: number[]) {
+  const newest = Math.max(0, ...times)
+  if (!newest) return null
+  const date = new Date(newest)
+  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  const today = date.toDateString() === new Date().toDateString()
+  return today
+    ? time
+    : `${date.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`
+}
 
 export function NetworkStatusBanner() {
   const state = useNetworkState()
   const { offline } = useAuth()
   const insets = useSafeAreaInsets()
-  if (!offline && state.isInternetReachable !== false && state.isConnected !== false) return null
+  const pending = usePendingUploads()
+  const client = useQueryClient()
+  const disconnected = state.isInternetReachable === false || state.isConnected === false
+  if (!offline && !disconnected) return null
+  const updated = savedAt(
+    client
+      .getQueryCache()
+      .getAll()
+      .filter(({ queryKey }) => ["meals", "workouts", "health"].includes(String(queryKey[0])))
+      .map((query) => query.state.dataUpdatedAt),
+  )
+  const message = [
+    disconnected ? "No internet connection." : "Can't reach VoocHealth.",
+    updated ? `Showing information saved ${updated}.` : "Saved information may be out of date.",
+    pending ? `${pending} ${pending === 1 ? "change" : "changes"} waiting to upload.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ")
 
   return (
     <View
@@ -30,10 +61,7 @@ export function NetworkStatusBanner() {
       >
         <Text style={styles.iconMark}>!</Text>
       </View>
-      <Text style={styles.message}>
-        Offline mode. Saved information may be out of date. Saving to your account requires a
-        connection.
-      </Text>
+      <Text style={styles.message}>{message}</Text>
     </View>
   )
 }

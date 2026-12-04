@@ -1,8 +1,15 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createContext, useContext, type ReactNode } from "react"
+import {
+  onlineManager,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
+import { createContext, useContext, useEffect, type ReactNode } from "react"
 
 import { useAuth } from "@/features/auth"
-import { apiErrorMessage } from "@/lib/api/client"
+import { ApiError, apiErrorMessage } from "@/lib/api/client"
+import { isUnreachable } from "@/lib/offline/outbox"
 import { refetchAllThrowing } from "@/lib/query/retry"
 
 import {
@@ -95,6 +102,9 @@ export const workoutQueryKeys = {
   detail: (userId: string, sessionId: string) =>
     [...workoutQueryKeys.all(userId), "session", sessionId] as const,
 }
+
+/** How many of the newest workouts have their details fetched ahead, for use offline. */
+const OFFLINE_DETAILS = 10
 
 export function useWorkoutProgress() {
   const { user } = useAuth()
@@ -200,13 +210,42 @@ function useWorkoutState(): WorkoutState {
   }
   const loadSession = async (id: string) => {
     if (!userId) throw new Error("Sign in to load workouts.")
-    const session = await queryClient.fetchQuery({
-      queryKey: workoutQueryKeys.detail(userId, id),
-      queryFn: ({ signal }) => fetchWorkoutSession(id, signal),
-    })
-    upsert(session)
-    return session
+    const queryKey = workoutQueryKeys.detail(userId, id)
+    const saved = () => queryClient.getQueryData<SessionWithSets>(queryKey)
+    // Offline a fetch would wait for the connection, so the saved copy is the answer.
+    if (!onlineManager.isOnline()) {
+      const copy = saved()
+      if (copy) return copy
+      throw new ApiError("This workout is not saved on this phone.", 0, "OFFLINE")
+    }
+    try {
+      const session = await queryClient.fetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => fetchWorkoutSession(id, signal),
+      })
+      upsert(session)
+      return session
+    } catch (error) {
+      const copy = saved()
+      if (copy && isUnreachable(error)) return copy
+      throw error
+    }
   }
+  const recent = historyQuery.data?.pages[0]?.sessions
+    .slice(0, OFFLINE_DETAILS)
+    .map((session) => session.id)
+    .join()
+  useEffect(() => {
+    if (!userId || !recent || !onlineManager.isOnline()) return
+    for (const id of recent.split(",")) {
+      const queryKey = workoutQueryKeys.detail(userId, id)
+      if (queryClient.getQueryData(queryKey)) continue
+      void queryClient.prefetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => fetchWorkoutSession(id, signal),
+      })
+    }
+  }, [userId, recent, queryClient])
   const write = async <T,>(path: string, method: string, body?: unknown): Promise<T> =>
     (await writeMutation.mutateAsync({ path, method, body })) as T
   const startSession = (title: string, split: string) =>

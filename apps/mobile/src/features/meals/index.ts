@@ -3,6 +3,7 @@ export type { ApiMeal } from "./api/meals-api"
 export { mealTitle } from "./utils/meal-journal"
 export {
   estimatePortion,
+  deleteMealLog,
   fromApiItem,
   fromApiMeal,
   localDate,
@@ -10,6 +11,7 @@ export {
   MealsProvider,
   mealsQueryKeys,
   rescaleItem,
+  saveMeal,
   splitDetail,
   sumItems,
   toApiItem,
@@ -26,6 +28,7 @@ export type {
   MealImage,
   MealItem,
   MealLog,
+  NewMeal,
   MealType,
   NutritionSummary,
   ProfileField,

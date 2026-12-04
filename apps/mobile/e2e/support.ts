@@ -121,13 +121,16 @@ export async function closeCaptureSheet({ screen }: Pick<Ui, "screen">) {
   await closeSheet(byText(screen, "Close Capture your meal"), byText(screen, "Capture your meal"))
 }
 
+/** The banner says one or the other, by what the phone reports. */
+export const OFFLINE_BANNER = /^(No internet connection|Can't reach VoocHealth)/
+
 /**
- * Switches airplane mode while the app is open and waits for the "Offline mode"
+ * Switches airplane mode while the app is open and waits for the offline
  * banner to match. The banner pushes the screen down, so acting before it
  * settles taps whatever slid under the old position.
  */
 export async function setOffline({ device, screen }: Pick<Ui, "device" | "screen">, on: boolean) {
-  const banner = byText(screen, /^Offline mode/)
+  const banner = byText(screen, OFFLINE_BANNER)
   if (on) {
     await device.setAirplaneMode(true)
     // Android can keep Wi-Fi on in airplane mode once it was re-enabled there.

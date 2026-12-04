@@ -136,6 +136,8 @@ export function createWatchNutrition(options: {
    * or with nothing if saving failed.
    */
   onPending?: (meal: MealLog, source: MealLog) => (saved?: ApiMeal) => void
+  /** Logs the meal. The app's keeps it for later when offline. */
+  write?: (body: ReturnType<typeof copyMeal> & { id: string }) => Promise<ApiMeal>
   /** Called once a meal is added and before its log counts as saved, so totals refetch. */
   onSaved: () => void
 }): WatchNutrition {
@@ -175,8 +177,12 @@ export function createWatchNutrition(options: {
             },
             source,
           )
-          const saved = await writeMeal({ path: "/meals", method: "POST", body })
-          settle?.(saved as ApiMeal)
+          // The log's ID names the meal, so a repeated log cannot add it twice.
+          const named = { ...body, id: log.id }
+          const saved = options.write
+            ? await options.write(named)
+            : ((await writeMeal({ path: "/meals", method: "POST", body: named })) as ApiMeal)
+          settle?.(saved)
           // Before the ID is stored: any totals read once it is listed then include this meal.
           options.onSaved()
         } catch (error) {

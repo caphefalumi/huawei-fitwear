@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { BackHeader, Button, PageHeading, Screen, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { useAuth } from "@/features/auth"
+import { isUnreachable } from "@/lib/offline/outbox"
 import { Palette as C } from "@/theme"
 
 import { fetchPreviousProgression } from "../api/workout-api"
@@ -371,8 +372,13 @@ export function WorkoutHistoryDetailScreen() {
           (result) => {
             if (active) setSession(result)
           },
-          () => {
-            if (active) setError("Could not load this workout. Please try again.")
+          (cause) => {
+            if (!active) return
+            setError(
+              isUnreachable(cause)
+                ? "This workout isn't saved on this phone. Reconnect to load it."
+                : "Could not load this workout. Please try again.",
+            )
           },
         )
         .finally(() => {

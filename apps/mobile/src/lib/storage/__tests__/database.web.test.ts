@@ -1,8 +1,4 @@
-import {
-  clearDraftPayload,
-  readDraftPayload,
-  writeDraftPayload,
-} from "@/features/workout/store/database.web"
+import { clearDraftPayload, readDraftPayload, writeDraftPayload } from "@/lib/storage/database.web"
 
 test("a draft is stored per user and read back until it is cleared", async () => {
   expect(await readDraftPayload("user-a")).toBeNull()
