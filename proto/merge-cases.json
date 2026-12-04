@@ -319,5 +319,167 @@
       "log": [[0, 0, 8, 1, 30]],
       "skip": []
     }
+  },
+  {
+    "name": "Done on the watch wins over the phone's finished copy",
+    "a": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 3,
+      "status": "done",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    },
+    "b": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 4,
+      "status": "saved",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    },
+    "merged": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 4,
+      "status": "saved",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    }
+  },
+  {
+    "name": "at one revision a workout left on the phone stays left, not done",
+    "a": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 3,
+      "status": "left",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    },
+    "b": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 3,
+      "status": "done",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    },
+    "merged": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 3,
+      "status": "left",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    }
+  },
+  {
+    "name": "the watch's copy of a left workout keeps it left and adds the set under way",
+    "a": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 3,
+      "status": "left",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    },
+    "b": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 4,
+      "status": "left",
+      "end": 2000,
+      "pos": 1,
+      "log": [
+        [0, 0, 8, 1, 30],
+        [0, 1, 5, 1, 60]
+      ]
+    },
+    "merged": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 4,
+      "status": "left",
+      "end": 2000,
+      "pos": 1,
+      "log": [
+        [0, 0, 8, 1, 30],
+        [0, 1, 5, 1, 60]
+      ]
+    }
+  },
+  {
+    "name": "a workout saved on the phone stays closed against a later Done on the watch",
+    "a": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 3,
+      "status": "closed",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    },
+    "b": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 5,
+      "status": "saved",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    },
+    "merged": {
+      "id": "one",
+      "plan": "Push",
+      "at": 1000,
+      "rest": 0,
+      "skip": [],
+      "rev": 6,
+      "status": "closed",
+      "end": 2000,
+      "pos": 1,
+      "log": [[0, 0, 8, 1, 30]]
+    }
   }
 ]

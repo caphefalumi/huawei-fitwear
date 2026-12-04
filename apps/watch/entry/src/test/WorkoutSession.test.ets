@@ -131,6 +131,23 @@ function started(plan: WorkoutPlan = PLAN): WorkoutSession {
   return session;
 }
 
+/** The workout as the other device sends it next. ArkTS has no object spread. */
+function sentAgain(shared: SharedSession, rev: number, status: string, end: number): SharedSession {
+  const next: SharedSession = {
+    id: shared.id,
+    rev: rev,
+    plan: shared.plan,
+    status: status,
+    at: shared.at,
+    end: end,
+    pos: shared.pos,
+    rest: shared.rest,
+    log: shared.log,
+    skip: shared.skip,
+  };
+  return next;
+}
+
 export default function workoutSessionTest() {
   describe('WorkoutSession', () => {
     it('signals the target once and never goes below zero', 0, () => {
@@ -533,12 +550,22 @@ export default function workoutSessionTest() {
       expect(watch.shared(3000)?.status).assertEqual('closed');
     });
 
+    it('reports a workout left on the phone as left, not done, so the phone keeps it', 0, () => {
+      const watch = started();
+      watch.doneSet(2000);
+      const shared = watch.shared(2000) as SharedSession;
+      watch.applyShared(sentAgain(shared, shared.rev + 1, 'left', 2500), 2500);
+      expect(watch.leftOnPhone).assertTrue();
+      const echo = watch.shared(2600) as SharedSession;
+      expect(echo.status).assertEqual('left');
+    });
+
     it('drops a workout left on the phone once the phone saves it', 0, () => {
       const watch = started();
       const saved = watch.shared(2000) as SharedSession;
-      watch.applyShared({ ...saved, rev: saved.rev + 1, status: 'left', end: 2500 }, 2500);
+      watch.applyShared(sentAgain(saved, saved.rev + 1, 'left', 2500), 2500);
       expect(watch.leftOnPhone).assertTrue();
-      const closed: SharedSession = { ...saved, rev: saved.rev + 2, status: 'closed', end: 3000 };
+      const closed: SharedSession = sentAgain(saved, saved.rev + 2, 'closed', 3000);
       watch.applyShared(closed, 3000);
       expect(watch.status).assertEqual(WorkoutStatus.IDLE);
       expect(watch.leftOnPhone).assertFalse();
@@ -553,8 +580,30 @@ export default function workoutSessionTest() {
       expect(asked.status).assertEqual('saved');
       watch.applyShared(asked, 6000);
       expect(watch.status).assertEqual(WorkoutStatus.ENDED_EARLY);
-      watch.applyShared({ ...asked, rev: asked.rev + 1, status: 'closed', end: 7000 }, 7000);
+      expect(watch.savePending).assertTrue();
+      expect(watch.shared(6100)?.status).assertEqual('saved');
+      watch.applyShared(sentAgain(asked, asked.rev + 1, 'closed', 7000), 7000);
       expect(watch.status).assertEqual(WorkoutStatus.IDLE);
+      expect(watch.savePending).assertFalse();
+    });
+
+    it('keeps asking the phone to save after the watch app restarts', 0, () => {
+      const watch = started();
+      watch.end(5000);
+      watch.requestSave();
+      const back = new WorkoutSession(PLAN);
+      expect(back.restore(watch.snapshot(), 8000)).assertTrue();
+      expect(back.savePending).assertTrue();
+      expect(back.shared(8000)?.status).assertEqual('saved');
+    });
+
+    it('takes back its own Done from the phone even after losing it', 0, () => {
+      const watch = started();
+      watch.end(5000);
+      const shared = watch.shared(5000) as SharedSession;
+      watch.applyShared(sentAgain(shared, shared.rev + 1, 'saved', shared.end), 6000);
+      expect(watch.savePending).assertTrue();
+      expect(watch.shared(6000)?.status).assertEqual('saved');
     });
   });
 

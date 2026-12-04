@@ -254,8 +254,9 @@ function ActiveSession({
   // A draft of another routine is offered too: its exercise snapshot is restored on resume.
   const canResume = existingDraft !== null && (hasDraft || Boolean(existingDraft.exercises?.length))
   // Unfinished sets from either device are offered back, unless the watch just opened this screen.
+  // A workout left here earlier counts too: it is "left", no longer "active".
   const unfinished =
-    adopted?.session.status === "active" &&
+    (adopted?.session.status === "active" || adopted?.session.status === "left") &&
     (adopted.session.pos > 0 || adopted.session.log.length > 0 || adopted.session.skip.length > 0)
   const [resumePrompt, setResumePrompt] = useState(!fromWatch && (adopted ? unfinished : canResume))
 
@@ -306,7 +307,7 @@ function ActiveSession({
   const [now, setNow] = useState(Date.now)
   const [restEndsAt, setRestEndsAt] = useState(() => adopted?.restEnd ?? 0)
   const [finishedAt, setFinishedAt] = useState<number | null>(() =>
-    adopted?.session.status === "done" ? adopted.session.end || Date.now() : null,
+    adopted && finishedOnWatch(adopted.session.status) ? adopted.session.end || Date.now() : null,
   )
   const [keepReps, setKeepReps] = useState(true)
   const [repeatExit, setRepeatExit] = useState<(() => void) | null>(null)
@@ -419,6 +420,12 @@ function ActiveSession({
     appliedSeq.current = remoteSeq
     const { session, restEndsAt: restEnd } = useWatchStore.getState()
     if (!session || session.status === "closed" || session.plan !== routine.name) return
+    // The watch's copy of a workout left here: take any sets it adds, but nothing else. The wearer
+    // has not resumed it, so the resume prompt and the screen stay as they are.
+    if (session.status === "left") {
+      if (session.id === saveId) setLogged((current) => mergeLog(current, session.log, weights))
+      return
+    }
     const kept = unfinishedCount(session)
     setResumePrompt(false)
     setSaveId(session.id)
@@ -854,7 +861,10 @@ function ActiveSession({
   }
 
   // Done on the watch saves the workout here, as Save does; the close sends `closed` back to the watch.
-  const savedOnWatch = useWatchStore((state) => state.session?.status === "saved")
+  // Only this screen's workout: another one saved on the watch must not save what is open here.
+  const savedOnWatch = useWatchStore(
+    (state) => state.session?.status === "saved" && state.session.id === saveId,
+  )
   const saveFromWatch = useEffectEvent(() => {
     void close()
   })

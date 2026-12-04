@@ -149,7 +149,14 @@ export function WatchBridge() {
   const remoteSeq = useWatchStore((state) => state.remoteSeq)
   useEffect(() => {
     const { session: shared, sessionOpen, routine } = useWatchStore.getState()
-    if (!remoteSeq || !shared || shared.status === "closed" || shared.id === opened.current) return
+    if (!remoteSeq || !shared) return
+    // Left or saved here: the watch's copy of it must not bring the screen back. If the wearer
+    // continues it on the watch, it is "active" again and opens the screen once more.
+    if (shared.status === "closed" || shared.status === "left") {
+      if (shared.id === opened.current) opened.current = ""
+      return
+    }
+    if (shared.id === opened.current) return
     opened.current = shared.id
     if (!sessionOpen && routine?.name === shared.plan) router.push("/session?watch=1")
   }, [remoteSeq])
