@@ -122,7 +122,7 @@ export async function closeCaptureSheet({ screen }: Pick<Ui, "screen">) {
 }
 
 /** The banner says one or the other, by what the phone reports. */
-export const OFFLINE_BANNER = /^(You're offline|Can't reach VoocHealth)/
+export const OFFLINE_BANNER = /^(No internet connection|Can't reach VoocHealth)/
 
 /**
  * Switches airplane mode while the app is open and waits for the offline

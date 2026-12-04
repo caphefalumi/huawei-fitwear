@@ -443,7 +443,7 @@ test("says the device is offline when it has no network", async () => {
       </SafeAreaProvider>
     </Wrapper>,
   )
-  await screen.findByText(/You're offline\./)
+  await screen.findByText(/No internet connection\./)
   network.mockImplementation(connected)
 })
 

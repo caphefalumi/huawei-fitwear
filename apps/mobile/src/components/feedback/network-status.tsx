@@ -35,7 +35,7 @@ export function NetworkStatusBanner() {
       .map((query) => query.state.dataUpdatedAt),
   )
   const message = [
-    disconnected ? "You're offline." : "Can't reach VoocHealth.",
+    disconnected ? "No internet connection." : "Can't reach VoocHealth.",
     updated ? `Showing information saved ${updated}.` : "Saved information may be out of date.",
     pending ? `${pending} ${pending === 1 ? "change" : "changes"} waiting to upload.` : null,
   ]
