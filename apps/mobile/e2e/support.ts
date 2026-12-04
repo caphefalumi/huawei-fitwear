@@ -170,6 +170,9 @@ export async function launchClean({ app, device, screen }: Ui) {
   await waitVisible(byText(screen, "Explore the app"), 30000)
 }
 
+// The engine words the hung open either way, depending on where it was waiting.
+const LAUNCH_TIMEOUT = /(snapshot helper session|Daemon) request timed out/
+
 /**
  * Clears the app's data and reopens it, trying once more if the open hangs.
  * Android's late cleanup of the cleared task can kill the process that was just
@@ -179,7 +182,7 @@ async function clearState(app: Ui["app"]) {
   try {
     await app.clearState()
   } catch (error) {
-    if (!String(error).includes("snapshot helper session request timed out")) throw error
+    if (!LAUNCH_TIMEOUT.test(String(error))) throw error
     await app.clearState()
   }
 }

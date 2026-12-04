@@ -83,6 +83,12 @@ if [[ -n "${E2E_TAGS:-}" ]]; then
   args+=(--tag "$E2E_TAGS")
 fi
 
+# The planner journeys keep their own screenshots. With video on, the engine
+# often stopped answering partway through them on the software-rendered emulator.
+if [[ "${E2E_TAGS:-}" == "planner" ]]; then
+  export E2E_VIDEO=off
+fi
+
 cd apps/mobile
 npx --no-install e2e run \
   --target android \

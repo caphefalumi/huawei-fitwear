@@ -40,7 +40,9 @@ flowchart TB
 - **Runner:** `ubuntu-latest`, 15-minute timeout.
 - **Path filter:** `apps/mobile/**`, `package.json`, `bun.lock`, workflow file.
 - **Steps:** `bun install --frozen-lockfile` → `bun run --cwd apps/mobile typecheck` → `bun run --cwd apps/mobile test` (Jest, `--runInBand`).
-- **Concurrency:** `${{ workflow }}-${{ ref }}`, cancel in progress.
+- **APK build:** the `e2e` input of `.github/workflows/mobile-build.yml`, which `mobile-e2e.yml` calls; ticking it on a manual Mobile Build run builds only that APK. It reuses the cached APK until the app, its dependencies, the staging API URL or `mobile-build.yml` changes.
+
+**Concurrency:** `${{ workflow }}-${{ ref }}`, cancel in progress.
 - **Skipped PRs:** If only non-mobile paths change, a skip notice is printed and jobs are skipped.
 
 ---
@@ -163,6 +165,10 @@ Summary generator always exits 0 so reporting does not mask a failed test step.
 | Error messages & validation | `apps/mobile/e2e/error-messages.e2e.ts` | `e2e`, `errors` |
 | Fitness / auth journey | `apps/mobile/e2e/fitness.e2e.ts` | `e2e`, `fitness` |
 | Meal journal history | `apps/mobile/e2e/meal-history.e2e.ts` | `e2e`, `meals` |
+| Automated planner journeys (screenshots) | `apps/mobile/e2e/automated-planner.e2e.ts` | `e2e`, `planner` |
+| Reset password with emailed code | `apps/mobile/e2e/reset-password.e2e.ts` | `e2e`, `password-reset` |
+
+The reset password test reads its code from the Resend receiving inbox `testing@tm-project.id.vn`. It needs the `E2E_RESEND_API_KEY` repository secret (a full-access Resend key) and a `RESEND_API_KEY` secret on the staging Worker, without which staging sends no email.
 
 **App id:** `com.voochealth.mobile`. Config: `apps/mobile/e2e.config.ts`. Tests are ES modules in `.ts` files matching `e2e/**/*.e2e.ts`; shared steps live in `e2e/support.ts`. They use locators and `expect` only, so no AI model or API key is needed.
 
