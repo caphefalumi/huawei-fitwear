@@ -9,7 +9,8 @@ export type SessionDraft = {
   routineName: string
   position: number
   weights: number[]
-  logged: ({ reps: number; weightKg: number } | undefined)[][]
+  /** `source` and `at` are the watch sync's, for merging sets logged while the link was down. */
+  logged: ({ reps: number; weightKg: number; source?: number; at?: number } | undefined)[][]
   reps?: number
   skipped?: number[]
   exercises?: RoutineExercise[]

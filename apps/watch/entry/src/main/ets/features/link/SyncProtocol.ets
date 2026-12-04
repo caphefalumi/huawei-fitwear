@@ -8,13 +8,23 @@ import { voochealth } from './SyncProto';
 /**
  * What both apps must run: the phone says it in its hello, the watch in its welcome. Raise it in both apps when one can no longer read the other.
  */
-export const SYNC_VERSION: number = 8;
+export const SYNC_VERSION: number = 9;
 /** The most bytes read from a phone not yet allowed: enough for any hello. */
 export const MAX_HELLO_CHARS: number = 256;
 const MAX_MESSAGE_CHARS: number = 16000;
 const MAX_EXERCISES: number = 30;
 const MAX_SETS: number = 20;
 const HEADER_CHARS: number = 13;
+/** Numbers per finished set in `Session.finished_sets`. */
+const LOG_FIELDS: number = 5;
+const MAX_LOGGED_AFTER_S: number = 10000000;
+/**
+ * Where a finished set's count came from; the higher one wins a merge. Shown is a count nobody
+ * counted on this device, wrist the watch's sensor count, hand one set by a person.
+ */
+export const SOURCE_SHOWN: number = 0;
+export const SOURCE_WRIST: number = 1;
+export const SOURCE_HAND: number = 2;
 export const MAX_FOOD_LOGS: number = 20;
 const MAX_FAVORITES: number = 5;
 const MAX_APPLIED: number = 40;
@@ -39,7 +49,7 @@ export interface WorkoutPlan {
 
 export interface SharedSession {
   id: string;
-  /** Raised on every change; the higher one wins a merge. */
+  /** Raised on every change; the higher one wins a merge, except for the log, merged per set. */
   rev: number;
   plan: string;
   /** 'active', 'done' (finished, not yet saved) or 'closed' (saved or discarded). */
@@ -48,6 +58,7 @@ export interface SharedSession {
   end: number;
   pos: number;
   rest: number;
+  /** One [exercise, set, reps, source, seconds after the start] per finished set. */
   log: number[][];
   skip: number[];
 }
@@ -204,7 +215,7 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope | undef
     const session = message.session as SharedSession;
     const log: number[] = [];
     session.log.forEach((entry: number[]) => {
-      log.push(entry[0], entry[1], entry[2]);
+      log.push(entry[0], entry[1], entry[2], entry[3], entry[4]);
     });
     const out: voochealth.watch.v1.ISession = {
       id: text(session.id),
@@ -340,12 +351,12 @@ function fromProto(bytes: string): SyncMessage | undefined {
   const session = envelope.session;
   if (session) {
     const flat = session.finishedSets ?? [];
-    if (flat.length % 3 !== 0) {
+    if (flat.length % LOG_FIELDS !== 0) {
       return undefined;
     }
     const log: number[][] = [];
-    for (let index = 0; index < flat.length; index += 3) {
-      log.push(flat.slice(index, index + 3));
+    for (let index = 0; index < flat.length; index += LOG_FIELDS) {
+      log.push(flat.slice(index, index + LOG_FIELDS));
     }
     const read: SharedSession = {
       id: session.id ?? '',
@@ -515,10 +526,12 @@ function isSession(session: SharedSession): boolean {
     session.log.every(
       (entry: number[]) =>
         Array.isArray(entry) &&
-        entry.length === 3 &&
+        entry.length === LOG_FIELDS &&
         isCount(entry[0], MAX_EXERCISES) &&
         isCount(entry[1], MAX_SETS) &&
-        isCount(entry[2], 10000),
+        isCount(entry[2], 10000) &&
+        isCount(entry[3], SOURCE_HAND) &&
+        isCount(entry[4], MAX_LOGGED_AFTER_S),
     ) &&
     Array.isArray(session.skip) &&
     session.skip.length <= MAX_EXERCISES &&
@@ -614,30 +627,93 @@ function checkMessage(message: SyncMessage): SyncMessage | undefined {
   return undefined;
 }
 
-function sameContent(a: SharedSession, b: SharedSession): boolean {
+/** Positive if `a` is the better record of one set: by source, then the later, then more reps. */
+export function compareEntries(a: number[], b: number[]): number {
+  if (a[3] !== b[3]) {
+    return a[3] - b[3];
+  }
+  return a[4] !== b[4] ? a[4] - b[4] : a[2] - b[2];
+}
+
+/** One entry per set, the best one given, in a fixed order. */
+export function mergeLogs(first: number[][], second: number[][]): number[][] {
+  const best: Map<number, number[]> = new Map<number, number[]>();
+  first.concat(second).forEach((entry: number[]) => {
+    const key = entry[0] * 100 + entry[1];
+    const kept = best.get(key);
+    if (kept === undefined || compareEntries(entry, kept) > 0) {
+      best.set(key, entry);
+    }
+  });
+  const keys: number[] = [];
+  best.forEach((_: number[], key: number) => {
+    keys.push(key);
+  });
+  keys.sort((a: number, b: number) => a - b);
+  return keys.map((key: number) => best.get(key) as number[]);
+}
+
+function sameLog(a: number[][], b: number[][]): boolean {
+  return (
+    a.length === b.length && JSON.stringify(mergeLogs(a, [])) === JSON.stringify(mergeLogs(b, []))
+  );
+}
+
+function sortedSkip(skip: number[]): number[] {
+  return skip.slice().sort((a: number, b: number) => a - b);
+}
+
+/** Everything but `rev` and the running rest, which is a different number on each read. */
+function sameState(a: SharedSession, b: SharedSession): boolean {
   return (
     a.id === b.id &&
-    a.rev === b.rev &&
     a.status === b.status &&
     a.pos === b.pos &&
-    a.log.length === b.log.length &&
-    a.skip.length === b.skip.length
+    a.at === b.at &&
+    a.end === b.end &&
+    sameLog(a.log, b.log) &&
+    sortedSkip(a.skip).join() === sortedSkip(b.skip).join()
   );
 }
 
-/** Finished sets are never lost: the loser's extra sets are added to the winner's. */
-function unionLog(winner: number[][], loser: number[][]): number[][] {
-  const extra = loser.filter(
-    (entry: number[]) =>
-      !winner.some((kept: number[]) => kept[0] === entry[0] && kept[1] === entry[1]),
-  );
-  return winner.concat(extra);
+function sameContent(a: SharedSession, b: SharedSession): boolean {
+  return a.rev === b.rev && sameState(a, b);
 }
 
+function tieKey(session: SharedSession): number[] {
+  const head: number[] = [
+    session.pos,
+    STATUSES.indexOf(session.status),
+    session.end,
+    session.at,
+    session.rest,
+    session.skip.length,
+  ];
+  return head.concat(sortedSkip(session.skip));
+}
+
+/**
+ * Orders two versions of one workout with the same `rev`. It looks only at their content, so both
+ * devices pick the same one.
+ */
+function compareTied(a: SharedSession, b: SharedSession): number {
+  const left = tieKey(a);
+  const right = tieKey(b);
+  for (let index = 0; index < left.length; index++) {
+    if (left[index] !== right[index]) {
+      return left[index] - (index < right.length ? right[index] : -1);
+    }
+  }
+  return 0;
+}
+
+/**
+ * Merges two versions of the workout under way. For one workout the result does not depend on which
+ * device runs it: the newer version wins, finished sets are merged one by one, and 'closed' stays.
+ */
 export function mergeSessions(
   local: SharedSession | undefined,
   remote: SharedSession,
-  remoteWinsTie: boolean,
 ): MergeResult {
   if (local === undefined || local.id !== remote.id) {
     const adopt =
@@ -652,25 +728,28 @@ export function mergeSessions(
     };
     return result;
   }
-  const remoteWins = remote.rev > local.rev || (remote.rev === local.rev && remoteWinsTie);
-  const winner = remoteWins ? remote : local;
-  const loser = remoteWins ? local : remote;
-  const log = unionLog(winner.log, loser.log);
+  const newer = remote.rev !== local.rev ? remote.rev - local.rev : compareTied(remote, local);
+  const winner = newer > 0 ? remote : local;
   const closed = local.status === 'closed' || remote.status === 'closed';
-  const status = closed ? 'closed' : winner.status;
-  const amended = log.length !== winner.log.length || status !== winner.status;
   const session: SharedSession = {
     id: winner.id,
-    rev: amended ? Math.max(local.rev, remote.rev) + 1 : winner.rev,
+    rev: winner.rev,
     plan: winner.plan,
-    status: status,
+    status: closed ? 'closed' : winner.status,
     at: winner.at,
     end: winner.end,
     pos: winner.pos,
     rest: winner.rest,
-    log: log,
+    log: mergeLogs(local.log, remote.log),
     skip: winner.skip,
   };
+  // A result neither newest version holds is a new one, so its `rev` goes above both.
+  const held = [local, remote].some(
+    (side: SharedSession) => side.rev === winner.rev && sameState(side, session),
+  );
+  if (!held) {
+    session.rev = winner.rev + 1;
+  }
   const result: MergeResult = {
     session: session,
     changed: !sameContent(session, local),

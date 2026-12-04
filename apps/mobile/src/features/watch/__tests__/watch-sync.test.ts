@@ -1,9 +1,12 @@
 import type { Routine } from "@/features/workout"
 
+import MERGE_CASES from "../../../../../../proto/merge-cases.json"
 import {
   encodeFrames,
   FrameAssembler,
+  mergeLogs,
   mergeSessions,
+  type SetEntry,
   planKey,
   type SharedSession,
   type SyncMessage,
@@ -18,12 +21,12 @@ const { Envelope } = voochealth.watch.v1
  * Envelopes in hex, written and read the same way by the watch's protocol test.
  * 1764320000000 needs more than 32 bits.
  */
-const HELLO_HEX = "0a170808120270311a0fc49069e1bb876e2074686fe1baa169"
-const WELCOME_HEX = "120c080810011a026b3122027731"
-const REFUSED_HEX = "1208080822027731" + "2801"
+const HELLO_HEX = "0a170809120270311a0fc49069e1bb876e2074686fe1baa169"
+const WELCOME_HEX = "120c080910011a026b3122027731"
+const REFUSED_HEX = "1208080922027731" + "2801"
 const PLAN_HEX =
   "1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c"
-const SESSION_HEX = "221d0a036f6e6510021a045075736820012880f0aacdac3338014a03000008"
+const SESSION_HEX = "221f0a036f6e6510021a045075736820012880f0aacdac3338014a05000008011e"
 const DAY_HEX =
   "32420a0a323032362d30332d30321202753118d00f2207086410c801183c286432060801100218033a016142170a150a026d3112045269636518f4032206080a10141805"
 const TOTALS_HEX =
@@ -73,7 +76,7 @@ beforeEach(() => {
 
 test("reads the watch's welcome and ignores junk", () => {
   const read = (text: string) => new FrameAssembler().push(text)
-  const welcome = { t: "welcome", v: 8, ok: true, watch: "w1" } as const
+  const welcome = { t: "welcome", v: 9, ok: true, watch: "w1" } as const
   expect(read(frame(WELCOME_HEX))).toEqual({ ...welcome, key: "k1" })
   expect(read(frame(REFUSED_HEX))).toEqual({ ...welcome, ok: false, refused: "paired-elsewhere" })
   // A key too long to be one counts as no plan held.
@@ -92,13 +95,113 @@ test("gives a plan a short key that changes with its content", () => {
 })
 
 test("never loses a finished set when both devices changed", () => {
-  const mine: SharedSession = { ...session, rev: 2, pos: 1, log: [[0, 0, 8]] }
-  const theirs: SharedSession = { ...session, rev: 3, pos: 2, log: [[0, 1, 6]] }
-  const merged = mergeSessions(mine, theirs, false)
+  const mine: SharedSession = { ...session, rev: 2, pos: 1, log: [[0, 0, 8, 1, 30]] }
+  const theirs: SharedSession = { ...session, rev: 3, pos: 2, log: [[0, 1, 6, 1, 90]] }
+  const merged = mergeSessions(mine, theirs)
   expect(merged.session.pos).toBe(2)
   expect(merged.session.log).toHaveLength(2)
   expect(merged.reply).toBe(true)
-  expect(mergeSessions(theirs, merged.session, true).reply).toBe(false)
+  expect(mergeSessions(theirs, merged.session).reply).toBe(false)
+})
+
+const merge = (a: SharedSession, b: SharedSession) => mergeSessions(a, b).session
+
+/** What two devices must agree on; the order of the log and skips does not matter. */
+const content = (value: SharedSession) => ({
+  ...value,
+  log: mergeLogs(value.log),
+  skip: [...value.skip].sort(),
+})
+
+function expectProperties(a: SharedSession, b: SharedSession) {
+  const merged = merge(a, b)
+  expect(content(merge(b, a))).toEqual(content(merged))
+  expect(content(merge(a, a))).toEqual(content(a))
+  expect(content(merge(merged, b))).toEqual(content(merged))
+  expect(content(merge(merged, a))).toEqual(content(merged))
+}
+
+test.each(MERGE_CASES as { name: string; a: SharedSession; b: SharedSession; merged: unknown }[])(
+  "merge case: $name",
+  ({ a, b, merged }) => {
+    expect(merge(a, b)).toEqual(merged)
+    expect(merge(b, a)).toEqual(merged)
+    expectProperties(a, b)
+  },
+)
+
+/** A fixed sequence of pseudo-random numbers below `max`, so a failure repeats. */
+function random(seed: number) {
+  let state = seed
+  return (max: number) => {
+    state = (Math.imul(state, 48271) >>> 0) % 0x7fffffff
+    return state % max
+  }
+}
+
+test("merging gives the same result whichever device runs it, and settles", () => {
+  const next = random(7)
+  const any = (): SharedSession => ({
+    ...session,
+    rev: 1 + next(3),
+    status: (["active", "active", "done", "closed"] as const)[next(4)]!,
+    end: next(3),
+    pos: next(3),
+    rest: next(2) * 1000,
+    log: mergeLogs(
+      Array.from({ length: next(4) }, (): SetEntry => [0, next(3), next(3), next(3), next(3)]),
+    ),
+    skip: [0, 1].filter(() => next(3) === 0),
+  })
+  for (let run = 0; run < 3000; run++) expectProperties(any(), any())
+})
+
+test("two devices that trained apart end with the same sets", () => {
+  const start: SharedSession = { ...session, rev: 2, pos: 1, log: [[0, 0, 8, 1, 30]] }
+  // The link is down: the phone logs the count it last saw, the watch counts on.
+  let phone: SharedSession = { ...start, rev: 3, pos: 2, log: [...start.log, [0, 1, 5, 0, 90]] }
+  let watch: SharedSession = {
+    ...start,
+    rev: 4,
+    pos: 3,
+    log: [...start.log, [0, 1, 10, 1, 95], [1, 0, 12, 2, 200]],
+  }
+  // Back in range, they send each other the workout until neither has news.
+  let fromPhone = true
+  for (let sends = 0; sends < 6; sends++) {
+    const result = fromPhone ? mergeSessions(watch, phone) : mergeSessions(phone, watch)
+    if (fromPhone) watch = result.session
+    else phone = result.session
+    if (!result.reply) break
+    fromPhone = !fromPhone
+  }
+  expect(content(phone)).toEqual(content(watch))
+  expect(phone.log).toEqual([
+    [0, 0, 8, 1, 30],
+    [0, 1, 10, 1, 95],
+    [1, 0, 12, 2, 200],
+  ])
+})
+
+test("publishing a corrected set sends it", () => {
+  const publish = (reps: number) =>
+    useWatchStore.getState().publish(
+      {
+        id: "one",
+        plan: "Push",
+        status: "active",
+        at: 1000,
+        end: 0,
+        pos: 1,
+        restEndsAt: 0,
+        log: [[0, 0, reps, 2, 30]],
+        skip: [],
+      },
+      routine,
+    )
+  publish(8)
+  publish(9)
+  expect(useWatchStore.getState().outbox).toBe(2)
 })
 
 test("publishing an unchanged workout sends nothing", () => {
@@ -177,7 +280,7 @@ describe("protobuf", () => {
     end: 0,
     pos: 1,
     rest: 0,
-    log: [[0, 0, 8]],
+    log: [[0, 0, 8, 1, 30]],
     skip: [],
   }
   const day: WireDay = {
@@ -197,7 +300,7 @@ describe("protobuf", () => {
     "#1.0.1#" + String.fromCharCode(...Envelope.encode(envelope).finish())
 
   test("writes exactly what the watch's test reads", () => {
-    const hello: SyncMessage = { t: "hello", v: 8, phone: "p1", name: "Điện thoại" }
+    const hello: SyncMessage = { t: "hello", v: 9, phone: "p1", name: "Điện thoại" }
     expect(proto(hello, 1)).toEqual([frame(HELLO_HEX)])
     const plan = toWirePlan(routine)
     expect(proto({ t: "plan", plan, key: "k1" }, 8)).toEqual([frame(PLAN_HEX, 8)])
@@ -237,7 +340,7 @@ describe("protobuf", () => {
   })
 
   test("splits long messages into frames and puts them back together", () => {
-    const log = Array.from({ length: 60 }, (_, i): [number, number, number] => [i % 30, i % 3, 10])
+    const log = Array.from({ length: 60 }, (_, i): SetEntry => [i % 30, i % 3, 10, 1, i])
     const long: SharedSession = { ...protoSession, log }
     const frames = proto({ t: "session", session: long }, 5, 40)
     expect(frames.length).toBeGreaterThan(3)

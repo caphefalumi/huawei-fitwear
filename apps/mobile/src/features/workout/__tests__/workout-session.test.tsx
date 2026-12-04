@@ -6,7 +6,7 @@ import { usePreventRemove } from "expo-router/react-navigation"
 import { useAuth } from "@/features/auth"
 import { dateKey, useHealth } from "@/features/health"
 import { useInjuries } from "@/features/recovery"
-import { useWatchStore } from "@/features/watch"
+import { SOURCE, useWatchStore, type SetEntry } from "@/features/watch"
 import { usePairing } from "@/features/watch/pairing.store"
 import { resetWatchSession } from "@/features/watch/store"
 import { usePlanPreferences, useTrainingWeights } from "@/features/workout"
@@ -524,7 +524,7 @@ test("continues a workout started on the watch and follows its sets", async () =
     end: 0,
     pos: 1,
     rest: 0,
-    log: [[0, 0, 7] as [number, number, number]],
+    log: [[0, 0, 7, 1, 30] as SetEntry],
     skip: [],
   }
   useWatchStore.setState({ routine })
@@ -544,7 +544,7 @@ test("continues a workout started on the watch and follows its sets", async () =
       rev: 2,
       pos: 2,
       rest: 60_000,
-      log: [...shared.log, [0, 1, 9]],
+      log: [...shared.log, [0, 1, 9, 1, 90] as SetEntry],
     }),
   )
   expect(screen.getByText("Skip rest")).toBeTruthy()
@@ -571,7 +571,7 @@ test("offers to continue or restart a cycle trained on the watch", async () => {
     end: 0,
     pos: 1,
     rest: 0,
-    log: [[0, 0, 7]],
+    log: [[0, 0, 7, 1, 30]],
     skip: [],
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -664,7 +664,7 @@ test("follows the reps the watch counts, and keeps a count changed here", async 
   expect(screen.getByLabelText("7 reps")).toBeTruthy()
 
   await fireEvent.press(screen.getByText("Done set"))
-  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 7]])
+  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 7, SOURCE.SHOWN, 0]])
   await close()
 })
 
@@ -698,7 +698,34 @@ test("takes a count changed on the watch, and the latest edit on either device w
   expect(screen.getByLabelText("10 reps")).toBeTruthy()
 
   await fireEvent.press(screen.getByText("Done set"))
-  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 10]])
+  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 10, SOURCE.HAND, 0]])
+  await close()
+})
+
+test("keeps a count changed here when the watch moves past the set", async () => {
+  const { screen, close } = await openWatchWorkout()
+  await fireEvent.press(screen.getByLabelText("More reps"))
+
+  // The link was down: the watch finished this set with its own count and moved on.
+  const behind = useWatchStore.getState().session!
+  await act(async () =>
+    useWatchStore.getState().receive({
+      ...behind,
+      rev: behind.rev + 1,
+      pos: 1,
+      log: [[0, 0, 6, SOURCE.WRIST, 40]],
+    }),
+  )
+  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 1, SOURCE.HAND, 0]])
+  await close()
+})
+
+test("warns when the watch drops during a workout", async () => {
+  const { screen, close } = await openWatchWorkout()
+  const warning = "Watch disconnected. Check your rep count before Done set."
+  expect(screen.queryByText(warning)).toBeNull()
+  await act(async () => useWatchStore.setState({ status: "searching", lost: "from-watch" }))
+  expect(screen.getByText(warning)).toBeTruthy()
   await close()
 })
 

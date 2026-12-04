@@ -57,7 +57,7 @@ message Plan {
 
 message Session {
   string id = 1;
-  // Raised on every change; the higher one wins a merge.
+  // Raised on every change; the higher one wins a merge, except for finished_sets.
   uint32 revision = 2;
   string plan_name = 3;
   SessionStatus status = 4;
@@ -65,8 +65,10 @@ message Session {
   int64 ended_at_ms = 6;
   uint32 position = 7;
   uint32 rest_remaining_ms = 8;
-  // Flat [exercise_index, set_index, reps, ...], three per finished set. Packed this way to keep
-  // a workout in one Bluetooth frame.
+  // Flat [exercise_index, set_index, reps, source, logged_after_s, ...], five per finished set.
+  // `source` says where the count came from and wins a merge: 0 shown (not counted on that
+  // device), 1 counted from the wrist, 2 set by hand. `logged_after_s` is seconds after
+  // started_at_ms. Packed this way to keep a workout in few Bluetooth frames.
   repeated uint32 finished_sets = 9;
   repeated uint32 skipped_exercise_indexes = 10;
 }
