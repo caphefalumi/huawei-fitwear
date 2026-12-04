@@ -108,6 +108,8 @@ export class WorkoutSession {
   private closed: boolean = false;
   /** Unfinished and left on the phone: the wearer is offered to continue it, not shown a summary. */
   @Trace leftOnPhone: boolean = false;
+  // Done was tapped on the summary: the phone should save this workout.
+  private saveRequested: boolean = false;
   private restEndsAt: number = 0;
   private runningSince: number = 0;
   private lastActivityAt: number = 0;
@@ -165,6 +167,7 @@ export class WorkoutSession {
     this.startedAt = now;
     this.closed = false;
     this.leftOnPhone = false;
+    this.saveRequested = false;
     this.records = [];
     this.skipped = [];
     this.activeMs = 0;
@@ -328,6 +331,15 @@ export class WorkoutSession {
     this.lastActivityAt = now;
   }
 
+  /** Done on the summary: the phone saves the finished workout, then sends it back closed. */
+  requestSave(): void {
+    if (this.status === WorkoutStatus.ACTIVE || this.status === WorkoutStatus.IDLE || this.closed) {
+      return;
+    }
+    this.saveRequested = true;
+    this.rev++;
+  }
+
   shared(now: number): SharedSession | undefined {
     if (this.id === '') {
       return undefined;
@@ -337,6 +349,9 @@ export class WorkoutSession {
       rest = Math.round(this.paused ? this.restLeftMs : Math.max(0, this.restEndsAt - now));
     }
     let status = this.status === WorkoutStatus.ACTIVE ? 'active' : 'done';
+    if (this.saveRequested && status === 'done') {
+      status = 'saved';
+    }
     if (this.closed) {
       status = 'closed';
     }
@@ -372,6 +387,7 @@ export class WorkoutSession {
       this.runningSince = 0;
       this.status = WorkoutStatus.IDLE;
       this.leftOnPhone = false;
+      this.saveRequested = false;
     }
     const moved = isNew || shared.pos !== this.position;
     const pending = this.unfinishedEntry(shared, now);
@@ -426,8 +442,12 @@ export class WorkoutSession {
         this.finish(complete ? WorkoutStatus.DONE : WorkoutStatus.ENDED_EARLY, shared.end || now);
         this.leftOnPhone = !complete && shared.status === 'left';
       }
-    } else if (this.status === WorkoutStatus.ACTIVE) {
+    } else if (shared.status === 'closed' && this.status !== WorkoutStatus.IDLE) {
+      // Saved or discarded on the phone: nothing is left to continue or to summarise.
+      // A `saved` echo of our own Done is not this: the phone has not saved it yet.
       this.finish(WorkoutStatus.IDLE, now);
+      this.leftOnPhone = false;
+      this.saveRequested = false;
     }
     return true;
   }

@@ -140,6 +140,8 @@ enum SessionStatus {
   // Left on the phone before it was finished. The watch offers to continue it, as it does after
   // the wearer ends a workout early.
   SESSION_STATUS_LEFT = 4;
+  // The wearer tapped Done on a finished workout: the phone saves it, then sends `closed` back.
+  SESSION_STATUS_SAVED = 5;
 }
 
 enum ExerciseUnit {
