@@ -1,0 +1,323 @@
+[
+  {
+    "name": "same revision, one set, two counts: the later one wins",
+    "a": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 5, 1, 30]],
+      "skip": []
+    },
+    "b": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 9, 1, 40]],
+      "skip": []
+    },
+    "merged": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 9, 1, 40]],
+      "skip": []
+    }
+  },
+  {
+    "name": "different sets on each side are both kept",
+    "a": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 8, 1, 30]],
+      "skip": []
+    },
+    "b": {
+      "id": "one",
+      "rev": 3,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [[0, 1, 6, 1, 90]],
+      "skip": []
+    },
+    "merged": {
+      "id": "one",
+      "rev": 4,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [
+        [0, 0, 8, 1, 30],
+        [0, 1, 6, 1, 90]
+      ],
+      "skip": []
+    }
+  },
+  {
+    "name": "a wrist count beats a copy shown on the other device, whenever it was logged",
+    "a": {
+      "id": "one",
+      "rev": 4,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 5, 0, 60]],
+      "skip": []
+    },
+    "b": {
+      "id": "one",
+      "rev": 3,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 10, 1, 45]],
+      "skip": []
+    },
+    "merged": {
+      "id": "one",
+      "rev": 5,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 10, 1, 45]],
+      "skip": []
+    }
+  },
+  {
+    "name": "a hand edit beats a wrist count",
+    "a": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 12, 1, 50]],
+      "skip": []
+    },
+    "b": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 11, 2, 40]],
+      "skip": []
+    },
+    "merged": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 11, 2, 40]],
+      "skip": []
+    }
+  },
+  {
+    "name": "the same moment and source: more reps win",
+    "a": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 7, 1, 40]],
+      "skip": []
+    },
+    "b": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 8, 1, 40]],
+      "skip": []
+    },
+    "merged": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 8, 1, 40]],
+      "skip": []
+    }
+  },
+  {
+    "name": "a saved workout stays closed and gains the other side's sets",
+    "a": {
+      "id": "one",
+      "rev": 3,
+      "plan": "Push",
+      "status": "closed",
+      "at": 1000,
+      "end": 2000,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 8, 1, 30]],
+      "skip": []
+    },
+    "b": {
+      "id": "one",
+      "rev": 5,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [
+        [0, 0, 8, 1, 30],
+        [0, 1, 6, 1, 90]
+      ],
+      "skip": []
+    },
+    "merged": {
+      "id": "one",
+      "rev": 6,
+      "plan": "Push",
+      "status": "closed",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [
+        [0, 0, 8, 1, 30],
+        [0, 1, 6, 1, 90]
+      ],
+      "skip": []
+    }
+  },
+  {
+    "name": "skips at one revision are chosen the same way on both devices",
+    "a": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [],
+      "skip": [1]
+    },
+    "b": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [],
+      "skip": [0]
+    },
+    "merged": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [],
+      "skip": [1]
+    }
+  },
+  {
+    "name": "at one revision the workout further along wins",
+    "a": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 1,
+      "rest": 0,
+      "log": [[0, 0, 8, 1, 30]],
+      "skip": []
+    },
+    "b": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [[0, 0, 8, 1, 30]],
+      "skip": []
+    },
+    "merged": {
+      "id": "one",
+      "rev": 2,
+      "plan": "Push",
+      "status": "active",
+      "at": 1000,
+      "end": 0,
+      "pos": 2,
+      "rest": 0,
+      "log": [[0, 0, 8, 1, 30]],
+      "skip": []
+    }
+  }
+]

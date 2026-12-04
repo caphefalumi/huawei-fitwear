@@ -27,7 +27,14 @@ import { Pressable } from "@/components/ui/pressable"
 import { Toggle } from "@/components/ui/toggle"
 import { useAuth } from "@/features/auth"
 import { dateKey } from "@/features/health"
-import { useWatchStatus, useWatchStore } from "@/features/watch"
+import {
+  mergeLogs,
+  SOURCE,
+  useWatchStatus,
+  useWatchStore,
+  type SetEntry,
+  type SharedSession,
+} from "@/features/watch"
 import { posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage, apiRequest } from "@/lib/api/client"
 import { QUEUED_MESSAGE, sendOrQueue } from "@/lib/offline/outbox"
@@ -105,7 +112,7 @@ const average = (values: number[]) =>
 
 type Phase = "set" | "rest" | "summary"
 
-type LoggedSet = { reps: number; weightKg: number }
+type LoggedSet = { reps: number; weightKg: number; source?: number; at?: number }
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -268,23 +275,15 @@ function ActiveSession({
       ? ownDraft.weights
       : initialWeights(routine.exercises),
   )
-  const mergeLog = (
-    current: (LoggedSet | undefined)[][],
-    log: [number, number, number][],
-    loads: number[],
-  ) =>
+  const mergeLog = (current: (LoggedSet | undefined)[][], log: SetEntry[], loads: number[]) =>
     current.map((sets, index) =>
       sets.map((value, set) => {
         const entry = log.find((item) => item[0] === index && item[1] === set)
         if (!entry) return value
-        return { reps: entry[2], weightKg: value?.weightKg ?? loads[index] ?? 0 }
+        const [, , reps, source, at] = entry
+        return { reps, source, at, weightKg: value?.weightKg ?? loads[index] ?? 0 }
       }),
     )
-  const repsAt = (exercises: RoutineExercise[], at: number) => {
-    const target = sessionSlots(exercises)[at]
-    const item = exercises[target?.index ?? 0]
-    return item && target ? slotTarget(item, target) : (item?.reps ?? 0)
-  }
   const [logged, setLogged] = useState(() =>
     mergeLog(
       emptySets(routine.exercises).map((sets, index) =>
@@ -294,7 +293,8 @@ function ActiveSession({
       weights,
     ),
   )
-  const [draft, setDraft] = useState(() => repsAt(routine.exercises, adopted?.session.pos ?? 0))
+  // Every set starts at 0: Done set logs what was counted, never the target.
+  const [draft, setDraft] = useState(0)
   const [startedAt, setStartedAt] = useState(() => adopted?.session.at ?? Date.now())
   const [now, setNow] = useState(Date.now)
   const [restEndsAt, setRestEndsAt] = useState(() => adopted?.restEnd ?? 0)
@@ -367,7 +367,7 @@ function ActiveSession({
         Array.from({ length: allSets(item) }, (_, set) => saved.logged[index]?.[set]),
       ),
     )
-    setDraft(saved.reps ?? repsAt(exercises, restoredPosition))
+    setDraft(saved.reps ?? 0)
     setSkipped(saved.skipped ?? [])
     setStartedAt(saved.startedAt)
     setSessionDate(saved.date)
@@ -387,6 +387,23 @@ function ActiveSession({
     return () => useWatchStore.setState({ sessionOpen: false })
   }, [])
 
+  /**
+   * A hand-edited count of the set on screen, for when the watch moves the workout past it: logged
+   * first, so it is not lost. Undefined if there is none, or the watch's own is as good.
+   */
+  const unfinishedCount = (session: SharedSession): SetEntry | undefined => {
+    const current = slots[position]
+    if (!current || phase !== "set" || session.id !== saveId || !editedHere || !draft) return
+    if (session.pos === position && session.status === "active") return
+    if (session.skip.includes(current.index)) return
+    const logged = session.log.find(
+      ([index, set]) => index === current.index && set === current.set,
+    )
+    if (logged && logged[3] >= SOURCE.HAND) return
+    const at = Math.max(0, Math.round((Date.now() - session.at) / 1000))
+    return [current.index, current.set, draft, SOURCE.HAND, at]
+  }
+
   // Apply what the watch did. Declared before publishing so it is never overwritten.
   const remoteSeq = useWatchStore((state) => state.remoteSeq)
   const appliedSeq = useRef(useWatchStore.getState().remoteSeq)
@@ -395,18 +412,19 @@ function ActiveSession({
     appliedSeq.current = remoteSeq
     const { session, restEndsAt: restEnd } = useWatchStore.getState()
     if (!session || session.status === "closed" || session.plan !== routine.name) return
+    const kept = unfinishedCount(session)
     setResumePrompt(false)
     setSaveId(session.id)
     setStartedAt(session.at)
     if (session.pos !== position || session.id !== saveId) {
-      setDraft(repsAt(routine.exercises, session.pos))
+      setDraft(0)
     }
     setPosition(session.pos)
     setSkipped(session.skip)
     setLogged((current) =>
       mergeLog(
         session.id === saveId ? current : emptySets(routine.exercises),
-        session.log,
+        kept ? mergeLogs(session.log, [kept]) : session.log,
         weights,
       ),
     )
@@ -434,8 +452,8 @@ function ActiveSession({
         pos: position,
         restEndsAt: phase === "rest" ? restEndsAt : 0,
         log: logged.flatMap((sets, index) =>
-          sets.flatMap((value, set): [number, number, number][] =>
-            value ? [[index, set, value.reps]] : [],
+          sets.flatMap((value, set): SetEntry[] =>
+            value ? [[index, set, value.reps, value.source ?? SOURCE.SHOWN, value.at ?? 0]] : [],
           ),
         ),
         skip: skipped,
@@ -470,7 +488,7 @@ function ActiveSession({
       setSkipped([])
       setLogged(emptySets(routine.exercises))
       setWeights(initialWeights(routine.exercises))
-      setDraft(repsAt(routine.exercises, 0))
+      setDraft(0)
       setRestEndsAt(0)
       setFinishedAt(null)
       setPhase("set")
@@ -532,14 +550,15 @@ function ActiveSession({
   const { width } = useWindowDimensions()
 
   const recovered = useWatchStore((state) => state.recovered)
+  const lost = useWatchStore((state) => state.lost)
 
   const live = useWatchStore((state) => state.live)
   const setKey = `${saveId}:${position}`
   const liveHere =
     watch.connected && phase === "set" && live && `${live.id}:${live.pos}` === setKey ? live : null
   /**
-   * The set whose count comes from the watch. Every set starts at 0 there, so the target stays here
-   * until the watch counts from the wrist or its count changes.
+   * The set whose count comes from the watch. A watch still at 0 that neither counts from the wrist
+   * nor has been edited leaves the count here alone, so a resumed count is not wiped.
    */
   const [countedSet, setCountedSet] = useState("")
   /**
@@ -656,14 +675,20 @@ function ActiveSession({
     setPhase("summary")
   }
 
+  const loggedAfter = () => Math.max(0, Math.round((Date.now() - startedAt) / 1000))
   const doneSet = () => {
     if (!slot || !exercise) return
+    // A count not edited by hand is only a copy of the watch's, which may be behind.
+    const record = {
+      reps: draft,
+      weightKg,
+      source: own.manual ? SOURCE.HAND : SOURCE.SHOWN,
+      at: loggedAfter(),
+    }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     setLogged((previous) =>
       previous.map((sets, index) =>
-        index === slot.index
-          ? sets.map((value, set) => (set === slot.set ? { reps: draft, weightKg } : value))
-          : sets,
+        index === slot.index ? sets.map((value, set) => (set === slot.set ? record : value)) : sets,
       ),
     )
     const next = slots.findIndex(
@@ -672,8 +697,7 @@ function ActiveSession({
     const following = slots[next]
     if (!following) return finish()
     setPosition(next)
-    if (following.index !== slot.index || following.warmUp !== slot.warmUp)
-      setDraft(slotTarget(routine.exercises[following.index]!, following))
+    setDraft(0)
     setRestEndsAt(Date.now() + slotRest(exercise, slot) * 1000)
     setNow(Date.now())
     setPhase("rest")
@@ -688,7 +712,7 @@ function ActiveSession({
     )
     if (following < 0) return finish()
     setPosition(following)
-    setDraft(slotTarget(routine.exercises[slots[following]!.index]!, slots[following]!))
+    setDraft(0)
     setPhase("set")
   }
 
@@ -711,8 +735,13 @@ function ActiveSession({
     done
       .filter(({ item }) => item.unit === unit)
       .reduce((total, { sets }) => total + sets.reduce((acc, value) => acc + value.reps, 0), 0)
+  // Sets logged at 0 say nothing about what to aim for next time.
+  const repTarget = (sets: LoggedSet[]) => {
+    const reps = sets.map((set) => set.reps).filter((value) => value > 0)
+    return reps.length ? average(reps) : 0
+  }
   const changed = done.filter(({ item, sets }) => {
-    const reps = average(sets.map((set) => set.reps))
+    const reps = repTarget(sets)
     return reps > 0 && reps !== item.reps
   })
 
@@ -771,10 +800,7 @@ function ActiveSession({
     if (keepReps && changed.length)
       saveRepTargets(
         Object.fromEntries(
-          changed.map(({ item, sets }) => [
-            repTargetKey(routine.name, item.key),
-            average(sets.map((set) => set.reps)),
-          ]),
+          changed.map(({ item, sets }) => [repTargetKey(routine.name, item.key), repTarget(sets)]),
         ),
       )
     if (totalSets) {
@@ -1094,6 +1120,11 @@ function ActiveSession({
             onPress={() => changeDraft(countStep)}
           />
         </View>
+        {!watch.connected && lost === saveId ? (
+          <Text style={styles.countCaption} accessibilityRole="alert">
+            Watch disconnected. Check your rep count before Done set.
+          </Text>
+        ) : null}
         {/* Held open while the watch is connected, so the cards below stay put when counting starts. */}
         {watch.connected ? (
           <View style={styles.captionRow}>

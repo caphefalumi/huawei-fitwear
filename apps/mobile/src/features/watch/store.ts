@@ -2,7 +2,13 @@ import { create } from "zustand"
 
 import type { Routine } from "@/features/workout"
 
-import { mergeSessions, type LiveReps, type SharedSession, type WirePlan } from "./protocol"
+import {
+  mergeSessions,
+  sameLog,
+  type LiveReps,
+  type SharedSession,
+  type WirePlan,
+} from "./protocol"
 
 export type WatchStatus = "off" | "searching" | "connecting" | "approval" | "connected"
 
@@ -67,7 +73,7 @@ export const useWatchStore = create<WatchState>((set, get) => ({
         sameRest &&
         session.status === local.status &&
         session.pos === local.pos &&
-        session.log.length === local.log.length &&
+        sameLog(session.log, local.log) &&
         session.skip.length === local.skip.length
       if (same) return
     }
@@ -107,7 +113,7 @@ export const useWatchStore = create<WatchState>((set, get) => ({
       })
       return
     }
-    const result = mergeSessions(session, remote, false)
+    const result = mergeSessions(session, remote)
     const { lost } = get()
     const back = remote.id === lost && remote.status !== "closed" && result.session.log.length > 0
     set({

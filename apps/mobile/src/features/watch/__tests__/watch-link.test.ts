@@ -535,7 +535,7 @@ test("marks a workout the watch brings back after the link was lost", async () =
     end: 0,
     pos: 1,
     rest: 0,
-    log: [[0, 0, 8]],
+    log: [[0, 0, 8, 1, 30]],
     skip: [],
   }
   fromWatch({ t: "session", session }, 2)

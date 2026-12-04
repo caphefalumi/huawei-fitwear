@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@ohos/hypium';
+import { MERGE_CASES } from './MergeCases';
 import {
   DayInfo,
   encodeFrames,
@@ -7,6 +8,7 @@ import {
   FrameAssembler,
   LiveReps,
   MAX_HELLO_CHARS,
+  mergeLogs,
   mergeSessions,
   SharedSession,
   SyncMessage,
@@ -22,6 +24,28 @@ import {
   WorkoutSession,
   WorkoutStatus,
 } from '../main/ets/features/workout/WorkoutSession';
+
+interface MergeCase {
+  name: string;
+  a: SharedSession;
+  b: SharedSession;
+  merged: SharedSession;
+}
+
+/** What two devices must agree on, as one string; the order of the log does not matter. */
+function content(session: SharedSession): string {
+  return JSON.stringify([
+    session.id,
+    session.rev,
+    session.status,
+    session.pos,
+    session.at,
+    session.end,
+    session.rest,
+    mergeLogs(session.log, []),
+    session.skip,
+  ]);
+}
 
 const PLAN: WorkoutPlan = {
   name: 'Push',
@@ -46,12 +70,12 @@ const SUPERSET: WorkoutPlan = {
  * than 32 bits.
  */
 const AT: number = 1764320000000;
-const HELLO_HEX: string = '0a170808120270311a0fc49069e1bb876e2074686fe1baa169';
-const WELCOME_HEX: string = '120c080810011a026b3122027731';
-const REFUSED_HEX: string = '12080808220277312801';
+const HELLO_HEX: string = '0a170809120270311a0fc49069e1bb876e2074686fe1baa169';
+const WELCOME_HEX: string = '120c080910011a026b3122027731';
+const REFUSED_HEX: string = '12080809220277312801';
 const PLAN_HEX: string =
   '1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c';
-const SESSION_HEX: string = '221d0a036f6e6510021a045075736820012880f0aacdac3338014a03000008';
+const SESSION_HEX: string = '221f0a036f6e6510021a045075736820012880f0aacdac3338014a05000008011e';
 const DAY_HEX: string =
   '32420a0a323032362d30332d30321202753118d00f2207086410c801183c286432060801100218033a016142170a150a026d3112045269636518f4032206080a10141805';
 const TOTALS_HEX: string =
@@ -285,7 +309,7 @@ export default function workoutSessionTest() {
         end: 0,
         pos: 1,
         rest: 0,
-        log: [[0, 0, 8]],
+        log: [[0, 0, 8, 1, 30]],
         skip: [],
       };
       const log: FoodLog = { id: 'log-1', ref: 'm1', owner: 'u1', at: AT };
@@ -299,11 +323,11 @@ export default function workoutSessionTest() {
         manual: true,
       };
       const proto = (message: SyncMessage, id: number): string => encodeFrames(message, 180, id)[0];
-      const welcome: SyncMessage = { t: 'welcome', v: 8, ok: true, key: 'k1', watch: 'w1' };
+      const welcome: SyncMessage = { t: 'welcome', v: 9, ok: true, key: 'k1', watch: 'w1' };
       expect(proto(welcome, 1)).assertEqual(frame(WELCOME_HEX));
       const refused: SyncMessage = {
         t: 'welcome',
-        v: 8,
+        v: 9,
         ok: false,
         watch: 'w1',
         refused: 'paired-elsewhere',
@@ -317,7 +341,7 @@ export default function workoutSessionTest() {
 
     it('reads the protobuf the phone writes, and rejects broken bytes', 0, () => {
       const hello = new FrameAssembler().push(frame(HELLO_HEX), MAX_HELLO_CHARS);
-      expect(hello?.v).assertEqual(8);
+      expect(hello?.v).assertEqual(9);
       expect(hello?.phone).assertEqual('p1');
       expect(hello?.name).assertEqual('Điện thoại');
       const plan = new FrameAssembler().push(frame(PLAN_HEX));
@@ -331,7 +355,7 @@ export default function workoutSessionTest() {
       expect(session.at).assertEqual(AT);
       expect(typeof session.at).assertEqual('number');
       expect(session.status).assertEqual('active');
-      expect(JSON.stringify(session.log)).assertEqual('[[0,0,8]]');
+      expect(JSON.stringify(session.log)).assertEqual('[[0,0,8,1,30]]');
       const day = new FrameAssembler().push(frame(DAY_HEX))?.day as DayInfo;
       expect(day.eaten.fat).assertEqual(3);
       expect((day.favorites as FavoriteMeal[])[0].carbs).assertEqual(20);
@@ -368,7 +392,7 @@ export default function workoutSessionTest() {
     it('splits protobuf into frames and puts it back together', 0, () => {
       const log: number[][] = [];
       for (let index = 0; index < 60; index++) {
-        log.push([index % 30, index % 3, 10]);
+        log.push([index % 30, index % 3, 10, 1, index]);
       }
       const session: SharedSession = {
         id: 'one',
@@ -399,7 +423,7 @@ export default function workoutSessionTest() {
       phone.changeReps(3, 1500);
       phone.doneSet(2000);
       const watch = new WorkoutSession(PLAN);
-      const first = mergeSessions(watch.shared(2000), phone.shared(2000) as SharedSession, true);
+      const first = mergeSessions(watch.shared(2000), phone.shared(2000) as SharedSession);
       expect(first.changed).assertTrue();
       expect(first.reply).assertFalse();
       watch.applyShared(first.session, 12000);
@@ -416,11 +440,70 @@ export default function workoutSessionTest() {
       a.doneSet(2000);
       b.skipExercise(2000);
       b.doneSet(3000);
-      const merged = mergeSessions(a.shared(4000), b.shared(4000) as SharedSession, false);
+      const merged = mergeSessions(a.shared(4000), b.shared(4000) as SharedSession);
       expect(merged.session.log.length).assertEqual(2);
       expect(merged.reply).assertTrue();
-      const back = mergeSessions(b.shared(4000), merged.session, true);
+      const back = mergeSessions(b.shared(4000), merged.session);
       expect(back.reply).assertFalse();
+    });
+
+    // The phone runs the same cases, so the two merges cannot drift apart.
+    it('merges every shared case as the phone does, from either side', 0, () => {
+      const cases = JSON.parse(MERGE_CASES) as MergeCase[];
+      cases.forEach((item: MergeCase) => {
+        const merged = mergeSessions(item.a, item.b).session;
+        expect(content(merged)).assertEqual(content(item.merged));
+        expect(content(mergeSessions(item.b, item.a).session)).assertEqual(content(item.merged));
+        expect(content(mergeSessions(item.a, item.a).session)).assertEqual(content(item.a));
+        expect(content(mergeSessions(merged, item.b).session)).assertEqual(content(merged));
+        expect(content(mergeSessions(merged, item.a).session)).assertEqual(content(merged));
+      });
+    });
+
+    it('logs the reps under way before the phone moves the workout past the set', 0, () => {
+      const watch = started();
+      watch.addCounted(2, 20000);
+      const behind = watch.shared(21000) as SharedSession;
+      const ahead: SharedSession = {
+        id: behind.id,
+        rev: behind.rev + 1,
+        plan: behind.plan,
+        status: 'active',
+        at: behind.at,
+        end: 0,
+        pos: 1,
+        rest: 0,
+        // The phone logged the count it last saw before the link dropped.
+        log: [[0, 0, 1, 0, 10]],
+        skip: [],
+      };
+      expect(watch.applyShared(mergeSessions(behind, ahead).session, 30000)).assertTrue();
+      expect(watch.position).assertEqual(1);
+      expect(watch.records.length).assertEqual(1);
+      expect(watch.records[0].reps).assertEqual(2);
+      expect(watch.records[0].source).assertEqual(1);
+      expect(watch.rev).assertEqual(ahead.rev + 1);
+    });
+
+    it('corrects a finished set the phone edited by hand', 0, () => {
+      const watch = started();
+      watch.addCounted(3, 1500);
+      watch.doneSet(2000);
+      const before = watch.rev;
+      const edit: LiveReps = {
+        id: watch.id,
+        pos: 0,
+        reps: 5,
+        auto: false,
+        counted: 0,
+        edits: 1,
+        manual: true,
+      };
+      expect(watch.applyLive(edit, 3000)).assertTrue();
+      expect(watch.records[0].reps).assertEqual(5);
+      expect(watch.records[0].source).assertEqual(2);
+      expect(watch.rev).assertEqual(before + 1);
+      expect(watch.applyLive(edit, 4000)).assertFalse();
     });
 
     it('keeps the finish time of a workout synced later', 0, () => {
@@ -445,7 +528,7 @@ export default function workoutSessionTest() {
         log: [],
         skip: [],
       };
-      watch.applyShared(mergeSessions(watch.shared(3000), closed, true).session, 3000);
+      watch.applyShared(mergeSessions(watch.shared(3000), closed).session, 3000);
       expect(watch.status).assertEqual(WorkoutStatus.IDLE);
       expect(watch.shared(3000)?.status).assertEqual('closed');
     });
