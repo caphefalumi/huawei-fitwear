@@ -533,6 +533,16 @@ export default function workoutSessionTest() {
       expect(watch.shared(3000)?.status).assertEqual('closed');
     });
 
+    it('reports a workout left on the phone as left, not done, so the phone keeps it', 0, () => {
+      const watch = started();
+      watch.doneSet(2000);
+      const shared = watch.shared(2000) as SharedSession;
+      watch.applyShared({ ...shared, rev: shared.rev + 1, status: 'left', end: 2500 }, 2500);
+      expect(watch.leftOnPhone).assertTrue();
+      const echo = watch.shared(2600) as SharedSession;
+      expect(echo.status).assertEqual('left');
+    });
+
     it('drops a workout left on the phone once the phone saves it', 0, () => {
       const watch = started();
       const saved = watch.shared(2000) as SharedSession;

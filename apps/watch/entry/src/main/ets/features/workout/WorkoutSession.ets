@@ -349,7 +349,10 @@ export class WorkoutSession {
       rest = Math.round(this.paused ? this.restLeftMs : Math.max(0, this.restEndsAt - now));
     }
     let status = this.status === WorkoutStatus.ACTIVE ? 'active' : 'done';
-    if (this.saveRequested && status === 'done') {
+    if (this.leftOnPhone) {
+      // Still unfinished: reporting it as done would send the phone to its summary.
+      status = 'left';
+    } else if (this.saveRequested && status === 'done') {
       status = 'saved';
     }
     if (this.closed) {
