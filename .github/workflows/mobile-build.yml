@@ -5,20 +5,10 @@ on:
     - cron: "0 1 * * *"
       timezone: Asia/Ho_Chi_Minh
   workflow_dispatch:
-    inputs:
-      e2e:
-        description: Build only the Android emulator APK for E2E tests
-        type: boolean
-      force_rebuild:
-        description: E2E only. Bypass APK cache and build from source
-        type: boolean
   # mobile-e2e.yml calls this with e2e on.
   workflow_call:
     inputs:
       e2e:
-        type: boolean
-        default: false
-      force_rebuild:
         type: boolean
         default: false
 
@@ -228,7 +218,6 @@ jobs:
 
       - name: Restore APK with identical build inputs
         id: apk-cache
-        if: ${{ !inputs.force_rebuild }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.APK_DIR }}/app-release.apk
@@ -269,7 +258,7 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon --build-cache -Pandroid.enableMinifyInReleaseBuilds=false -PreactNativeArchitectures=x86_64
 
       - name: Save APK for future test-only changes
-        if: steps.apk-cache.outputs.cache-hit != 'true' && !inputs.force_rebuild
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.APK_DIR }}/app-release.apk
