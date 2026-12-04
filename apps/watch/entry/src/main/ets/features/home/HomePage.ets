@@ -531,16 +531,26 @@ struct HomePage {
       // Only between the set and the controls: reps still change only with −/+.
       const covered = this.session.askingStillTraining || this.confirmingEnd || this.showingForm;
       if (!covered) {
-        this.turnPage(this.workoutPager, this.workoutCrown.turn(
-          event.degree, this.workoutPage, SET_PAGE, CONTROLS_PAGE, Date.now()));
+        this.turnPage(
+          this.workoutPager,
+          this.workoutCrown.turn(
+            event.degree,
+            this.workoutPage,
+            SET_PAGE,
+            CONTROLS_PAGE,
+            Date.now(),
+          ),
+        );
       }
       return;
     }
     if (this.session.status !== WorkoutStatus.IDLE && !this.summaryDismissed) {
       return;
     }
-    this.turnPage(this.homePager, this.homeCrown.turn(
-      event.degree, this.homePage, QUICK_LOG_PAGE, PRIVACY_PAGE, Date.now()));
+    this.turnPage(
+      this.homePager,
+      this.homeCrown.turn(event.degree, this.homePage, QUICK_LOG_PAGE, PRIVACY_PAGE, Date.now()),
+    );
   }
 
   private turnPage(pager: SwiperController, page: number): void {

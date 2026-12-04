@@ -1,5 +1,9 @@
 import { describe, expect, it } from '@ohos/hypium';
-import { CROWN_SETTLE_MS, CROWN_STEP_DEGREES, CrownPager } from '../main/ets/features/common/CrownPager';
+import {
+  CROWN_SETTLE_MS,
+  CROWN_STEP_DEGREES,
+  CrownPager,
+} from '../main/ets/features/common/CrownPager';
 
 export default function crownPagerTest() {
   describe('CrownPager', () => {
