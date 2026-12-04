@@ -4,10 +4,14 @@
  */
 import {
   LiveReps,
+  mergeLogs,
   PlanExercise,
   SharedSession,
   sessionSlots,
   Slot,
+  SOURCE_HAND,
+  SOURCE_SHOWN,
+  SOURCE_WRIST,
   WorkoutPlan,
 } from '../link/SyncProtocol';
 
@@ -23,6 +27,10 @@ export interface SetRecord {
   exercise: number;
   set: number;
   reps: number;
+  /** Where the count came from, one of the SOURCE constants. */
+  source: number;
+  /** When it was logged, in seconds after the workout started. */
+  at: number;
 }
 
 export enum WorkoutStatus {
@@ -194,13 +202,18 @@ export class WorkoutSession {
     return this.setReps(this.manual ? Math.max(0, this.reps + delta) : this.counted);
   }
 
-  /** Takes the phone's hand edit of the set on screen, if it has seen every edit made here. */
+  /**
+   * Takes the phone's hand edit of the set on screen, if it has seen every edit made here. One of a
+   * set already finished here corrects the log instead.
+   */
   applyLive(live: LiveReps, now: number): boolean {
+    if (live.pos !== this.position || this.phase !== WorkoutPhase.SET) {
+      return this.correctFinished(live, now);
+    }
     if (
       this.status !== WorkoutStatus.ACTIVE ||
       this.phase !== WorkoutPhase.SET ||
       live.id !== this.id ||
-      live.pos !== this.position ||
       live.edits <= this.edits
     ) {
       return false;
@@ -221,10 +234,7 @@ export class WorkoutSession {
     this.rev++;
     const slot = this.slots[this.position];
     const finished = this.exercise;
-    const record: SetRecord = { exercise: slot.exercise, set: slot.set, reps: this.reps };
-    this.records = this.records
-      .filter((old: SetRecord) => old.exercise !== slot.exercise || old.set !== slot.set)
-      .concat([record]);
+    this.putRecord(this.recordOf(slot, this.reps, this.countSource(), now));
     const next = this.nextSlot((_candidate: Slot) => true);
     if (next < 0) {
       this.finish(WorkoutStatus.DONE, now);
@@ -333,7 +343,7 @@ export class WorkoutSession {
       end: status === 'active' ? 0 : this.endedAt,
       pos: this.position,
       rest: rest,
-      log: this.records.map((record: SetRecord) => [record.exercise, record.set, record.reps]),
+      log: this.records.map((record: SetRecord) => this.entryOf(record)),
       skip: this.skipped,
     };
     return session;
@@ -357,12 +367,21 @@ export class WorkoutSession {
       this.status = WorkoutStatus.IDLE;
     }
     const moved = isNew || shared.pos !== this.position;
+    const pending = this.unfinishedEntry(shared, now);
+    const log = pending === undefined ? shared.log : mergeLogs(shared.log, [pending]);
     this.id = shared.id;
-    this.rev = shared.rev;
+    // Logging the set under way changes the workout, so it goes back to the phone.
+    this.rev = pending === undefined ? shared.rev : shared.rev + 1;
     this.startedAt = shared.at;
     this.closed = shared.status === 'closed';
-    this.records = shared.log.map((entry: number[]) => {
-      const record: SetRecord = { exercise: entry[0], set: entry[1], reps: entry[2] };
+    this.records = log.map((entry: number[]) => {
+      const record: SetRecord = {
+        exercise: entry[0],
+        set: entry[1],
+        reps: entry[2],
+        source: entry[3],
+        at: entry[4],
+      };
       return record;
     });
     this.skipped = shared.skip;
@@ -466,7 +485,17 @@ export class WorkoutSession {
     this.activeMs = saved.activeMs;
     this.runningSince = saved.runningSince;
     this.lastActivityAt = saved.lastActivityAt;
-    this.records = saved.records;
+    // Records saved by an older build name no source.
+    this.records = saved.records.map((old: SetRecord) => {
+      const record: SetRecord = {
+        exercise: old.exercise,
+        set: old.set,
+        reps: old.reps,
+        source: old.source ?? SOURCE_SHOWN,
+        at: old.at ?? 0,
+      };
+      return record;
+    });
     this.skipped = saved.skipped;
     this.askingStillTraining = false;
     // The app was closed mid-workout: come back paused, without counting the time away.
@@ -504,6 +533,81 @@ export class WorkoutSession {
       }
     }
     return TickEvent.NONE;
+  }
+
+  private secondsIn(now: number): number {
+    return Math.max(0, Math.round((now - this.startedAt) / 1000));
+  }
+
+  /** The source of the count on screen. */
+  private countSource(): number {
+    if (this.manual) {
+      return SOURCE_HAND;
+    }
+    return this.counted > 0 ? SOURCE_WRIST : SOURCE_SHOWN;
+  }
+
+  private recordOf(slot: Slot, reps: number, source: number, now: number): SetRecord {
+    const record: SetRecord = {
+      exercise: slot.exercise,
+      set: slot.set,
+      reps: reps,
+      source: source,
+      at: this.secondsIn(now),
+    };
+    return record;
+  }
+
+  private entryOf(record: SetRecord): number[] {
+    return [record.exercise, record.set, record.reps, record.source, record.at];
+  }
+
+  private putRecord(record: SetRecord): void {
+    this.records = this.records
+      .filter((old: SetRecord) => old.exercise !== record.exercise || old.set !== record.set)
+      .concat([record]);
+  }
+
+  /**
+   * The reps counted in the set under way when the phone is moving the workout past it, to be
+   * logged first so they are not lost. Undefined if there are none, or the phone's are as good.
+   */
+  private unfinishedEntry(shared: SharedSession, now: number): number[] | undefined {
+    if (
+      shared.id !== this.id ||
+      shared.status === 'closed' ||
+      (shared.pos === this.position && shared.status === 'active') ||
+      this.status !== WorkoutStatus.ACTIVE ||
+      this.phase !== WorkoutPhase.SET ||
+      this.reps === 0 ||
+      shared.skip.indexOf(this.exerciseIndex) >= 0
+    ) {
+      return undefined;
+    }
+    const slot = this.slots[this.position];
+    const source = this.countSource();
+    const logged = shared.log.some(
+      (entry: number[]) =>
+        entry[0] === slot.exercise && entry[1] === slot.set && entry[3] >= source,
+    );
+    return logged ? undefined : this.entryOf(this.recordOf(slot, this.reps, source, now));
+  }
+
+  /** A hand edit made on the phone of a set finished here. A hand edit made here stands. */
+  private correctFinished(live: LiveReps, now: number): boolean {
+    const slot = this.slots[live.pos];
+    if (live.id !== this.id || !live.manual || this.closed || slot === undefined) {
+      return false;
+    }
+    const done = this.records.find(
+      (record: SetRecord) => record.exercise === slot.exercise && record.set === slot.set,
+    );
+    if (done === undefined || done.source >= SOURCE_HAND || done.reps === live.reps) {
+      return false;
+    }
+    this.rev++;
+    this.putRecord(this.recordOf(slot, live.reps, SOURCE_HAND, now));
+    return true;
   }
 
   private planKey(): string {

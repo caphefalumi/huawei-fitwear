@@ -54,7 +54,7 @@ validation, never sees them, so the schema can change names without touching the
 
 ## Versions
 
-Both apps must run the same version, `SYNC_VERSION` (8) in `protocol.ts` and
+Both apps must run the same version, `SYNC_VERSION` (9) in `protocol.ts` and
 `SyncProtocol.ets`, sent as `sync_version` in `Hello` and `Welcome`. There is no support for
 older builds: install both apps from the same commit.
 
@@ -190,12 +190,36 @@ Other speed measures:
 - **Untrusted input.** Each app validates every message it reads and ignores any that is
   malformed. From a phone not yet allowed, the watch reads at most 256 bytes, enough for a hello, because the watch's protobuf.js 7.2.4 has no limit
   on how deeply nested the input may be.
-- **Merges.** Sessions merge by revision, and finished sets from both sides are kept.
-  Duplicate messages are harmless.
+- **Merges.** See below. Duplicate messages are harmless.
 - **Quick logs.** The phone shows a meal as soon as the log arrives, then saves it. The new
   meal gets its own copy of the original's photo (`copyPhotoFrom`). The phone saves a log at most once (by its ID). It lists the IDs its
   totals include, so the watch never counts a meal twice. The meals cache is invalidated
   after each saved meal and before its ID is stored, so totals read later include it.
+
+## Merging a workout
+
+Each device keeps its own copy and may change it while the link is down. `mergeSessions` is the
+same in both apps, and its result does not depend on which device runs it:
+
+- The higher `revision` gives the position, status, skips and rest. At the same revision, the
+  copy further along wins, compared by content alone.
+- Finished sets are merged one by one, whichever copy won. Each carries a source: `0` shown (the
+  phone logged a count it had not edited, which may be behind), `1` wrist (counted by the watch),
+  `2` hand (set by a person). The higher source wins, then the later `logged_after_s`, then the
+  higher count.
+- `closed` (saved or discarded) wins over any other status.
+- A result that neither copy held gets a new revision, so it is sent back.
+
+Before the other device moves the workout past the set under way, the watch logs the reps it has
+counted there, and the phone logs a count edited by hand there. A phone edit of a set the watch
+has already finished corrects the watch's log, unless that set was set by hand on the watch.
+
+While the link is down during a workout, the phone's set screen asks the wearer to check the count
+before Done set.
+
+`proto/merge-cases.json` holds the cases both apps must agree on. The phone's Jest tests read it,
+and `bun run proto:sync` writes it into the watch's unit tests as `MergeCases.ets`. Add a case
+there when the rules change.
 
 ## Telemetry
 
@@ -241,6 +265,8 @@ got the MTU event.
 | 16 | With a phone paired, connect a second phone. | The second says the watch is paired elsewhere; no prompt on the watch. |
 | 17 | Unpair on the watch while connected, then connect another phone. | The first stops connecting; the watch asks about the second. |
 | 18 | Clear the watch app's data, then open the phone app. | The phone says a different watch answered until it forgets the watch. |
+| 19 | Mid-set, turn Bluetooth off on the phone. Tap Done set on the phone, finish the set and one more on the watch, then turn Bluetooth on. | The phone warned about the lost link. Both devices end with the watch's counts for both sets. |
+| 20 | Mid-set, turn Bluetooth off, change the count on the phone, finish the set on the watch, then reconnect. | Both devices show the phone's edited count. |
 
 After the tests, check that the `watch_sync_link_ended` events show `failed: 0` and
 `small_frames: 0`.

@@ -265,7 +265,7 @@ struct HomePage {
 
   private receiveSession(remote: SharedSession): void {
     const now = Date.now();
-    const result = mergeSessions(this.session.shared(now), remote, true);
+    const result = mergeSessions(this.session.shared(now), remote);
     if (result.changed) {
       const merged = result.session;
       const wasActive = this.session.status === WorkoutStatus.ACTIVE;
@@ -276,6 +276,10 @@ struct HomePage {
         (merged.id !== target.id || merged.plan !== target.plan.name)
       ) {
         target = new WorkoutSession(this.phonePlan);
+      }
+      // A rep counted but not shown yet belongs to the set the phone is moving past.
+      if (merged.id === target.id && merged.pos !== target.position) {
+        this.autoReps.finish(target);
       }
       if (!target.applyShared(merged, now)) {
         return;
