@@ -11,6 +11,7 @@ import Animated, {
   FadeIn,
   FadeInDown,
   Keyframe,
+  LayoutAnimationConfig,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
@@ -1205,13 +1206,16 @@ function ActiveSession({
       </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
         {}
-        <Animated.View
-          key={phase}
-          style={styles.phase}
-          entering={FadeIn.duration(Motion.duration.base)}
-        >
-          {phase === "rest" ? restView : setView}
-        </Animated.View>
+        {/* No fade on the first set: it can leave the screen blank while it mounts. */}
+        <LayoutAnimationConfig skipEntering>
+          <Animated.View
+            key={phase}
+            style={styles.phase}
+            entering={FadeIn.duration(Motion.duration.base)}
+          >
+            {phase === "rest" ? restView : setView}
+          </Animated.View>
+        </LayoutAnimationConfig>
       </ScrollView>
       <Footer>
         {phase === "rest" ? (
