@@ -52,7 +52,7 @@ export interface SharedSession {
   /** Raised on every change; the higher one wins a merge, except for the log, merged per set. */
   rev: number;
   plan: string;
-  /** 'active', 'done' (finished, not yet saved), 'left' (unfinished, left on the phone) or 'closed' (saved or discarded). */
+  /** 'active', 'done' (finished, not yet saved), 'left' (unfinished, left on the phone), 'saved' (Done tapped on the watch, for the phone to save) or 'closed' (saved or discarded). */
   status: string;
   at: number;
   end: number;

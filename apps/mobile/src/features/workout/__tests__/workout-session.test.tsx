@@ -589,6 +589,98 @@ test("offers to continue or restart a cycle trained on the watch", async () => {
   queryClient.clear()
 })
 
+test("offers to continue a workout left here, and the watch's late copy does not dismiss it", async () => {
+  const routine = routineOn(planNow(), input)
+  const left = {
+    id: "left-here",
+    rev: 3,
+    plan: routine.name,
+    status: "left" as const,
+    at: Date.now(),
+    end: Date.now(),
+    pos: 1,
+    rest: 0,
+    log: [[0, 0, 7, 1, 30] as SetEntry],
+    skip: [],
+  }
+  useWatchStore.setState({ routine })
+  useWatchStore.getState().receive(left)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const screen = await render(
+    <QueryClientProvider client={queryClient}>
+      <SessionScreen />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText("New cycle")).toBeTruthy()
+
+  await act(async () =>
+    useWatchStore
+      .getState()
+      .receive({ ...left, rev: 4, log: [...left.log, [0, 1, 5, 1, 60] as SetEntry] }),
+  )
+  expect(screen.getByText("New cycle")).toBeTruthy()
+  expect(useWatchStore.getState().session!.status).toBe("left")
+  await screen.unmount()
+  queryClient.clear()
+})
+
+test("saves a workout the wearer finished with Done on the watch, once", async () => {
+  const routine = routineOn(planNow(), input)
+  useWatchStore.setState({ routine })
+  useWatchStore.getState().receive({
+    id: "from-watch",
+    rev: 4,
+    plan: routine.name,
+    status: "saved",
+    at: Date.now() - 60_000,
+    end: Date.now() - 1000,
+    pos: 1,
+    rest: 0,
+    log: [[0, 0, 7, 1, 30]],
+    skip: [],
+  })
+  jest.mocked(useLocalSearchParams).mockReturnValue({ watch: "1" })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const screen = await render(
+    <QueryClientProvider client={queryClient}>
+      <SessionScreen />
+    </QueryClientProvider>,
+  )
+  await act(async () => {})
+  expect(writeWorkout).toHaveBeenCalledTimes(1)
+  expect(jest.mocked(writeWorkout).mock.calls[0]![0]).toMatchObject({
+    body: { id: "from-watch", sets: [expect.objectContaining({ userConfirmedReps: 7 })] },
+  })
+  expect(useWatchStore.getState().session!.status).toBe("closed")
+  expect(router.back).toHaveBeenCalled()
+  await screen.unmount()
+  queryClient.clear()
+})
+
+test("does not save the workout open here when another one is saved on the watch", async () => {
+  const { screen, close } = await openWatchWorkout()
+  const { routine } = useWatchStore.getState()
+  await act(async () =>
+    useWatchStore.getState().receive({
+      id: "another",
+      rev: 9,
+      plan: `${routine!.name} B`,
+      status: "saved",
+      at: Date.now() + 1000,
+      end: Date.now() + 2000,
+      pos: 0,
+      rest: 0,
+      log: [[0, 0, 7, 1, 30]],
+      skip: [],
+    }),
+  )
+  expect(writeWorkout).not.toHaveBeenCalled()
+  // Saving would also have closed this screen.
+  expect(router.back).not.toHaveBeenCalled()
+  expect(screen.getByText("Done set")).toBeTruthy()
+  await close()
+})
+
 async function openWatchWorkout() {
   const routine = routineOn(planNow(), input)
   usePairing.setState({ enabled: true, name: "HUAWEI WATCH 5" })

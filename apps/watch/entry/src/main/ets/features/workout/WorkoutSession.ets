@@ -60,6 +60,8 @@ export interface SessionSnapshot {
   closed: boolean;
   /** Left out by builds before a workout could be left on the phone. */
   leftOnPhone?: boolean;
+  /** Left out by builds before Done on the watch saved the workout on the phone. */
+  saveRequested?: boolean;
   endedAt: number;
   status: WorkoutStatus;
   phase: WorkoutPhase;
@@ -151,6 +153,11 @@ export class WorkoutSession {
     return this.closed;
   }
 
+  /** Done was tapped, and the phone has not saved the workout yet: it must not be replaced. */
+  get savePending(): boolean {
+    return this.saveRequested && !this.closed;
+  }
+
   get exercisesDone(): number {
     return this.plan.exercises.filter(
       (item: PlanExercise, index: number) =>
@@ -179,6 +186,7 @@ export class WorkoutSession {
     if (this.status === WorkoutStatus.ENDED_EARLY && !this.closed) {
       this.rev++;
       this.leftOnPhone = false;
+      this.saveRequested = false;
       this.moveTo(this.position);
       this.activate(now);
     }
@@ -436,7 +444,7 @@ export class WorkoutSession {
       if (!sameRest) {
         this.restartRing();
       }
-    } else if (shared.status === 'done' || shared.status === 'left') {
+    } else if (shared.status === 'done' || shared.status === 'left' || shared.status === 'saved') {
       if (this.status === WorkoutStatus.ACTIVE || this.status === WorkoutStatus.IDLE) {
         if (isNew) {
           this.runningSince = 0;
@@ -444,6 +452,10 @@ export class WorkoutSession {
         const complete = this.records.length >= this.slots.length;
         this.finish(complete ? WorkoutStatus.DONE : WorkoutStatus.ENDED_EARLY, shared.end || now);
         this.leftOnPhone = !complete && shared.status === 'left';
+      }
+      // Our own Done, merged on the phone: keep saying so until the phone sends it back closed.
+      if (shared.status === 'saved') {
+        this.saveRequested = true;
       }
     } else if (shared.status === 'closed' && this.status !== WorkoutStatus.IDLE) {
       // Saved or discarded on the phone: nothing is left to continue or to summarise.
@@ -463,6 +475,7 @@ export class WorkoutSession {
       startedAt: this.startedAt,
       closed: this.closed,
       leftOnPhone: this.leftOnPhone,
+      saveRequested: this.saveRequested,
       endedAt: this.endedAt,
       status: this.status,
       phase: this.phase,
@@ -499,6 +512,7 @@ export class WorkoutSession {
     this.startedAt = saved.startedAt;
     this.closed = saved.closed;
     this.leftOnPhone = saved.leftOnPhone ?? false;
+    this.saveRequested = saved.saveRequested ?? false;
     this.endedAt = saved.endedAt;
     this.status = saved.status;
     this.phase = saved.phase;

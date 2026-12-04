@@ -260,9 +260,11 @@ struct HomePage {
       plan.exercises.map((exercise: PlanExercise) => exercise.key),
     );
     const same = JSON.stringify(plan) === JSON.stringify(this.session.plan);
+    // A workout the phone has still to save stays, or its save request would never go out.
     const finished =
-      this.session.status === WorkoutStatus.IDLE ||
-      (this.session.status !== WorkoutStatus.ACTIVE && this.summaryDismissed);
+      !this.session.savePending &&
+      (this.session.status === WorkoutStatus.IDLE ||
+        (this.session.status !== WorkoutStatus.ACTIVE && this.summaryDismissed));
     if (!same && finished) {
       this.session = new WorkoutSession(plan);
       this.summaryDismissed = false;
@@ -411,7 +413,7 @@ struct HomePage {
   private startNewDay(today: string): void {
     this.today = today;
     this.day.today = isoDay(this.now);
-    if (this.session.status !== WorkoutStatus.ACTIVE) {
+    if (this.session.status !== WorkoutStatus.ACTIVE && !this.session.savePending) {
       this.session = new WorkoutSession(this.session.plan);
       this.summaryDismissed = false;
     }
@@ -605,6 +607,8 @@ struct HomePage {
       connected: this.link.state === LinkState.CONNECTED,
       onDone: () => {
         this.session.requestSave();
+        // Sent now while connected; otherwise as soon as the phone connects.
+        this.publish();
         this.dismissSummary();
       },
       onContinue: () => this.reopenWorkout(),
