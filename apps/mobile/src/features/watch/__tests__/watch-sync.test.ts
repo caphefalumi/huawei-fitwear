@@ -333,10 +333,18 @@ describe("protobuf", () => {
     expect(read(bytes({}))).toBeUndefined()
     const valid = { id: "one", revision: 1, planName: "Push", status: 1, startedAtMs: AT }
     expect(read(bytes({ session: { ...valid, status: 0 } }))).toBeUndefined()
-    expect(read(bytes({ session: { ...valid, status: 4 as never } }))).toBeUndefined()
+    expect(read(bytes({ session: { ...valid, status: 5 as never } }))).toBeUndefined()
     expect(read(bytes({ session: { ...valid, finishedSets: [0, 0] } }))).toBeUndefined()
     expect(read(bytes({ session: { ...valid, id: "" } }))).toBeUndefined()
     expect(read(bytes({ session: valid }))).toMatchObject({ t: "session" })
+  })
+
+  test("carries a workout left on the phone unfinished", () => {
+    const valid = { id: "one", revision: 1, planName: "Push", status: 4, startedAtMs: AT }
+    expect(read(bytes({ session: valid }))).toMatchObject({
+      t: "session",
+      session: { status: "left" },
+    })
   })
 
   test("splits long messages into frames and puts them back together", () => {

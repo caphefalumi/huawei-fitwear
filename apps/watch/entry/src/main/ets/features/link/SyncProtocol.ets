@@ -52,7 +52,7 @@ export interface SharedSession {
   /** Raised on every change; the higher one wins a merge, except for the log, merged per set. */
   rev: number;
   plan: string;
-  /** 'active', 'done' (finished, not yet saved) or 'closed' (saved or discarded). */
+  /** 'active', 'done' (finished, not yet saved), 'left' (unfinished, left on the phone) or 'closed' (saved or discarded). */
   status: string;
   at: number;
   end: number;
@@ -181,7 +181,7 @@ export function sessionSlots(exercises: PlanExercise[]): Slot[] {
   return slots;
 }
 
-const STATUSES: string[] = ['active', 'done', 'closed'];
+const STATUSES: string[] = ['active', 'done', 'closed', 'left'];
 
 /** Zeros and empty values are left out of protobuf, as proto3 does; protobuf.js writes any set. */
 function count(value: number): number | undefined {
@@ -516,7 +516,7 @@ function isSession(session: SharedSession): boolean {
     session.id !== '' &&
     isCount(session.rev, 1000000) &&
     isText(session.plan, 60) &&
-    (session.status === 'active' || session.status === 'done' || session.status === 'closed') &&
+    STATUSES.indexOf(session.status) >= 0 &&
     Number.isFinite(session.at) &&
     Number.isFinite(session.end) &&
     isCount(session.pos, MAX_EXERCISES * MAX_SETS) &&
