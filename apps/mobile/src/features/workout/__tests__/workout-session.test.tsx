@@ -169,7 +169,8 @@ test("runs set by set with rest, then sums up and keeps the new reps", async () 
 
   expect(screen.getByRole("header", { name: first.name })).toBeTruthy()
   expect(screen.getByText(new RegExp(`^Set 1 of ${first.sets}`))).toBeTruthy()
-  await fireEvent.press(screen.getByLabelText("More reps"))
+  for (let rep = 0; rep < first.reps + 1; rep++)
+    await fireEvent.press(screen.getByLabelText("More reps"))
   await fireEvent.press(screen.getByText("Done set"))
 
   expect(screen.getByLabelText("Rest, 1:45 left")).toBeTruthy()
@@ -179,7 +180,7 @@ test("runs set by set with rest, then sums up and keeps the new reps", async () 
     jest.advanceTimersByTime(121_000)
   })
   expect(screen.getByText(new RegExp(`^Set 2 of ${first.sets}`))).toBeTruthy()
-  expect(screen.getByLabelText(`${first.reps + 1} reps`)).toBeTruthy()
+  expect(screen.getByLabelText("0 reps")).toBeTruthy()
 
   for (let guard = 0; guard < 40 && !screen.queryByText("Great work!"); guard++) {
     if (screen.queryByText("Skip rest")) await fireEvent.press(screen.getByText("Skip rest"))
@@ -306,8 +307,9 @@ test("restores the in-progress set after an exit", async () => {
     </QueryClientProvider>,
   )
   await screen.findByRole("header", { name: first.name })
-  await fireEvent.press(screen.getByLabelText("More reps"))
   await fireEvent.press(screen.getByText("Done set"))
+  await fireEvent.press(screen.getByText("Skip rest"))
+  await fireEvent.press(screen.getByLabelText("More reps"))
   // Whatever the last autosave wrote is what a relaunch would read back.
   const saved = jest.mocked(writeSessionDraft).mock.calls.at(-1)![0]
   await screen.unmount()
@@ -321,7 +323,7 @@ test("restores the in-progress set after an exit", async () => {
   await relaunched.findByText("Resume previous session?")
   await fireEvent.press(relaunched.getByText("Continue"))
   expect(relaunched.getByText(new RegExp(`^Set 2 of ${first.sets}`))).toBeTruthy()
-  expect(relaunched.getByLabelText(`${first.reps + 1} reps`)).toBeTruthy()
+  expect(relaunched.getByLabelText("1 reps")).toBeTruthy()
   await relaunched.unmount()
   queryClient.clear()
 })
@@ -431,6 +433,35 @@ test("starts a new cycle and clears the draft", async () => {
   expect(clearSessionDraft).toHaveBeenCalledWith("user-1")
   expect(screen.queryByText("Resume previous session?")).toBeNull()
   await screen.unmount()
+  queryClient.clear()
+})
+
+test("logs only the reps done, and starts a new cycle at 0", async () => {
+  const routine = routineOn(planNow(), input)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = () => (
+    <QueryClientProvider client={queryClient}>
+      <SessionScreen />
+    </QueryClientProvider>
+  )
+  const screen = await render(view())
+  await screen.findByRole("header", { name: routine.exercises[0]!.name })
+  expect(screen.getByLabelText("0 reps")).toBeTruthy()
+  await fireEvent.press(screen.getByText("Done set"))
+  await fireEvent.press(screen.getByText("Skip rest"))
+  expect(screen.getByLabelText("0 reps")).toBeTruthy()
+  for (let rep = 0; rep < 12; rep++) await fireEvent.press(screen.getByLabelText("More reps"))
+  await fireEvent.press(screen.getByText("Done set"))
+  const saved = jest.mocked(writeSessionDraft).mock.calls.at(-1)![0]
+  expect(saved.logged[0]!.slice(0, 2).map((set) => set?.reps)).toEqual([0, 12])
+  await screen.unmount()
+
+  jest.mocked(readSessionDraft).mockResolvedValue(saved)
+  const relaunched = await render(view())
+  await fireEvent.press(await relaunched.findByText("New cycle"))
+  expect(await relaunched.findByText(new RegExp(`^Set 1 of`))).toBeTruthy()
+  expect(relaunched.getByLabelText("0 reps")).toBeTruthy()
+  await relaunched.unmount()
   queryClient.clear()
 })
 
@@ -593,13 +624,13 @@ async function openWatchWorkout() {
 const watchLive = { id: "from-watch", pos: 0, reps: 0, auto: true, counted: 0, edits: 0 }
 
 test("follows the reps the watch counts, and keeps a count changed here", async () => {
-  const { screen, first, close } = await openWatchWorkout()
+  const { screen, close } = await openWatchWorkout()
   expect(screen.getByText("HUAWEI WATCH 5")).toBeTruthy()
   const live = { ...watchLive, manual: false }
 
-  // Every set starts at 0 on the watch: the target stays unless it counts from the wrist.
+  // A watch that is not counting from the wrist is not the source of the count.
   await act(async () => useWatchStore.setState({ live: { ...live, auto: false } }))
-  expect(screen.getByLabelText(`${first.reps} reps`)).toBeTruthy()
+  expect(screen.getByLabelText("0 reps")).toBeTruthy()
   expect(screen.queryByLabelText("Live from your watch")).toBeNull()
   await act(async () => useWatchStore.setState({ live }))
   expect(screen.getByLabelText("0 reps")).toBeTruthy()

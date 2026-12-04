@@ -37,6 +37,8 @@ test(
     if (await maybeVisible(backToBack, 3000)) await tapAcrossModal(backToBack)
 
     await waitVisible(byText(screen, "Done set"), 30000)
+    // A set starts at 0, so count a rep before logging it.
+    await byText(screen, "More reps").tap()
     await byText(screen, "Done set").tap()
     await waitVisible(byText(screen, "Skip rest"), 10000)
     await byText(screen, "Skip rest").tap()
