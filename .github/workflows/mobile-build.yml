@@ -33,13 +33,15 @@ env:
   EXPO_NO_TELEMETRY: "1"
   EXPO_NONINTERACTIVE: "1"
   APP_NAME: VoocHealth # must match "name" in app.json
-  EXPO_PUBLIC_POSTHOG_HOST: ${{ vars.EXPO_PUBLIC_POSTHOG_HOST }}
-  EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ vars.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN }}
 
 jobs:
   build:
     name: Release ${{ matrix.platform }}
     if: ${{ !inputs.e2e }}
+    # Release builds only: the E2E APK is built without analytics.
+    env:
+      EXPO_PUBLIC_POSTHOG_HOST: ${{ vars.EXPO_PUBLIC_POSTHOG_HOST }}
+      EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ vars.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
@@ -197,9 +199,6 @@ jobs:
       EXPO_NONINTERACTIVE: "1"
       CI: "true"
       APK_DIR: apps/mobile/android/app/build/outputs/apk/release
-      # Test runs must not reach analytics.
-      EXPO_PUBLIC_POSTHOG_HOST: ""
-      EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN: ""
     defaults:
       run:
         shell: bash
