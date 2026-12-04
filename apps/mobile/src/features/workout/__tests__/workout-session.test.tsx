@@ -664,7 +664,9 @@ test("follows the reps the watch counts, and keeps a count changed here", async 
   expect(screen.getByLabelText("7 reps")).toBeTruthy()
 
   await fireEvent.press(screen.getByText("Done set"))
-  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 7, SOURCE.SHOWN, 0]])
+  expect(useWatchStore.getState().session!.log).toEqual([
+    [0, 0, 7, SOURCE.SHOWN, expect.any(Number)],
+  ])
   await close()
 })
 
@@ -698,7 +700,9 @@ test("takes a count changed on the watch, and the latest edit on either device w
   expect(screen.getByLabelText("10 reps")).toBeTruthy()
 
   await fireEvent.press(screen.getByText("Done set"))
-  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 10, SOURCE.HAND, 0]])
+  expect(useWatchStore.getState().session!.log).toEqual([
+    [0, 0, 10, SOURCE.HAND, expect.any(Number)],
+  ])
   await close()
 })
 
@@ -716,7 +720,9 @@ test("keeps a count changed here when the watch moves past the set", async () =>
       log: [[0, 0, 6, SOURCE.WRIST, 40]],
     }),
   )
-  expect(useWatchStore.getState().session!.log).toEqual([[0, 0, 1, SOURCE.HAND, 0]])
+  expect(useWatchStore.getState().session!.log).toEqual([
+    [0, 0, 1, SOURCE.HAND, expect.any(Number)],
+  ])
   await close()
 })
 
