@@ -1,0 +1,23 @@
+[project]
+name = "meal-detector"
+version = "0.1.0"
+description = "Finds food and drinks in a meal photo with two ONNX models"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy==2.4.4",
+    "onnxruntime==1.32.0",
+    "opencv-python-headless==5.1.0.95",
+    "fastapi==0.129.0",
+    "uvicorn==0.40.0",
+    "cachetools==8.0.5",
+]
+
+[dependency-groups]
+dev = ["httpx==0.28.1", "pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

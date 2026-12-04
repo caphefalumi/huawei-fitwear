@@ -2,13 +2,16 @@
 
 FOOD_API_KEY=... python server.py
 """
+import hashlib
 import os
 import secrets
 import sys
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
+from cachetools import TTLCache
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
@@ -16,13 +19,26 @@ from meal_detector import MealDetector, decode_image
 
 HERE = Path(__file__).parent
 MAX_BYTES = 8 * 1024 * 1024
+CACHE_SIZE = 256
+CACHE_TTL = 3600  # seconds
 
 
-def create_app(load_detector, api_key: str) -> FastAPI:
-    """load_detector() runs once at startup and returns an object with detect(image) and close()."""
+def create_app(
+    load_detector,
+    api_key: str,
+    cache_size: int = CACHE_SIZE,
+    cache_ttl: float = CACHE_TTL,
+    timer=time.monotonic,
+) -> FastAPI:
+    """load_detector() runs once at startup and returns an object with detect(image) and close().
+
+    Results are cached by the SHA-256 of the request body for cache_ttl seconds, least recently
+    used first when full. cache_size 0 turns the cache off. Only touched on the event loop.
+    """
     if not api_key:
         raise ValueError("FOOD_API_KEY must be set: the service is reachable from the internet")
     expected = f"Bearer {api_key}".encode()
+    cache = TTLCache(maxsize=cache_size, ttl=cache_ttl, timer=timer) if cache_size > 0 else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -47,11 +63,17 @@ def create_app(load_detector, api_key: str) -> FastAPI:
             body += chunk
             if len(body) > MAX_BYTES:
                 raise HTTPException(413, "Image too large")
+        digest = hashlib.sha256(body).digest()
+        if cache is not None and (hit := cache.get(digest)) is not None:
+            return hit
         try:
             image = await run_in_threadpool(decode_image, bytes(body))
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
-        return await run_in_threadpool(request.app.state.detector.detect, image)
+        result = await run_in_threadpool(request.app.state.detector.detect, image)
+        if cache is not None:
+            cache[digest] = result
+        return result
 
     return app
 
@@ -70,7 +92,12 @@ def load_models() -> MealDetector:
 if __name__ == "__main__":
     # Loopback by default, as cloudflared runs on the same machine. The container sets HOST.
     uvicorn.run(
-        create_app(load_models, os.environ.get("FOOD_API_KEY", "")),
+        create_app(
+            load_models,
+            os.environ.get("FOOD_API_KEY", ""),
+            int(os.environ.get("CACHE_SIZE", CACHE_SIZE)),
+            float(os.environ.get("CACHE_TTL", CACHE_TTL)),
+        ),
         host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "8000")),
     )

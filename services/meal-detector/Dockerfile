@@ -8,8 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DRINK_MODEL=/models/drink_model.onnx
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=ghcr.io/astral-sh/uv:0.11.6 /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock ./
+RUN UV_PROJECT_ENVIRONMENT=/usr/local uv sync --locked --no-dev --inexact --no-cache
 COPY meal_detector ./meal_detector
 COPY server.py .
 

@@ -40,6 +40,9 @@ export function SettingsScreen() {
         {developerMode ? (
           <MenuRow label="Developer options" onPress={() => router.push("/developer-options")} />
         ) : null}
+        {developerMode ? (
+          <MenuRow label="Network and logs" onPress={() => router.push("/developer-logs")} />
+        ) : null}
         {developerMode && developerFeatures.testError ? (
           <MenuRow
             label="Send test error"

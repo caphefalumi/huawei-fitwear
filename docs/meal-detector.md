@@ -27,15 +27,18 @@ cd services/meal-detector
 sha256sum *.onnx
 # 6e8ee58d4a05ee5a785dc5377727ab0835404a3c9c8d649acc9e37403ef018e9  food_model.onnx
 # c98918fd6ca50b62252293bb8e3ab4419f19bfccd951548315e2fb8636a3c5bc  drink_model.onnx
-python -m venv .venv
-. .venv/Scripts/activate        # PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-python -m pytest -q tests       # model tests are skipped without the .onnx files
-FOOD_API_KEY=<long random string> python server.py
+uv sync
+uv run pytest -q                # model tests are skipped without the .onnx files
+FOOD_API_KEY=<long random string> uv run server.py
 ```
 
 The server listens on `127.0.0.1:8000` only. `GET /health` is open; `POST /detect` takes the raw image bytes and
 needs `Authorization: Bearer $FOOD_API_KEY`.
+
+Results are kept in memory for `CACHE_TTL` seconds (default 3600), keyed by the SHA-256 of the request body, so the
+same image bytes are not processed twice within the hour. A re-encoded or re-taken photo is a different image.
+At most `CACHE_SIZE` results are kept (default 256, least recently used goes first); `0` turns the cache off.
+Restarting the server clears it.
 
 ## Run it in Docker
 

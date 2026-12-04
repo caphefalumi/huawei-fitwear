@@ -1,6 +1,7 @@
-import axios from "axios"
+import axios, { type AxiosResponse, type InternalAxiosRequestConfig } from "axios"
 
 import { env } from "@/config/env"
+import { formatBody, formatHeaders, recordNetwork } from "@/lib/dev/debug-log"
 
 export const API_BASE_URL = env.apiUrl
 
@@ -201,7 +202,52 @@ function retryAfterSeconds(details: unknown, header: unknown): number | undefine
     : undefined
 }
 
-apiClient.interceptors.response.use(undefined, (cause: unknown) => {
+const requestStartedAt = new WeakMap<object, number>()
+
+// Synchronous, like the bearer interceptor above: an async interceptor would defer the whole chain.
+apiClient.interceptors.request.use(
+  (config) => {
+    requestStartedAt.set(config, Date.now())
+    return config
+  },
+  undefined,
+  { synchronous: true },
+)
+
+function recordExchange(
+  config: InternalAxiosRequestConfig | undefined,
+  response?: AxiosResponse,
+  error?: string,
+) {
+  if (!config) return
+  const started = requestStartedAt.get(config)
+  recordNetwork({
+    method: (config.method ?? "get").toUpperCase(),
+    url: apiClient.getUri(config),
+    status: response?.status ?? null,
+    durationMs: started === undefined ? 0 : Date.now() - started,
+    requestHeaders: formatHeaders(config.headers),
+    requestBody: formatBody(config.data),
+    responseHeaders: formatHeaders(response?.headers),
+    responseBody: response ? formatBody(response.data) : null,
+    error,
+  })
+}
+
+apiClient.interceptors.response.use(
+  (response) => {
+    recordExchange(response.config, response)
+    return response
+  },
+  (cause: unknown) => {
+    if (axios.isAxiosError(cause)) {
+      recordExchange(cause.config, cause.response, cause.message)
+    }
+    return handleApiFailure(cause)
+  },
+)
+
+function handleApiFailure(cause: unknown): Promise<never> {
   // Aborts are not connection failures and must remain recognizable to Query.
   if (axios.isCancel(cause)) return Promise.reject(cause)
   if (!axios.isAxiosError(cause)) return Promise.reject(cause)
@@ -241,7 +287,7 @@ apiClient.interceptors.response.use(undefined, (cause: unknown) => {
     )
   }
   return Promise.reject(new ApiError("The request could not be sent.", 0, "REQUEST_ERROR"))
-})
+}
 
 export function setApiToken(token: string | null) {
   apiToken = token

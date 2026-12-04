@@ -19,9 +19,11 @@ import { MealsProvider } from "@/features/meals"
 import { WatchBridge } from "@/features/watch"
 import { KeepSettings, PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
 import { posthog } from "@/lib/analytics/posthog"
+import { captureConsole } from "@/lib/dev/debug-log"
 import { queryClient } from "@/lib/query/client"
 
 SplashScreen.preventAutoHideAsync()
+captureConsole()
 
 function ScreenTracker() {
   const pathname = usePathname()
@@ -87,6 +89,7 @@ function RootNavigator() {
           <Stack.Screen name="(settings)/settings" />
           <Stack.Screen name="(settings)/third-party-services" />
           <Stack.Screen name="(settings)/developer-options" />
+          <Stack.Screen name="(settings)/developer-logs" />
           <Stack.Screen name="(details)/nutrition" />
           <Stack.Screen name="(details)/progress" />
           <Stack.Screen name="(modals)/capture" options={modalOptions} />
