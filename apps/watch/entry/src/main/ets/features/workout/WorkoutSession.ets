@@ -426,8 +426,10 @@ export class WorkoutSession {
         this.finish(complete ? WorkoutStatus.DONE : WorkoutStatus.ENDED_EARLY, shared.end || now);
         this.leftOnPhone = !complete && shared.status === 'left';
       }
-    } else if (this.status === WorkoutStatus.ACTIVE) {
+    } else if (this.status !== WorkoutStatus.IDLE) {
+      // Saved or discarded on the phone: nothing is left to continue or to summarise.
       this.finish(WorkoutStatus.IDLE, now);
+      this.leftOnPhone = false;
     }
     return true;
   }
