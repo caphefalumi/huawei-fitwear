@@ -1018,7 +1018,7 @@ function ActiveSession({
     else if (watchCount.reps) watchCaption = "Counted from your wrist"
     else watchCaption = "Start moving. Your watch counts each rep."
   }
-  const ringSize = Math.min(196, Math.max(132, width - 204))
+  const ringSize = Math.min(232, Math.max(132, width - 204))
   const lastItem = lastDone ? routine.exercises[lastDone.index] : undefined
   const lastValue = lastDone ? logged[lastDone.index]?.[lastDone.set] : undefined
 
@@ -1205,7 +1205,11 @@ function ActiveSession({
       </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
         {}
-        <Animated.View key={phase} entering={FadeIn.duration(Motion.duration.base)}>
+        <Animated.View
+          key={phase}
+          style={styles.phase}
+          entering={FadeIn.duration(Motion.duration.base)}
+        >
           {phase === "rest" ? restView : setView}
         </Animated.View>
       </ScrollView>
@@ -1279,9 +1283,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scroll: {
+    flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 24,
+    paddingVertical: 16,
+  },
+  phase: {
+    flexGrow: 1,
     gap: 16,
   },
   exerciseHead: {
@@ -1310,6 +1317,7 @@ const styles = StyleSheet.create({
     color: C.accent,
   },
   countCard: {
+    flexGrow: 1,
     padding: 16,
     gap: 12,
   },
@@ -1326,6 +1334,7 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   countRow: {
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1403,6 +1412,8 @@ const styles = StyleSheet.create({
     color: C.textMuted,
   },
   restHero: {
+    flexGrow: 1,
+    justifyContent: "center",
     alignItems: "center",
     gap: 20,
     paddingTop: 12,
