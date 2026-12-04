@@ -544,6 +544,18 @@ export default function workoutSessionTest() {
       expect(watch.leftOnPhone).assertFalse();
       expect(watch.isClosed).assertTrue();
     });
+
+    it('asks the phone to save a finished workout, and waits for its closed', 0, () => {
+      const watch = started();
+      watch.end(5000);
+      watch.requestSave();
+      const asked = watch.shared(6000) as SharedSession;
+      expect(asked.status).assertEqual('saved');
+      watch.applyShared(asked, 6000);
+      expect(watch.status).assertEqual(WorkoutStatus.ENDED_EARLY);
+      watch.applyShared({ ...asked, rev: asked.rev + 1, status: 'closed', end: 7000 }, 7000);
+      expect(watch.status).assertEqual(WorkoutStatus.IDLE);
+    });
   });
 
   describe('FoodDay', () => {

@@ -603,7 +603,10 @@ struct HomePage {
     SummaryView({
       session: this.session,
       connected: this.link.state === LinkState.CONNECTED,
-      onDone: () => this.dismissSummary(),
+      onDone: () => {
+        this.session.requestSave();
+        this.dismissSummary();
+      },
       onContinue: () => this.reopenWorkout(),
     });
   }

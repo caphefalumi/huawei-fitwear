@@ -108,6 +108,8 @@ export const formatClock = (totalSeconds: number) => {
 
 const unitLabel = (exercise: RoutineExercise, value: number) =>
   exercise.unit === "seconds" ? `${value}s` : `${value} reps`
+// Done on the watch ("saved") and a finished workout both show the summary here.
+const finishedOnWatch = (status: string) => status === "done" || status === "saved"
 const average = (values: number[]) =>
   Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
 
@@ -258,7 +260,11 @@ function ActiveSession({
   const [resumePrompt, setResumePrompt] = useState(!fromWatch && (adopted ? unfinished : canResume))
 
   const [phase, setPhase] = useState<Phase>(() =>
-    adopted?.session.status === "done" ? "summary" : adopted?.session.rest ? "rest" : "set",
+    adopted && finishedOnWatch(adopted.session.status)
+      ? "summary"
+      : adopted?.session.rest
+        ? "rest"
+        : "set",
   )
   const [position, setPosition] = useState(() => adopted?.session.pos ?? 0)
   const [skipped, setSkipped] = useState<number[]>(() => adopted?.session.skip ?? [])
@@ -431,7 +437,7 @@ function ActiveSession({
     )
     setRestEndsAt(restEnd)
     setNow(Date.now())
-    if (session.status === "done") {
+    if (finishedOnWatch(session.status)) {
       setFinishedAt(session.end || Date.now())
       setPhase("summary")
     } else {
@@ -846,6 +852,15 @@ function ActiveSession({
     if (fromWatch === "1") router.back()
     else router.dismissTo("/workout")
   }
+
+  // Done on the watch saves the workout here, as Save does; the close sends `closed` back to the watch.
+  const savedOnWatch = useWatchStore((state) => state.session?.status === "saved")
+  const saveFromWatch = useEffectEvent(() => {
+    void close()
+  })
+  useEffect(() => {
+    if (savedOnWatch) saveFromWatch()
+  }, [savedOnWatch])
 
   if (resumePrompt)
     return (

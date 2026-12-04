@@ -181,7 +181,7 @@ export function sessionSlots(exercises: PlanExercise[]): Slot[] {
   return slots;
 }
 
-const STATUSES: string[] = ['active', 'done', 'closed', 'left'];
+const STATUSES: string[] = ['active', 'done', 'closed', 'left', 'saved'];
 
 /** Zeros and empty values are left out of protobuf, as proto3 does; protobuf.js writes any set. */
 function count(value: number): number | undefined {

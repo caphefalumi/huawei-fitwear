@@ -333,7 +333,7 @@ describe("protobuf", () => {
     expect(read(bytes({}))).toBeUndefined()
     const valid = { id: "one", revision: 1, planName: "Push", status: 1, startedAtMs: AT }
     expect(read(bytes({ session: { ...valid, status: 0 } }))).toBeUndefined()
-    expect(read(bytes({ session: { ...valid, status: 5 as never } }))).toBeUndefined()
+    expect(read(bytes({ session: { ...valid, status: 6 as never } }))).toBeUndefined()
     expect(read(bytes({ session: { ...valid, finishedSets: [0, 0] } }))).toBeUndefined()
     expect(read(bytes({ session: { ...valid, id: "" } }))).toBeUndefined()
     expect(read(bytes({ session: valid }))).toMatchObject({ t: "session" })
@@ -345,6 +345,22 @@ describe("protobuf", () => {
       t: "session",
       session: { status: "left" },
     })
+  })
+
+  test("carries a workout the wearer saved on the watch", () => {
+    const valid = { id: "one", revision: 1, planName: "Push", status: 5, startedAtMs: AT }
+    expect(read(bytes({ session: valid }))).toMatchObject({
+      t: "session",
+      session: { status: "saved" },
+    })
+  })
+
+  test("a saved workout from the watch wins over the phone's finished copy, and closed stays", () => {
+    const phone: SharedSession = { ...protoSession, status: "done", rev: 2 }
+    const saved: SharedSession = { ...protoSession, status: "saved", rev: 3 }
+    expect(mergeSessions(phone, saved).session.status).toBe("saved")
+    const closed: SharedSession = { ...protoSession, status: "closed", rev: 2 }
+    expect(mergeSessions(closed, saved).session.status).toBe("closed")
   })
 
   test("splits long messages into frames and puts them back together", () => {
