@@ -21,9 +21,15 @@ const { Envelope } = voochealth.watch.v1
  * Envelopes in hex, written and read the same way by the watch's protocol test.
  * 1764320000000 needs more than 32 bits.
  */
-const HELLO_HEX = "0a170809120270311a0fc49069e1bb876e2074686fe1baa169"
-const WELCOME_HEX = "120c080910011a026b3122027731"
-const REFUSED_HEX = "1208080922027731" + "2801"
+const HELLO_HEX = "0a17080a120270311a0fc49069e1bb876e2074686fe1baa169"
+// The first hello of a link, committing to the key of KEY_HEX; the welcome that answers it.
+const OPENING_HEX =
+  "0a29080a120270311a0fc49069e1bb876e2074686fe1baa16922105737958cc7d7b90f705609c55af8691e"
+const WELCOME_KEY_HEX =
+  "1228080a220277313220493e82fc74464a59268817623d2053c5eb8e2cc4a988b4fee179ec6b010d531d"
+const KEY_HEX = "4a220a2007a37cbc142093c8b755dc1b10e86cb426374ad16aa853ed0bdfc0b2b86d1c7c"
+const WELCOME_HEX = "120c080a10011a026b3122027731"
+const REFUSED_HEX = "1208080a22027731" + "2801"
 const PLAN_HEX =
   "1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c"
 const SESSION_HEX = "221f0a036f6e6510021a045075736820012880f0aacdac3338014a05000008011e"
@@ -76,7 +82,7 @@ beforeEach(() => {
 
 test("reads the watch's welcome and ignores junk", () => {
   const read = (text: string) => new FrameAssembler().push(text)
-  const welcome = { t: "welcome", v: 9, ok: true, watch: "w1" } as const
+  const welcome = { t: "welcome", v: 10, ok: true, watch: "w1" } as const
   expect(read(frame(WELCOME_HEX))).toEqual({ ...welcome, key: "k1" })
   expect(read(frame(REFUSED_HEX))).toEqual({ ...welcome, ok: false, refused: "paired-elsewhere" })
   // A key too long to be one counts as no plan held.
@@ -300,8 +306,12 @@ describe("protobuf", () => {
     "#1.0.1#" + String.fromCharCode(...Envelope.encode(envelope).finish())
 
   test("writes exactly what the watch's test reads", () => {
-    const hello: SyncMessage = { t: "hello", v: 9, phone: "p1", name: "Điện thoại" }
+    const hello: SyncMessage = { t: "hello", v: 10, phone: "p1", name: "Điện thoại" }
     expect(proto(hello, 1)).toEqual([frame(HELLO_HEX)])
+    const commit = Uint8Array.from(Buffer.from("5737958cc7d7b90f705609c55af8691e", "hex"))
+    expect(proto({ ...hello, commit }, 1)).toEqual([frame(OPENING_HEX)])
+    const pub = Uint8Array.from(Buffer.from(KEY_HEX.slice(8), "hex"))
+    expect(proto({ t: "key", pub }, 2)).toEqual([frame(KEY_HEX, 2)])
     const plan = toWirePlan(routine)
     expect(proto({ t: "plan", plan, key: "k1" }, 8)).toEqual([frame(PLAN_HEX, 8)])
     expect(proto({ t: "session", session: protoSession }, 9)).toEqual([frame(SESSION_HEX, 9)])
@@ -314,6 +324,16 @@ describe("protobuf", () => {
   })
 
   test("reads what the watch writes", () => {
+    const watchPub = Uint8Array.from(Buffer.from(WELCOME_KEY_HEX.slice(20), "hex"))
+    expect(read(frame(WELCOME_KEY_HEX))).toEqual({
+      t: "welcome",
+      v: 10,
+      ok: false,
+      watch: "w1",
+      pub: watchPub,
+    })
+    // A key that is not 32 bytes cannot be used, so the welcome is dropped.
+    expect(read(frame(WELCOME_KEY_HEX.replace("3220", "321f").slice(0, -2)))).toBeUndefined()
     expect(read(frame(SESSION_HEX))).toEqual({ t: "session", session: protoSession })
     expect(read(frame(FOOD_HEX))).toEqual({
       t: "food",

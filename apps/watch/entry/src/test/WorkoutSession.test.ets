@@ -70,9 +70,15 @@ const SUPERSET: WorkoutPlan = {
  * than 32 bits.
  */
 const AT: number = 1764320000000;
-const HELLO_HEX: string = '0a170809120270311a0fc49069e1bb876e2074686fe1baa169';
-const WELCOME_HEX: string = '120c080910011a026b3122027731';
-const REFUSED_HEX: string = '12080809220277312801';
+const HELLO_HEX: string = '0a17080a120270311a0fc49069e1bb876e2074686fe1baa169';
+// The first hello of a link, committing to the key of KEY_HEX; the welcome that answers it.
+const OPENING_HEX: string =
+  '0a29080a120270311a0fc49069e1bb876e2074686fe1baa16922105737958cc7d7b90f705609c55af8691e';
+const WELCOME_KEY_HEX: string =
+  '1228080a220277313220493e82fc74464a59268817623d2053c5eb8e2cc4a988b4fee179ec6b010d531d';
+const KEY_HEX: string = '4a220a2007a37cbc142093c8b755dc1b10e86cb426374ad16aa853ed0bdfc0b2b86d1c7c';
+const WELCOME_HEX: string = '120c080a10011a026b3122027731';
+const REFUSED_HEX: string = '1208080a220277312801';
 const PLAN_HEX: string =
   '1a300a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c';
 const SESSION_HEX: string = '221f0a036f6e6510021a045075736820012880f0aacdac3338014a05000008011e';
@@ -89,6 +95,22 @@ function frame(hex: string, id: number = 1): string {
   let out = `#${id}.0.1#`;
   for (let index = 0; index < hex.length; index += 2) {
     out += String.fromCharCode(parseInt(hex.slice(index, index + 2), 16));
+  }
+  return out;
+}
+
+function hexBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let index = 0; index < out.length; index++) {
+    out[index] = parseInt(hex.slice(index * 2, index * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesHex(bytes: Uint8Array): string {
+  let out = '';
+  for (let index = 0; index < bytes.length; index++) {
+    out += (bytes[index] < 16 ? '0' : '') + bytes[index].toString(16);
   }
   return out;
 }
@@ -340,16 +362,24 @@ export default function workoutSessionTest() {
         manual: true,
       };
       const proto = (message: SyncMessage, id: number): string => encodeFrames(message, 180, id)[0];
-      const welcome: SyncMessage = { t: 'welcome', v: 9, ok: true, key: 'k1', watch: 'w1' };
+      const welcome: SyncMessage = { t: 'welcome', v: 10, ok: true, key: 'k1', watch: 'w1' };
       expect(proto(welcome, 1)).assertEqual(frame(WELCOME_HEX));
       const refused: SyncMessage = {
         t: 'welcome',
-        v: 9,
+        v: 10,
         ok: false,
         watch: 'w1',
         refused: 'paired-elsewhere',
       };
       expect(proto(refused, 2)).assertEqual(frame(REFUSED_HEX, 2));
+      const withKey: SyncMessage = {
+        t: 'welcome',
+        v: 10,
+        ok: false,
+        watch: 'w1',
+        pub: hexBytes(WELCOME_KEY_HEX.slice(20)),
+      };
+      expect(proto(withKey, 3)).assertEqual(frame(WELCOME_KEY_HEX, 3));
       expect(proto({ t: 'session', session: session }, 9)).assertEqual(frame(SESSION_HEX, 9));
       expect(proto({ t: 'food', logs: [log] }, 11)).assertEqual(frame(FOOD_HEX, 11));
       expect(proto({ t: 'reps', live: live }, 12)).assertEqual(frame(REPS_HEX, 12));
@@ -358,9 +388,22 @@ export default function workoutSessionTest() {
 
     it('reads the protobuf the phone writes, and rejects broken bytes', 0, () => {
       const hello = new FrameAssembler().push(frame(HELLO_HEX), MAX_HELLO_CHARS);
-      expect(hello?.v).assertEqual(9);
+      expect(hello?.v).assertEqual(10);
       expect(hello?.phone).assertEqual('p1');
       expect(hello?.name).assertEqual('Điện thoại');
+      expect((hello?.commit as Uint8Array).length).assertEqual(0);
+      const opening = new FrameAssembler().push(frame(OPENING_HEX), MAX_HELLO_CHARS);
+      expect(opening?.t).assertEqual('hello');
+      expect(bytesHex(opening?.commit as Uint8Array)).assertEqual(
+        '5737958cc7d7b90f705609c55af8691e',
+      );
+      const key = new FrameAssembler().push(frame(KEY_HEX), MAX_HELLO_CHARS);
+      expect(key?.t).assertEqual('key');
+      expect(bytesHex(key?.pub as Uint8Array)).assertEqual(KEY_HEX.slice(8));
+      // A key of the wrong size is of no use.
+      expect(
+        new FrameAssembler().push(frame(KEY_HEX.replace('0a20', '0a1f').slice(0, -2))),
+      ).assertUndefined();
       const plan = new FrameAssembler().push(frame(PLAN_HEX));
       const exercise = (plan?.plan as WorkoutPlan).exercises[0];
       expect(exercise.name).assertEqual('Bench press');

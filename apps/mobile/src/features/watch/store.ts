@@ -22,6 +22,8 @@ export type LocalSession = Omit<SharedSession, "rev" | "rest"> & {
 type WatchState = {
   status: WatchStatus
   error: string | null
+  /** Six digits the wearer compares with the watch's while the status is "approval". */
+  code: string
   session: SharedSession | null
   restEndsAt: number
   /** ID of the workout the watch last changed; empty if it has not touched one. */
@@ -48,6 +50,7 @@ const closedIds = new Set<string>()
 export const useWatchStore = create<WatchState>((set, get) => ({
   status: "off",
   error: null,
+  code: "",
   session: null,
   restEndsAt: 0,
   watchSessionId: "",

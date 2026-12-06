@@ -13,8 +13,13 @@ export function useWatchStatus() {
   const enabled = usePairing((state) => state.enabled)
   const status = useWatchStore((state) => state.status)
   const error = useWatchStore((state) => state.error)
+  const code = useWatchStore((state) => state.code)
   const name = usePairing((state) => state.name)
-  const label = enabled ? LABELS[status] : "Not set up"
+  const label = !enabled
+    ? "Not set up"
+    : status === "approval" && code
+      ? `Allow on watch if it shows ${code.slice(0, 3)} ${code.slice(3)}`
+      : LABELS[status]
   return {
     enabled,
     status,

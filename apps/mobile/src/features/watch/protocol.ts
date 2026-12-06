@@ -4,6 +4,7 @@
  * Mirrors apps/watch/entry/src/main/ets/features/link/SyncProtocol.ets — change both together.
  */
 
+import { KEY_BYTES, SEALED } from "./secure-link"
 import { voochealth } from "./sync-proto"
 
 const { Envelope, ExerciseUnit, SessionStatus } = voochealth.watch.v1
@@ -11,7 +12,7 @@ const { Envelope, ExerciseUnit, SessionStatus } = voochealth.watch.v1
 /**
  * What both apps must run: the phone says it in its hello, the watch in its welcome. Raise it in both apps when one can no longer read the other.
  */
-export const SYNC_VERSION = 9
+export const SYNC_VERSION = 10
 const MAX_MESSAGE_CHARS = 16000
 const MAX_EXERCISES = 30
 const MAX_SETS = 20
@@ -104,12 +105,24 @@ export type WireFoodLog = { id: string; ref: string; owner: string; at: number }
 export type Refused = "paired-elsewhere" | "unpaired"
 
 export type SyncMessage =
-  | { t: "hello"; v: number; phone: string; name?: string }
+  /** `commit` commits to the phone's public key in the first hello of a link; a sealed one has none. */
+  | { t: "hello"; v: number; phone: string; name?: string; commit?: Uint8Array }
   /**
    * `v` is the watch's SYNC_VERSION. `key` names the plan it holds, if any, and `watch` is its ID.
-   * `refused` says why the wearer will not be asked about this phone.
+   * `refused` says why the wearer will not be asked about this phone. `pub` is the watch's public
+   * key, in the welcome that answers a first hello and only there.
    */
-  | { t: "welcome"; v: number; ok: boolean; key?: string; watch?: string; refused?: Refused }
+  | {
+      t: "welcome"
+      v: number
+      ok: boolean
+      key?: string
+      watch?: string
+      refused?: Refused
+      pub?: Uint8Array
+    }
+  /** The phone's public key, revealed after the watch's welcome. */
+  | { t: "key"; pub: Uint8Array }
   /** `key` is the plan's ID from `planKey`, which the watch names in its next welcome. */
   | { t: "plan"; plan: WirePlan; key: string }
   | { t: "session"; session: SharedSession }
@@ -146,6 +159,7 @@ function entries(flat: number[]) {
 
 /** proto3 leaves out zeros and empty values, but protobuf.js writes every field that is set. */
 function lean<T>(value: T): T {
+  if (value instanceof Uint8Array) return value
   if (Array.isArray(value)) return value.map(lean) as T
   if (typeof value !== "object" || value === null) return value
   const kept = Object.entries(value).filter(
@@ -158,7 +172,16 @@ function lean<T>(value: T): T {
 function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
   switch (message.t) {
     case "hello":
-      return { hello: { syncVersion: message.v, phoneId: message.phone, phoneName: message.name } }
+      return {
+        hello: {
+          syncVersion: message.v,
+          phoneId: message.phone,
+          phoneName: message.name,
+          keyCommit: message.commit,
+        },
+      }
+    case "key":
+      return { key: { publicKey: message.pub } }
     case "welcome":
       return {
         welcome: {
@@ -167,6 +190,7 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
           planKey: message.key,
           watchId: message.watch,
           refusal: REFUSALS.indexOf(message.refused),
+          publicKey: message.pub,
         },
       }
     case "plan": {
@@ -259,7 +283,7 @@ function fromProto(bytes: string): SyncMessage | undefined {
   // The phone only ever receives these. Decoded fields left out read as zero or empty.
   const welcome = envelope.welcome as voochealth.watch.v1.Welcome | null
   if (welcome) {
-    const { syncVersion, accepted, planKey: key, watchId: watch } = welcome
+    const { syncVersion, accepted, planKey: key, watchId: watch, publicKey: pub } = welcome
     const refused = REFUSALS[welcome.refusal]
     return {
       t: "welcome",
@@ -268,8 +292,11 @@ function fromProto(bytes: string): SyncMessage | undefined {
       ...(key ? { key } : {}),
       ...(watch ? { watch } : {}),
       ...(refused ? { refused } : {}),
+      ...(pub.length ? { pub: Uint8Array.from(pub) } : {}),
     }
   }
+  const key = envelope.key as voochealth.watch.v1.Key | null
+  if (key) return { t: "key", pub: Uint8Array.from(key.publicKey) }
   const session = envelope.session as voochealth.watch.v1.Session | null
   if (session) {
     return {
@@ -310,9 +337,18 @@ function fromProto(bytes: string): SyncMessage | undefined {
   return ack ? { t: "ack", id: ack.frameId } : undefined
 }
 
+/** The message as protobuf bytes, one per character. */
+export function encodeBody(message: SyncMessage): string {
+  return toProto(toEnvelope(message))
+}
+
 /** Splits a message into frames "#id.index.total#bytes" of at most `maxBytes`, one per byte. */
 export function encodeFrames(message: SyncMessage, maxBytes: number, id: number): string[] {
-  const body = toProto(toEnvelope(message))
+  return splitFrames(encodeBody(message), maxBytes, id)
+}
+
+/** Frames for a body that is protobuf, or sealed. */
+export function splitFrames(body: string, maxBytes: number, id: number): string[] {
   const size = Math.max(1, maxBytes - HEADER_CHARS)
   const total = Math.ceil(body.length / size)
   return Array.from(
@@ -324,9 +360,17 @@ export function encodeFrames(message: SyncMessage, maxBytes: number, id: number)
 export class FrameAssembler {
   /** Frame ID of the last message completed, so it can be acked. */
   lastId = -1
+  /** Whether the last message returned came sealed, as opposed to in the clear. */
+  lastSealed = false
   private id = -1
   private next = 0
   private text = ""
+
+  /**
+   * `open` unseals a sealed message, returning what was inside or undefined if it does not open.
+   * Without it, a sealed message is dropped.
+   */
+  constructor(private readonly open?: (sealed: string) => string | undefined) {}
 
   /** Returns the whole message once its last frame arrives. Anything else is dropped. */
   push(frame: string): SyncMessage | undefined {
@@ -352,7 +396,10 @@ export class FrameAssembler {
     if (this.next < Number(total)) return undefined
     this.lastId = this.id
     this.id = -1
-    return readMessage(this.text)
+    this.lastSealed = this.text.charCodeAt(0) === SEALED
+    if (!this.lastSealed) return readMessage(this.text)
+    const body = this.open?.(this.text)
+    return body === undefined ? undefined : readMessage(body)
   }
 }
 
@@ -422,13 +469,17 @@ function readMessage(bytes: string): SyncMessage | undefined {
   }
   if (message?.t === "welcome") {
     // An odd key counts as no plan held, an odd ID as none given.
-    const { key, watch, ...welcome } = message
+    const { key, watch, pub, ...welcome } = message
+    // A public key of the wrong size cannot be used, so the welcome is dropped.
+    if (pub && pub.length !== KEY_BYTES) return undefined
     return {
       ...welcome,
       ...(key && isText(key, 16) ? { key } : {}),
       ...(watch && isText(watch, 64) ? { watch } : {}),
+      ...(pub ? { pub } : {}),
     }
   }
+  if (message?.t === "key") return message.pub.length === KEY_BYTES ? message : undefined
   if (message?.t === "session") return isSession(message.session) ? message : undefined
   if (message?.t === "reps") return isLive(message.live) ? message : undefined
   if (message?.t === "ack") return isCount(message.id, 999) ? message : undefined

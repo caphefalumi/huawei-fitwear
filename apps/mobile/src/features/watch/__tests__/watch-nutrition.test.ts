@@ -1,17 +1,21 @@
 import * as SecureStore from "expo-secure-store"
 
 import type { WatchBleListener } from "@/features/ble"
+import { binaryToBytes, bytesToBinary } from "@/features/ble/utils/codec"
 import { fetchMeal, fetchMealSummary, writeMeal, type MealLog } from "@/features/meals"
 
 import { createWatchNutrition, favoritesFrom, mealTypeAt } from "../nutrition"
 import {
+  encodeBody,
   encodeFrames,
   FrameAssembler,
+  splitFrames,
   SYNC_VERSION,
   type SyncMessage,
   type WireDay,
   type WireFoodLog,
 } from "../protocol"
+import { establish, newKeyPair } from "../secure-link"
 import { resetWatchSession } from "../store"
 import { voochealth } from "../sync-proto"
 import { WatchLink, type WatchNutrition } from "../watch-link"
@@ -30,6 +34,10 @@ jest.mock("@/features/ble", () => ({
     mockClient.listener = listener
     return mockClient
   }),
+}))
+jest.mock("expo-crypto", () => ({
+  getRandomBytes: (length: number) => require("crypto").randomBytes(length),
+  randomUUID: () => "uuid",
 }))
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(),
@@ -249,23 +257,44 @@ test("sends the day on connecting, saves the watch's logs, then sends the new to
     }),
   }
   const link = new WatchLink("phone-1", sync)
-  const receive = async (message: SyncMessage) => {
-    for (const frame of encodeFrames(message, 2000, 1)) {
-      mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
-    }
-    await new Promise((resolve) => setImmediate(resolve))
+  const settle = () => new Promise((resolve) => setImmediate(resolve))
+  const keys = newKeyPair((length) => require("crypto").randomBytes(length))
+  let channel: ReturnType<typeof establish>
+  const deliver = (frames: string[]) => {
+    for (const frame of frames) mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
   }
+  const receive = async (message: SyncMessage) => {
+    const sealed = channel!.seal(binaryToBytes(encodeBody(message)))!
+    deliver(splitFrames(bytesToBinary(sealed), 2000, 1))
+    await settle()
+  }
+  // What the phone sent, as bodies; sealed ones are opened by a channel of their own.
+  const sentBodies = () => {
+    const opener = establish("watch", keys, phonePub!, undefined)!
+    return mockClient.sendFrame.mock.calls
+      .map(([frame]) => frame.slice(frame.indexOf("#", 1) + 1))
+      .map((body) =>
+        body.startsWith("") ? bytesToBinary(opener.open(binaryToBytes(body))!) : body,
+      )
+  }
+  let phonePub: Uint8Array | undefined
   const days = () =>
-    mockClient.sendFrame.mock.calls
-      .map(([frame]) => frame)
-      .filter((frame) => frame.startsWith("#"))
-      .map((frame) => frame.slice(frame.indexOf("#", 1) + 1))
+    sentBodies()
       .map((body) =>
         voochealth.watch.v1.Envelope.decode(Uint8Array.from(body, (char) => char.charCodeAt(0))),
       )
       .flatMap((envelope) => (envelope.day ? [envelope.day.kcalEaten] : []))
   link.start()
   mockClient.listener.onStatus("connected")
+  await settle()
+  deliver(encodeFrames({ t: "welcome", v: SYNC_VERSION, ok: false, pub: keys.pub }, 2000, 1))
+  await settle()
+  const reveal = mockClient.sendFrame.mock.calls
+    .map(([frame]) => new FrameAssembler().push(frame))
+    .find((message) => message?.t === "key")
+  if (reveal?.t !== "key") throw new Error("the phone sent no key")
+  phonePub = reveal.pub
+  channel = establish("watch", keys, phonePub, undefined)
 
   await receive({ t: "welcome", v: SYNC_VERSION, ok: true })
   await receive({ t: "food", logs: [log] })

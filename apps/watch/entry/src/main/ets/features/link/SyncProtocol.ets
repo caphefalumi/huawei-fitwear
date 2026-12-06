@@ -3,12 +3,13 @@
  * types here are the app's own, converted when frames are built and read.
  * Mirrors apps/mobile/src/features/watch/protocol.ts — change both together.
  */
+import { KEY_BYTES, COMMIT_BYTES, SEALED } from './SecureLink';
 import { voochealth } from './SyncProto';
 
 /**
  * What both apps must run: the phone says it in its hello, the watch in its welcome. Raise it in both apps when one can no longer read the other.
  */
-export const SYNC_VERSION: number = 9;
+export const SYNC_VERSION: number = 10;
 /** The most bytes read from a phone not yet allowed: enough for any hello. */
 export const MAX_HELLO_CHARS: number = 256;
 const MAX_MESSAGE_CHARS: number = 16000;
@@ -117,7 +118,7 @@ export interface FoodLog {
 }
 
 export interface SyncMessage {
-  /** 'hello', 'plan', 'day' (phone), 'welcome', 'food' (watch), 'reps' or 'session' (both). */
+  /** 'hello', 'key', 'plan', 'day' (phone), 'welcome', 'food' (watch), 'reps' or 'session' (both). */
   t: string;
   v?: number;
   phone?: string;
@@ -132,6 +133,12 @@ export interface SyncMessage {
   key?: string;
   watch?: string;
   refused?: string;
+  /**
+   * With 'hello': a commitment to the phone's public key, left out in a sealed hello. With 'key':
+   * the phone's public key. With 'welcome': the watch's, in the one that answers a first hello.
+   */
+  commit?: Uint8Array;
+  pub?: Uint8Array;
   session?: SharedSession;
   live?: LiveReps;
   day?: DayInfo;
@@ -207,6 +214,7 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope | undef
       planKey: text(message.key ?? ''),
       watchId: text(message.watch ?? ''),
       refusal: refusalOf(message.refused),
+      publicKey: message.pub,
     };
     const envelope: voochealth.watch.v1.IEnvelope = { welcome: welcome };
     return envelope;
@@ -321,7 +329,13 @@ function fromProto(bytes: string): SyncMessage | undefined {
       v: hello.syncVersion ?? 0,
       phone: hello.phoneId ?? '',
       name: hello.phoneName ?? '',
+      commit: hello.keyCommit ?? new Uint8Array(0),
     };
+    return message;
+  }
+  const key = envelope.key;
+  if (key) {
+    const message: SyncMessage = { t: 'key', pub: key.publicKey ?? new Uint8Array(0) };
     return message;
   }
   const plan = envelope.plan;
@@ -431,8 +445,17 @@ function fromProto(bytes: string): SyncMessage | undefined {
  * frames for a message the watch never sends.
  */
 export function encodeFrames(message: SyncMessage, maxBytes: number, id: number): string[] {
+  return splitFrames(encodeBody(message), maxBytes, id);
+}
+
+/** The message as protobuf bytes, one per character; empty for a message the watch never sends. */
+export function encodeBody(message: SyncMessage): string {
   const envelope = toEnvelope(message);
-  const body = envelope !== undefined ? toProto(envelope) : '';
+  return envelope !== undefined ? toProto(envelope) : '';
+}
+
+/** Frames for a body that is protobuf, or sealed. */
+export function splitFrames(body: string, maxBytes: number, id: number): string[] {
   const size = Math.max(1, maxBytes - HEADER_CHARS);
   const total = Math.ceil(body.length / size);
   const frames: string[] = [];
@@ -445,9 +468,20 @@ export function encodeFrames(message: SyncMessage, maxBytes: number, id: number)
 
 export class FrameAssembler {
   lastId: number = -1;
+  /** Whether the last message returned came sealed, as opposed to in the clear. */
+  lastSealed: boolean = false;
   private id: number = -1;
   private next: number = 0;
   private text: string = '';
+  private open: ((sealed: string) => string | undefined) | undefined = undefined;
+
+  /**
+   * `open` unseals a sealed message, returning what was inside or undefined if it does not open.
+   * Without it, a sealed message is dropped.
+   */
+  constructor(open?: (sealed: string) => string | undefined) {
+    this.open = open;
+  }
 
   push(frame: string, maxChars: number = MAX_MESSAGE_CHARS): SyncMessage | undefined {
     const headerEnd = frame.indexOf('#', 1);
@@ -469,7 +503,9 @@ export class FrameAssembler {
     }
     this.text += frame.slice(headerEnd + 1);
     this.next++;
-    if (this.text.length > maxChars) {
+    // The limit protects the decoder from strangers: a sealed message has proved who sent it.
+    const limit = this.text.charCodeAt(0) === SEALED ? MAX_MESSAGE_CHARS : maxChars;
+    if (this.text.length > limit) {
       this.id = -1;
       return undefined;
     }
@@ -478,7 +514,12 @@ export class FrameAssembler {
     }
     this.lastId = this.id;
     this.id = -1;
-    return readMessage(this.text);
+    this.lastSealed = this.text.charCodeAt(0) === SEALED;
+    if (!this.lastSealed) {
+      return readMessage(this.text);
+    }
+    const body = this.open !== undefined ? this.open(this.text) : undefined;
+    return body !== undefined ? readMessage(body) : undefined;
   }
 }
 
@@ -605,7 +646,15 @@ function readMessage(bytes: string): SyncMessage | undefined {
 /** The message if it is valid. May throw on a malformed one, so call it inside a try. */
 function checkMessage(message: SyncMessage): SyncMessage | undefined {
   if (message.t === 'hello') {
-    return isText(message.phone as string, 64) && message.phone !== '' ? message : undefined;
+    const commit = message.commit as Uint8Array;
+    return isText(message.phone as string, 64) &&
+      message.phone !== '' &&
+      (commit.length === 0 || commit.length === COMMIT_BYTES)
+      ? message
+      : undefined;
+  }
+  if (message.t === 'key') {
+    return (message.pub as Uint8Array).length === KEY_BYTES ? message : undefined;
   }
   if (message.t === 'plan') {
     return isPlan(message.plan as WorkoutPlan) && isText(message.key as string, 16)
