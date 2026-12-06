@@ -205,9 +205,9 @@ test(
     await byText(screen, "Add item").tap()
     await waitVisible(byText(screen, "Log meal"), 20000)
     await setOffline(ui, true)
-    // Offline the meal is kept on the phone, and the draft empties as it does after a save.
+    // Offline the meal is kept on the phone and the app returns Home, as after a save.
     await byText(screen, "Log meal").tap()
-    await scrollTo(screen, byText(screen, /^No items yet/), "down")
+    await waitVisible(byText(screen, /9,876 kcal logged today/), 20000)
     await setOffline(ui, false)
     // Starting again uploads what is waiting.
     await app.restart()

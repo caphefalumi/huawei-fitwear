@@ -116,7 +116,8 @@ test("1 browses exercises", tags, async ({ app, device, screen }) => {
 test("2 does a workout", tags, async ({ app, device, screen }) => {
   const ui = { app, device, screen }
   await openWorkout(ui)
-  await press(ui, /^(Current|Next) routine, /)
+  // Rest days have nothing to start, so skip to a routine that has exercises.
+  await press(ui, /^(Current|Next) routine, (?!Rest day)/)
   await waitVisible(byText(screen, "Start workout"), 20000)
   await shot(ui, "2a-routine")
   await press(ui, "Start workout")
