@@ -15,8 +15,7 @@ Not managed here: the Worker script, cron triggers, queue consumers and secrets.
 
 ```sh
 cd infra/terraform
-export CLOUDFLARE_API_TOKEN=...        # needs D1, KV, R2 and Queues edit permissions
-cp terraform.tfvars.example terraform.tfvars   # set account_id
+cp terraform.tfvars.example terraform.tfvars   # set account_id and cloudflare_api_token (D1, KV, R2, Queues edit)
 terraform init
 terraform plan
 terraform apply
@@ -26,7 +25,7 @@ State is stored in the R2 bucket `fitwear-terraform-state` (created with `wrangl
 
 ```sh
 export AWS_ACCESS_KEY_ID=<token id>
-export AWS_SECRET_ACCESS_KEY=$(printf %s "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)
+export AWS_SECRET_ACCESS_KEY=$(printf %s "<token value>" | sha256sum | cut -d' ' -f1)
 ```
 
 ## Existing resources

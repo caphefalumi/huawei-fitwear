@@ -30,3 +30,9 @@ variable "environments" {
     }
   }
 }
+
+variable "cloudflare_api_token" {
+  description = "API token with D1, KV, R2 and Queues edit permissions. Set it in terraform.tfvars (git-ignored)."
+  type        = string
+  sensitive   = true
+}
