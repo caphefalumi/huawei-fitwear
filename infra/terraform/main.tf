@@ -1,6 +1,3 @@
-# Data stores and queues the backend Worker binds to (apps/backend/wrangler.json).
-# The Worker code, cron triggers, queue consumers and secrets stay with `wrangler deploy`.
-
 resource "cloudflare_d1_database" "db" {
   for_each   = var.environments
   account_id = var.account_id

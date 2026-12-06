@@ -1,6 +1,3 @@
-# State lives in R2 (S3-compatible). The bucket is created outside Terraform, since it must exist first:
-#   bunx wrangler r2 bucket create fitwear-terraform-state
-# Credentials: set AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to an R2 API token's key pair.
 terraform {
   backend "s3" {
     bucket = "fitwear-terraform-state"
