@@ -3,27 +3,67 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BleGattServerListener, BleGattServerService } from '../ble/BleGattServerService';
 import { BackgroundLink } from './BackgroundLink';
 import {
+  Channel,
+  KeyPair,
+  bytesToHex,
+  establish,
+  hexToKey,
+  matchesCommitment,
+  newKeyPair,
+} from './SecureLink';
+import {
   DayInfo,
-  encodeFrames,
+  encodeBody,
   FoodLog,
   FrameAssembler,
   LiveReps,
   SharedSession,
   SyncMessage,
   MAX_HELLO_CHARS,
+  splitFrames,
   SYNC_VERSION,
   WorkoutPlan,
 } from './SyncProtocol';
+import { randomBytes } from './WatchRandom';
 
 const TAG: string = 'PhoneLink';
 const ACK_MS: number = 2000;
 const ACK_MAX_MS: number = 30000;
 const BLUETOOTH_DISABLED: number = 2900003;
+/** Handshakes kept while none has been proven; see `waiting`. */
+const MAX_WAITING: number = 3;
 
 interface Awaiting {
   id: number;
   due: number;
   tries: number;
+}
+
+/** A handshake a phone has started with its hello and not yet finished with its key. */
+class Handshake {
+  commit: Uint8Array;
+  phone: string;
+  name: string;
+  keys: KeyPair;
+
+  constructor(commit: Uint8Array, phone: string, name: string, keys: KeyPair) {
+    this.commit = commit;
+    this.phone = phone;
+    this.name = name;
+    this.keys = keys;
+  }
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let index = 0; index < a.length; index++) {
+    if (a[index] !== b[index]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export enum LinkState {
@@ -36,6 +76,9 @@ export enum LinkState {
 export interface PhoneLinkHandlers {
   allowedPhone: () => string;
   allowPhone: (phone: string, name: string) => void;
+  /** Hex of the secret shared with the allowed phone; empty if none was saved. */
+  pairKey: () => string;
+  savePairKey: (key: string) => void;
   watchId: () => string;
   onReady: () => void;
   planKey: () => string;
@@ -51,12 +94,26 @@ export interface PhoneLinkHandlers {
 export class PhoneLink {
   @Trace state: LinkState = LinkState.OFF;
   @Trace phoneName: string = '';
+  /** Six digits the wearer compares with the phone's while a phone waits to be allowed. */
+  @Trace code: string = '';
   /** Bluetooth was off when the link last tried to start; the next start tries again. */
   @Trace bluetoothOff: boolean = false;
   private handlers: PhoneLinkHandlers | undefined = undefined;
   private service: BleGattServerService | undefined = undefined;
   private readonly background: BackgroundLink = new BackgroundLink();
-  private assembler: FrameAssembler = new FrameAssembler();
+  private assembler: FrameAssembler = this.newAssembler();
+  /** Between a phone's hello and its key. */
+  private handshake: Handshake | undefined = undefined;
+  /** What this link is sealed with, once the phone has sealed a message that opens with it. */
+  private channel: Channel | undefined = undefined;
+  /**
+   * What the latest handshakes derived, newest first, until a phone proves it holds the keys of
+   * one by sealing a message that opens with it. Several are kept because anyone in range can
+   * start a handshake in a phone's name; the real phone's is among them.
+   */
+  private waiting: Channel[] = [];
+  /** The handshake whose code the wearer is asked about, so that Allow means that one. */
+  private asked: Channel | undefined = undefined;
   private deviceId: string = '';
   private pendingPhone: string = '';
   private messageId: number = 0;
@@ -97,6 +154,7 @@ export class PhoneLink {
     service?.stop();
     this.background.stop();
     this.forgetAcks();
+    this.forgetKeys();
     this.deviceId = '';
     this.pendingPhone = '';
     this.phoneName = '';
@@ -107,7 +165,7 @@ export class PhoneLink {
     if (this.state !== LinkState.APPROVAL) {
       return;
     }
-    this.accept(this.pendingPhone);
+    this.accept(this.pendingPhone, this.asked);
   }
 
   /**
@@ -121,13 +179,16 @@ export class PhoneLink {
     this.forgetAcks();
     this.phoneName = '';
     this.state = LinkState.SEARCHING;
+    // Sealed while the keys are still held: only this phone can read that it was unpaired.
     this.welcome(false, 'unpaired');
+    this.forgetKeys();
   }
 
   reject(): void {
     if (this.state === LinkState.APPROVAL) {
       this.pendingPhone = '';
       this.state = LinkState.SEARCHING;
+      this.forgetKeys();
     }
   }
 
@@ -149,23 +210,107 @@ export class PhoneLink {
     }
   }
 
-  private accept(phone: string): void {
+  /**
+   * `answer`: the keys of the handshake this answers, which the phone may not have proven yet.
+   * Without it, the link's own keys answer.
+   */
+  private accept(phone: string, answer?: Channel): void {
     this.handlers?.allowPhone(phone, this.phoneName);
+    // The wearer has just allowed a phone that had no key: both devices keep the one the code
+    // they were shown belongs to.
+    const allowed = answer ?? this.channel;
+    if (allowed && this.handlers && this.handlers.pairKey() === '') {
+      this.handlers.savePairKey(bytesToHex(allowed.pairKey));
+    }
+    this.asked = undefined;
+    this.code = '';
     this.pendingPhone = '';
     this.state = LinkState.CONNECTED;
-    this.welcome(true);
+    this.welcome(true, undefined, allowed);
     this.handlers?.onReady();
   }
 
-  private welcome(ok: boolean, refused?: string): void {
-    this.send({
+  /** A welcome in the clear: a refusal, or the watch's public key. Only these go unsealed. */
+  private welcomeInTheClear(pub: Uint8Array | undefined, refused: string | undefined): void {
+    const message: SyncMessage = {
+      t: 'welcome',
+      v: SYNC_VERSION,
+      ok: false,
+      key: '',
+      watch: this.handlers?.watchId() ?? '',
+      refused: refused,
+      pub: pub,
+    };
+    this.send(message, true);
+  }
+
+  private welcome(ok: boolean, refused?: string, answer?: Channel): void {
+    const message: SyncMessage = {
       t: 'welcome',
       v: SYNC_VERSION,
       ok: ok,
       key: ok ? (this.handlers?.planKey() ?? '') : '',
       watch: this.handlers?.watchId() ?? '',
       refused: refused,
-    });
+    };
+    this.send(message, false, answer);
+  }
+
+  private newAssembler(): FrameAssembler {
+    return new FrameAssembler((sealed: string): string | undefined => this.unseal(sealed));
+  }
+
+  private forgetKeys(): void {
+    this.handshake = undefined;
+    this.channel = undefined;
+    this.waiting = [];
+    this.asked = undefined;
+    this.code = '';
+  }
+
+  private bytesOf(text: string): Uint8Array {
+    const bytes = new Uint8Array(text.length);
+    for (let index = 0; index < text.length; index++) {
+      bytes[index] = text.charCodeAt(index);
+    }
+    return bytes;
+  }
+
+  private textOf(bytes: Uint8Array): string {
+    let text = '';
+    for (let index = 0; index < bytes.length; index++) {
+      text += String.fromCharCode(bytes[index]);
+    }
+    return text;
+  }
+
+  /**
+   * What a sealed message holds, if the link's keys or those of a handshake not yet proven open it.
+   * A message that opens with the link's own keys means the phone never took the new ones, so
+   * they are dropped; one that opens with a new set makes it the link's and drops the rest.
+   */
+  private unseal(sealed: string): string | undefined {
+    const bytes = this.bytesOf(sealed);
+    const body = this.channel?.open(bytes);
+    if (body !== undefined) {
+      this.waiting = [];
+      return this.textOf(body);
+    }
+    for (const candidate of this.waiting) {
+      const opened = candidate.open(bytes);
+      if (opened === undefined) {
+        continue;
+      }
+      // What was sent meanwhile may have gone with keys the phone did not hold.
+      const unsure = this.channel !== undefined || this.waiting.length > 1;
+      this.channel = candidate;
+      this.waiting = [];
+      if (unsure) {
+        this.handlers?.onReady();
+      }
+      return this.textOf(opened);
+    }
+    return undefined;
   }
 
   private onConnection(deviceId: string): void {
@@ -173,7 +318,8 @@ export class PhoneLink {
       return;
     }
     this.deviceId = deviceId;
-    this.assembler = new FrameAssembler();
+    this.assembler = this.newAssembler();
+    this.forgetKeys();
     this.forgetAcks();
     this.pendingPhone = '';
     this.phoneName = '';
@@ -183,36 +329,28 @@ export class PhoneLink {
   }
 
   private onFrame(text: string): void {
-    // A phone not yet allowed gets only as many bytes decoded as a hello takes: the watch's
-    // protobuf.js has no limit on how deeply nested the input may be.
-    const message =
-      this.state === LinkState.CONNECTED
-        ? this.assembler.push(text)
-        : this.assembler.push(text, MAX_HELLO_CHARS);
+    // Nothing is decoded in the clear but what a handshake takes, so a stranger's message is cut
+    // short: the watch's protobuf.js has no limit on how deeply nested the input may be.
+    const message = this.assembler.push(text, MAX_HELLO_CHARS);
     if (!message || !this.handlers) {
+      return;
+    }
+    if (!this.assembler.lastSealed) {
+      if (message.t === 'hello') {
+        this.onOpeningHello(message);
+      } else if (message.t === 'key') {
+        this.onKey(message);
+      }
       return;
     }
     // With the phone's own timing log, shows how long each message takes on the device.
     hilog.info(0x0000, TAG, 'got %{public}s', message.t);
     if (message.t === 'hello') {
+      // Sealed, so the phone holds keys of this link: a heartbeat, or a wearer still deciding.
       const phone = message.phone as string;
-      if (message.v !== SYNC_VERSION) {
-        // The welcome tells the phone which version this watch runs.
-        this.state = LinkState.SEARCHING;
-        this.welcome(false);
-        return;
-      }
-      this.phoneName = typeof message.name === 'string' ? message.name.slice(0, 40) : '';
-      const paired = this.handlers.allowedPhone();
-      if (phone === paired) {
+      if (this.state === LinkState.CONNECTED && phone === this.handlers.allowedPhone()) {
         this.accept(phone);
-      } else if (paired !== '') {
-        // Pairing with another phone starts with the wearer unpairing this one.
-        this.state = LinkState.SEARCHING;
-        this.welcome(false, 'paired-elsewhere');
-      } else {
-        this.pendingPhone = phone;
-        this.state = LinkState.APPROVAL;
+      } else if (this.state === LinkState.APPROVAL && phone === this.pendingPhone) {
         this.welcome(false);
       }
     } else if (this.state !== LinkState.CONNECTED) {
@@ -231,6 +369,71 @@ export class PhoneLink {
       this.handlers.onDay(message.day as DayInfo);
     } else if (message.t === 'reps') {
       this.handlers.onReps(message.live as LiveReps);
+    }
+  }
+
+  /**
+   * The first hello of a link, in the clear. It starts a handshake and changes nothing else, so a
+   * stranger's hello cannot disturb a link under way: the answer carries the watch's public key.
+   */
+  private onOpeningHello(message: SyncMessage): void {
+    const phone = message.phone as string;
+    const paired = this.handlers?.allowedPhone() ?? '';
+    if (message.v !== SYNC_VERSION) {
+      // The welcome tells the phone which version this watch runs.
+      this.welcomeInTheClear(undefined, undefined);
+      return;
+    }
+    if (paired !== '' && phone !== paired) {
+      // Pairing with another phone starts with the wearer unpairing this one.
+      this.welcomeInTheClear(undefined, 'paired-elsewhere');
+      return;
+    }
+    const commit = message.commit as Uint8Array;
+    if (commit.length === 0) {
+      return;
+    }
+    // A hello sent again until the answer arrives keeps the keys it was first answered with.
+    const open = this.handshake;
+    if (!open || open.phone !== phone || !sameBytes(open.commit, commit)) {
+      const name = typeof message.name === 'string' ? message.name.slice(0, 40) : '';
+      this.handshake = new Handshake(commit, phone, name, newKeyPair(randomBytes));
+    }
+    this.welcomeInTheClear(this.handshake?.keys.pub, undefined);
+  }
+
+  /** The phone revealed its key: the keys of this link follow, and the wearer is asked if need be. */
+  private onKey(message: SyncMessage): void {
+    const handshake = this.handshake;
+    const theirs = message.pub as Uint8Array;
+    if (!handshake || !this.handlers || !matchesCommitment(theirs, handshake.commit)) {
+      return;
+    }
+    const paired = this.handlers.allowedPhone();
+    if (paired !== '' && paired !== handshake.phone) {
+      return;
+    }
+    // A phone allowed before holds the secret saved then; without it, there is a new pairing.
+    const saved = paired === handshake.phone ? hexToKey(this.handlers.pairKey()) : undefined;
+    const channel = establish(true, handshake.keys, theirs, saved);
+    if (!channel) {
+      return;
+    }
+    this.handshake = undefined;
+    const newest: Channel[] = [channel];
+    for (const older of this.waiting) {
+      newest.push(older);
+    }
+    this.waiting = newest.slice(0, MAX_WAITING);
+    this.phoneName = handshake.name;
+    if (saved !== undefined) {
+      this.accept(handshake.phone, channel);
+    } else {
+      this.pendingPhone = handshake.phone;
+      this.asked = channel;
+      this.code = channel.code;
+      this.state = LinkState.APPROVAL;
+      this.welcome(false, undefined, channel);
     }
   }
 
@@ -301,14 +504,46 @@ export class PhoneLink {
     this.retryTries.clear();
   }
 
-  private send(message: SyncMessage): Promise<boolean> {
+  /**
+   * What goes on the air for a message: sealed with the newest keys, unless it is one of the two
+   * that open a handshake. undefined if there are no keys to seal with, or nothing to send.
+   */
+  private bodyOf(
+    message: SyncMessage,
+    inTheClear: boolean,
+    answer: Channel | undefined,
+  ): string | undefined {
+    const body = encodeBody(message);
+    if (body === '') {
+      return undefined;
+    }
+    if (inTheClear) {
+      return body;
+    }
+    // A link held before keeps carrying everything but the answer to a handshake, until the phone
+    // proves it holds the keys of one.
+    const channel = answer ?? this.channel ?? this.waiting[0];
+    const sealed = channel?.seal(this.bytesOf(body));
+    return sealed !== undefined ? this.textOf(sealed) : undefined;
+  }
+
+  private send(
+    message: SyncMessage,
+    inTheClear: boolean = false,
+    answer?: Channel,
+  ): Promise<boolean> {
     const service = this.service;
     if (!service) {
       return Promise.resolve(false);
     }
     this.messageId++;
     const id = this.messageId;
-    const frames = encodeFrames(message, service.getEffectiveMaxPayload(), id);
+    // Sealed here, in call order, so that the counters reach the phone in the order they were made.
+    const body = this.bodyOf(message, inTheClear, answer);
+    if (body === undefined) {
+      return Promise.resolve(false);
+    }
+    const frames = splitFrames(body, service.getEffectiveMaxPayload(), id);
     const sent = this.sending.then(async (): Promise<boolean> => {
       for (const frame of frames) {
         if (!(await service.sendFrame(frame))) {

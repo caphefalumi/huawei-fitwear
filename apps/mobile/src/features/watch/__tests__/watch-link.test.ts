@@ -1,17 +1,27 @@
 import * as SecureStore from "expo-secure-store"
 
 import type { WatchBleListener } from "@/features/ble"
+import {
+  base64ToBytes,
+  binaryToBytes,
+  bytesToBase64,
+  bytesToBinary,
+} from "@/features/ble/utils/codec"
 import type { Routine } from "@/features/workout"
 
 import { usePairing } from "../pairing.store"
 import {
+  encodeBody,
   encodeFrames,
+  FrameAssembler,
   planKey,
   type SharedSession,
+  splitFrames,
   type SyncMessage,
   SYNC_VERSION,
   type WireDay,
 } from "../protocol"
+import { Channel, establish, newKeyPair, type KeyPair } from "../secure-link"
 import { resetWatchSession, toWirePlan, useWatchStore } from "../store"
 import { voochealth } from "../sync-proto"
 import { reportSync } from "../telemetry"
@@ -39,6 +49,10 @@ jest.mock("../telemetry", () => ({
   ...jest.requireActual("../telemetry"),
   reportSync: jest.fn(),
 }))
+jest.mock("expo-crypto", () => ({
+  getRandomBytes: (length: number) => require("crypto").randomBytes(length),
+  randomUUID: () => "uuid",
+}))
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(async () => {}),
@@ -50,7 +64,8 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockClient.sendFrame.mockImplementation(async () => true)
   resetWatchSession()
-  usePairing.setState({ enabled: false, watchId: "" })
+  usePairing.setState({ enabled: false, watchId: "", pairKey: "" })
+  watch = undefined
 })
 afterEach(() => jest.useRealTimers())
 
@@ -68,6 +83,71 @@ const wireDay = (over: Partial<WireDay>): WireDay => ({
   ...over,
 })
 
+/**
+ * The watch's half of the handshake, for the phone under test to talk to. `pairKey` is what the
+ * watch holds for this phone, if it has been allowed before.
+ */
+type FakeWatch = { keys: KeyPair; pairKey?: Uint8Array; phonePub?: Uint8Array; channel?: Channel }
+let watch: FakeWatch | undefined
+
+const randomBytes = (length: number): Uint8Array => require("crypto").randomBytes(length)
+
+/** Whole messages the phone sent, by frame ID, as bytes one per character. */
+function bodies(): [number, string][] {
+  const texts = new Map<number, string>()
+  for (const [frame] of mockClient.sendFrame.mock.calls) {
+    const [id, index] = header(frame)
+    const body = frame.slice(frame.indexOf("#", 1) + 1)
+    texts.set(id!, (index === 0 ? "" : texts.get(id!)) + body)
+  }
+  return [...texts]
+}
+
+const SEALED_FIRST = ""
+
+/** Delivers frames from the watch, in the clear. */
+function plain(message: SyncMessage, id = 1) {
+  for (const frame of encodeFrames(message, 180, id)) {
+    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
+  }
+}
+
+/**
+ * Takes the watch through the handshake after the phone connected: its public key in the clear,
+ * then the phone's key arrives and both hold the channel. Does not welcome the phone.
+ */
+async function shake(pairKey?: Uint8Array, welcome: { watch?: string } = {}) {
+  await jest.advanceTimersByTimeAsync(0)
+  watch = { keys: newKeyPair(randomBytes), pairKey }
+  plain({ t: "welcome", v: SYNC_VERSION, ok: false, pub: watch.keys.pub, ...welcome })
+  await jest.advanceTimersByTimeAsync(0)
+  const key = bodies()
+    .filter(([, body]) => !body.startsWith(SEALED_FIRST))
+    .map(([id, body]) => new FrameAssembler().push(`#${id}.0.1#${body}`))
+    .find((message) => message?.t === "key")
+  if (key?.t !== "key") throw new Error("the phone sent no key")
+  watch.phonePub = key.pub
+  watch.channel = establish("watch", watch.keys, key.pub, pairKey)
+}
+
+/** Delivers a message from the watch, sealed. */
+function fromWatch(message: SyncMessage, id: number) {
+  const body = bytesToBinary(watch!.channel!.seal(binaryToBytes(encodeBody(message)))!)
+  for (const frame of splitFrames(body, 180, id)) {
+    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
+  }
+}
+
+/** Connects the phone, shakes hands and welcomes it. */
+async function connectWatch(welcome: { key?: string; watch?: string } = {}, pairKey?: Uint8Array) {
+  mockClient.listener.onStatus("connected")
+  // A watch that was allowed before holds the key the phone saved.
+  const saved = usePairing.getState().pairKey
+  await shake(pairKey ?? (saved ? base64ToBytes(saved) : undefined), { watch: welcome.watch })
+  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION, ...welcome }, 1)
+  await jest.advanceTimersByTimeAsync(0)
+}
+
 test("remembers the watch only after a connection works, and reconnects after a drop", async () => {
   usePairing.getState().setEnabled(true)
   expect(SecureStore.setItemAsync).not.toHaveBeenCalled()
@@ -75,10 +155,7 @@ test("remembers the watch only after a connection works, and reconnects after a 
   const link = new WatchLink("phone-1")
   link.start()
   expect(mockClient.connect).toHaveBeenCalledTimes(1)
-  mockClient.listener.onStatus("connected")
-  for (const frame of encodeFrames({ t: "welcome", v: SYNC_VERSION, ok: true }, 180, 1)) {
-    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
-  }
+  await connectWatch()
   expect(useWatchStore.getState().status).toBe("connected")
   expect(SecureStore.setItemAsync).toHaveBeenCalledWith("watch.enabled", "1")
 
@@ -150,20 +227,17 @@ test("reconnects quickly after a drop, and keeps the watch's name until it is fo
 test("keeps the watch's live count while connected and drops it with the link", async () => {
   const link = new WatchLink("phone-1")
   link.start()
-  const deliver = (message: Parameters<typeof encodeFrames>[0], id: number) => {
-    for (const frame of encodeFrames(message, 180, id)) {
-      mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
-    }
-  }
   const live = { id: "s1", pos: 0, reps: 4, auto: true, counted: 3, edits: 1, manual: true }
 
-  // Nothing is taken from a watch that has not been welcomed yet.
+  // Nothing is taken from a watch that has not been welcomed yet, in the clear or sealed.
   mockClient.listener.onStatus("connected")
-  deliver({ t: "reps", live }, 1)
+  plain({ t: "reps", live }, 1)
+  await shake()
+  fromWatch({ t: "reps", live }, 2)
   expect(useWatchStore.getState().live).toBeNull()
 
-  deliver({ t: "welcome", v: SYNC_VERSION, ok: true }, 2)
-  deliver({ t: "reps", live }, 3)
+  fromWatch({ t: "welcome", v: SYNC_VERSION, ok: true }, 3)
+  fromWatch({ t: "reps", live }, 4)
   expect(useWatchStore.getState().live).toEqual(live)
 
   mockClient.listener.onStatus("disconnected")
@@ -197,14 +271,17 @@ async function sendPlan(welcome: { key?: string } = {}) {
 
 const header = (frame: string) => /^#(\d+)\.(\d+)\.(\d+)#/.exec(frame)!.slice(1).map(Number)
 
+/** What the phone sent, sealed messages opened with the watch's keys. */
 function sent() {
-  const texts = new Map<number, string>()
-  for (const [frame] of mockClient.sendFrame.mock.calls) {
-    const [id, index] = header(frame)
-    const body = frame.slice(frame.indexOf("#", 1) + 1)
-    texts.set(id!, (index === 0 ? "" : texts.get(id!)) + body)
-  }
-  return [...texts].map(([id, body]) => {
+  // A new channel for each read, which takes the messages in the order they were sealed.
+  const receiver = watch?.phonePub && establish("watch", watch.keys, watch.phonePub, watch.pairKey)
+  return bodies().map(([id, original]) => {
+    let body = original
+    if (body.startsWith(SEALED_FIRST)) {
+      const opened = receiver && receiver.open(binaryToBytes(body))
+      if (!opened) throw new Error("a message the watch could not open")
+      body = bytesToBinary(opened)
+    }
     const envelope = Envelope.decode(Uint8Array.from(body, (char) => char.charCodeAt(0)))
     const fields = envelope as unknown as Record<string, any>
     const t: string = fields.payload
@@ -218,7 +295,8 @@ const idsOf = (t: string) => sentOf(t).map((message) => message.id)
 test("only the first frame of a message waits for the watch's answer", async () => {
   const link = await sendPlan()
 
-  const plan = mockClient.sendFrame.mock.calls.filter(([frame]) => header(frame)[0] === 2)
+  const planId = idsOf("plan")[0]
+  const plan = mockClient.sendFrame.mock.calls.filter(([frame]) => header(frame)[0] === planId)
   expect(plan.length).toBeGreaterThan(1)
   for (const [frame, answered] of mockClient.sendFrame.mock.calls) {
     expect(answered).toBe(header(frame)[1] === 0)
@@ -234,8 +312,9 @@ test("resends in small answered frames when the watch rejects the big ones", asy
   )
   const link = await sendPlan()
 
+  const planId = idsOf("plan")[0]
   const small = mockClient.sendFrame.mock.calls.filter(
-    ([frame]) => header(frame)[0] === 2 && frame.length <= 20,
+    ([frame]) => header(frame)[0] === planId && frame.length <= 20,
   )
   expect(small.every(([, answered]) => answered)).toBe(true)
   expect(sentOf("plan")[0]!.value.name).toBe(routine.name)
@@ -295,10 +374,7 @@ test("reads nutrition one at a time, so an older read is never the last one sent
   }
   const link = new WatchLink("phone-1", nutrition)
   link.start()
-  mockClient.listener.onStatus("connected")
-  for (const frame of encodeFrames({ t: "welcome", v: SYNC_VERSION, ok: true }, 180, 1)) {
-    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
-  }
+  await connectWatch()
   void link.sendDay()
   void link.sendDay()
   expect(nutrition.day).toHaveBeenCalledTimes(1)
@@ -317,16 +393,8 @@ test("reads nutrition one at a time, so an older read is never the last one sent
 async function connected(welcome: { key?: string } = {}, nutrition?: WatchNutrition) {
   const link = new WatchLink("phone-1", nutrition)
   link.start()
-  mockClient.listener.onStatus("connected")
-  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION, ...welcome }, 1)
-  await jest.advanceTimersByTimeAsync(0)
+  await connectWatch(welcome)
   return link
-}
-
-function fromWatch(message: SyncMessage, id: number) {
-  for (const frame of encodeFrames(message, 180, id)) {
-    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
-  }
 }
 
 test("sends the current session again until the watch confirms it", async () => {
@@ -419,9 +487,7 @@ test("sends a count edited here, and again after a reconnect", async () => {
   mockClient.listener.onStatus("disconnected")
   await jest.advanceTimersByTimeAsync(1000)
   mockClient.sendFrame.mockClear()
-  mockClient.listener.onStatus("connected")
-  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION }, 2)
-  await jest.advanceTimersByTimeAsync(0)
+  await connectWatch()
   expect(editsSent()).toMatchObject([sentEdit])
   link.destroy()
 })
@@ -430,7 +496,7 @@ test("asks for an update when the watch runs another version", async () => {
   const link = new WatchLink("phone-1")
   link.start()
   mockClient.listener.onStatus("connected")
-  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION - 1 }, 1)
+  plain({ t: "welcome", ok: false, v: SYNC_VERSION - 1 })
   useWatchStore.setState({ session, outbox: useWatchStore.getState().outbox + 1 })
   await jest.advanceTimersByTimeAsync(5000)
 
@@ -440,27 +506,118 @@ test("asks for an update when the watch runs another version", async () => {
   link.destroy()
 })
 
-const welcomeFrom = (over: Partial<Extract<SyncMessage, { t: "welcome" }>>) => {
-  mockClient.listener.onStatus("connected")
-  const message: SyncMessage = { t: "welcome", v: SYNC_VERSION, ok: true, watch: "w1", ...over }
-  for (const frame of encodeFrames(message, 180, 1)) {
-    mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
-  }
-}
-
-test("pairs with the first watch that welcomes it, until that watch is forgotten", () => {
+test("pairs with the first watch that welcomes it, and shows the code to compare", async () => {
   usePairing.getState().setEnabled(true)
   const link = new WatchLink("phone-1")
   link.start()
 
-  welcomeFrom({ ok: false })
-  expect(usePairing.getState().watchId).toBe("")
-  welcomeFrom({})
+  mockClient.listener.onStatus("connected")
+  await shake(undefined, { watch: "w1" })
+  fromWatch({ t: "welcome", v: SYNC_VERSION, ok: false, watch: "w1" }, 1)
+  expect(useWatchStore.getState().status).toBe("approval")
+  // The wearer compares this with what the watch shows.
+  expect(useWatchStore.getState().code).toBe(watch!.channel!.code)
+  expect(useWatchStore.getState().code).toMatch(/^\d{6}$/)
+  expect(usePairing.getState()).toMatchObject({ watchId: "", pairKey: "" })
+
+  fromWatch({ t: "welcome", v: SYNC_VERSION, ok: true, watch: "w1" }, 2)
+  expect(useWatchStore.getState()).toMatchObject({ status: "connected", code: "" })
   expect(SecureStore.setItemAsync).toHaveBeenCalledWith("watch.id", "w1")
+  expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+    "watch.pair-key",
+    bytesToBase64(watch!.channel!.pairKey),
+  )
 
   usePairing.getState().setEnabled(false)
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("watch.id")
-  expect(usePairing.getState().watchId).toBe("")
+  expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("watch.pair-key")
+  expect(usePairing.getState()).toMatchObject({ watchId: "", pairKey: "" })
+  link.destroy()
+})
+
+test("later links are authenticated by the saved key, which is kept", async () => {
+  const pairKey = randomBytes(32)
+  usePairing.setState({ enabled: true, watchId: "w1", pairKey: bytesToBase64(pairKey) })
+  const link = new WatchLink("phone-1")
+  link.start()
+
+  await connectWatch({ watch: "w1" }, pairKey)
+  expect(useWatchStore.getState().status).toBe("connected")
+  expect(usePairing.getState().pairKey).toBe(bytesToBase64(pairKey))
+  expect(SecureStore.setItemAsync).not.toHaveBeenCalledWith("watch.pair-key", expect.anything())
+  link.destroy()
+})
+
+test("gives up on a watch that holds no key for this phone any more", async () => {
+  usePairing.setState({ enabled: true, watchId: "w1", pairKey: bytesToBase64(randomBytes(32)) })
+  mockClient.disconnect.mockImplementationOnce(async () => {
+    mockClient.listener.onStatus("disconnected")
+  })
+  const link = new WatchLink("phone-1")
+  link.start()
+
+  mockClient.listener.onStatus("connected")
+  // The watch lost its pairing, so it derives keys without one and the phone cannot open its welcome.
+  await shake(undefined, { watch: "w1" })
+  fromWatch({ t: "welcome", v: SYNC_VERSION, ok: false, watch: "w1" }, 1)
+  expect(useWatchStore.getState().status).not.toBe("approval")
+
+  await jest.advanceTimersByTimeAsync(6000)
+  expect(useWatchStore.getState().error).toContain("Could not secure the link")
+  expect(mockClient.disconnect).toHaveBeenCalled()
+  link.destroy()
+})
+
+test("believes nothing in the clear but the welcome that opens the handshake", async () => {
+  usePairing.setState({ enabled: true, watchId: "w1" })
+  const link = new WatchLink("phone-1")
+  link.start()
+
+  mockClient.listener.onStatus("connected")
+  plain({ t: "welcome", v: SYNC_VERSION, ok: true, watch: "w1", refused: "unpaired" })
+  plain({ t: "welcome", v: SYNC_VERSION, ok: true, watch: "w1" })
+  plain({ t: "session", session }, 2)
+  await jest.advanceTimersByTimeAsync(0)
+  expect(usePairing.getState().enabled).toBe(true)
+  expect(useWatchStore.getState().status).toBe("searching")
+  expect(useWatchStore.getState().session).toBeNull()
+  expect(sent().map((message) => message.t)).toEqual(["hello"])
+  link.destroy()
+})
+
+test("drops a sealed message it has seen, and one it cannot open", async () => {
+  const link = await connected()
+  const replayed: string[] = []
+  const seal = (message: SyncMessage, id: number) => {
+    const body = bytesToBinary(watch!.channel!.seal(binaryToBytes(encodeBody(message)))!)
+    return splitFrames(body, 180, id)
+  }
+  const deliver = (frames: string[]) => {
+    for (const frame of frames) mockClient.listener.onMessage("watch-to-phone", frame, frame.length)
+  }
+
+  const first = seal({ t: "session", session: { ...session, pos: 1 } }, 5)
+  replayed.push(...first)
+  deliver(first)
+  expect(useWatchStore.getState().session?.pos).toBe(1)
+
+  deliver(seal({ t: "session", session: { ...session, rev: 2, pos: 2 } }, 6))
+  expect(useWatchStore.getState().session?.pos).toBe(2)
+  // An old frame from the air, played again, changes nothing.
+  deliver(replayed)
+  expect(useWatchStore.getState().session?.pos).toBe(2)
+
+  // Neither does a message sealed with keys of someone else's.
+  const stranger = establish("watch", newKeyPair(randomBytes), randomBytes(32), undefined)
+  const forged = stranger
+    ? bytesToBinary(
+        stranger.seal(
+          binaryToBytes(encodeBody({ t: "session", session: { ...session, rev: 9, pos: 3 } })),
+        )!,
+      )
+    : ""
+  deliver(splitFrames(forged, 180, 7))
+  expect(useWatchStore.getState().session?.pos).toBe(2)
   link.destroy()
 })
 
@@ -475,7 +632,8 @@ test.each([
   const link = new WatchLink("phone-1")
   link.start()
 
-  welcomeFrom(welcome)
+  mockClient.listener.onStatus("connected")
+  plain({ t: "welcome", v: SYNC_VERSION, ok: false, watch: "w1", ...welcome })
   expect(useWatchStore.getState().status).toBe("searching")
   expect(useWatchStore.getState().error).toContain(error)
   expect(mockClient.disconnect).toHaveBeenCalled()
@@ -489,14 +647,16 @@ test.each([
   link.destroy()
 })
 
-test("forgets a watch whose wearer unpaired this phone, but not on another watch's say", () => {
+test("forgets a watch whose wearer unpaired this phone, but not on another watch's say", async () => {
   usePairing.setState({ enabled: true, watchId: "w1" })
   const link = new WatchLink("phone-1")
   link.start()
 
-  welcomeFrom({ watch: "w2", ok: false, refused: "unpaired" })
+  mockClient.listener.onStatus("connected")
+  await shake(undefined, { watch: "w1" })
+  fromWatch({ t: "welcome", v: SYNC_VERSION, ok: false, watch: "w2", refused: "unpaired" }, 1)
   expect(usePairing.getState().enabled).toBe(true)
-  welcomeFrom({ ok: false, refused: "unpaired" })
+  fromWatch({ t: "welcome", v: SYNC_VERSION, ok: false, refused: "unpaired", watch: "w1" }, 2)
   expect(usePairing.getState().enabled).toBe(false)
   link.destroy()
 })
@@ -542,8 +702,8 @@ test("marks a workout the watch brings back after the link was lost", async () =
   expect(useWatchStore.getState().recovered).toBe("")
 
   mockClient.listener.onStatus("disconnected")
-  mockClient.listener.onStatus("connected")
-  fromWatch({ t: "welcome", ok: true, v: SYNC_VERSION }, 3)
+  mockClient.sendFrame.mockClear()
+  await connectWatch()
   // Unchanged since the drop, and still worth asking about.
   fromWatch({ t: "session", session }, 4)
 

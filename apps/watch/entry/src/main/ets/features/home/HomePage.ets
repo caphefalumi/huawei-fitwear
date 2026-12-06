@@ -205,6 +205,8 @@ struct HomePage {
     return {
       allowedPhone: () => this.store.allowedPhone(),
       allowPhone: (phone: string, name: string) => this.store.allowPhone(phone, name),
+      pairKey: () => this.store.pairKey(),
+      savePairKey: (key: string) => this.store.savePairKey(key),
       watchId: () => this.store.watchId(),
       onReady: () => {
         this.sentKey = '';
@@ -765,7 +767,7 @@ struct HomePage {
         ConfirmView({
           title: 'Pair phone?',
           icon: $r('sys.symbol.bluetooth'),
-          message: `${this.link.phoneName || 'A phone'}\nwants to share workouts`,
+          message: `${this.link.phoneName || 'A phone'}\nCode ${this.link.code}`,
           keepLabel: 'Allow',
           endLabel: 'Not now',
           onKeep: () => this.link.allow(),

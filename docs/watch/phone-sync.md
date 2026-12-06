@@ -10,6 +10,9 @@ Code:
   `telemetry.ts`) and `apps/mobile/src/features/ble/`.
 - Watch: `apps/watch/entry/src/main/ets/features/link/` (`SyncProtocol.ets`, `PhoneLink.ets`)
   and `features/ble/BleGattServerService.ets`.
+- Encryption: `secure-link.ts` (phone) and `SecureLink.ets` (watch), written twice like the
+  protocol, on tweetnacl. `scripts/sync-proto.ts` also writes the watch's copy of the library
+  (`Nacl.js`, with types in `Nacl.d.ets`) from the phone's package, so both run the same code.
 - Protobuf schema: `proto/sync.proto`. `bun run proto:sync` (`scripts/sync-proto.ts`) writes the
   code both apps use from it: `sync-proto.js` / `.d.ts` on the phone, `SyncProto.js` / `.d.ets`
   on the watch. Git ignores them: `bun install`, the phone's start and test scripts and the
@@ -32,8 +35,9 @@ unchanged.
 
 | Message   | From  | When                                                      |
 | --------- | ----- | --------------------------------------------------------- |
-| `hello`   | phone | Every second after connecting until welcomed, then as a heartbeat. |
-| `welcome` | watch | In reply to `hello`: accepted, waiting for the wearer or refused. Also on unpairing. |
+| `hello`   | phone | Every second after connecting until the watch answers, then as a heartbeat. |
+| `welcome` | watch | In reply to `hello`: its public key, then accepted, waiting for the wearer or refused. Also on unpairing. |
+| `key`     | phone | Once, after the watch's first welcome: the phone's public key. |
 | `plan`    | phone | When the routine changes. Skipped if the watch holds it.  |
 | `session` | both  | On every change to the workout.                           |
 | `reps`    | both  | Watch: on every counted or edited rep during a set. Phone: on each hand edit of the count. |
@@ -54,7 +58,7 @@ validation, never sees them, so the schema can change names without touching the
 
 ## Versions
 
-Both apps must run the same version, `SYNC_VERSION` (9) in `protocol.ts` and
+Both apps must run the same version, `SYNC_VERSION` (10) in `protocol.ts` and
 `SyncProtocol.ets`, sent as `sync_version` in `Hello` and `Welcome`. There is no support for
 older builds: install both apps from the same commit.
 
@@ -76,30 +80,76 @@ The schema follows the `buf` STANDARD lint rules: a versioned package
 4. Update the objects and `*_HEX` envelopes in both tests.
 5. If one app can no longer work with the other's last build, raise `SYNC_VERSION` in both.
 
-## Pairing and security
+## Encryption
 
-The link is not encrypted and the devices do not bond at the Bluetooth level. An encrypted
+The Bluetooth link is neither bonded nor encrypted, so the apps encrypt it themselves. An encrypted
 characteristic made the phone start system pairing, and a watch with no phone paired hands that to
 its own setup screen, which waits for Huawei Health and times out, so the connection never
-completed. Each side remembers the other instead:
+completed. The encryption uses no operating system crypto API.
 
-- The watch pairs with one phone. It asks the wearer about the first one, saves its ID and name,
-  and accepts that ID from then on. Any other phone is refused as `paired-elsewhere`.
-- The phone saves the `watch_id` of the first watch that accepts it, and acts on nothing from a
-  watch with another ID.
-- A refused phone, or one that finds another watch, disconnects and waits 30 s to look again.
+Primitives are X25519, SHA-512 and NaCl's secretbox (XSalsa20-Poly1305), from tweetnacl on both
+sides. Each connection runs a handshake:
 
-To pair another phone, tap the phone chip on the watch's clock page and choose **Unpair**. A
-connected phone is told and stops connecting. One that was out of reach is asked about like a
-new phone when it comes back. To pair another watch, tap **Forget watch** on the phone.
-Reinstalling the phone app, or clearing the watch app's data, gives it a new ID, so unpair or
-forget on the other device.
+1. The phone makes a key pair and sends its hello in the clear with a commitment: the first 16
+   bytes of the SHA-512 of its public key.
+2. The watch makes its own key pair and answers with a welcome in the clear holding its public key.
+   It reuses the pair while the same hello is repeated.
+3. The phone sends `key`, its public key. The watch checks it against the commitment, so that
+   neither side can pick a key after seeing the other's.
+4. Both compute the X25519 secret and from it, the two public keys and the pair key (below), one
+   key for each direction, and a six-digit code. Everything from here is sealed.
 
-Limits:
+A sealed message is `0x01`, a 4-byte counter and the secretbox of the protobuf message, with a nonce
+made from the counter. Each direction has its own key and counter. A message whose counter is not
+above the last one opened is dropped, so nothing replays, and a failed message does not use up the
+counter. A message is sealed once, so a resend in smaller frames carries the same bytes. Sealing adds
+21 bytes to a message, not to each frame.
 
-- Nothing is encrypted, so someone in range with a BLE tool could read what is sent.
-- Any device may connect to the watch. The phone ID is what keeps its app data from others, and
-  the wearer's answer is what admits a first phone.
+Only a hello that opens a link, the watch's answer to it, and `key` go in the clear, and the apps
+read nothing else in the clear. A welcome that refuses the phone for another version or because the
+watch is paired elsewhere is also in the clear, as there are no keys yet; a forged one only stops
+the phone connecting for 30 s. Unpairing is sealed, so a stranger cannot make the phone forget its
+watch.
+
+### Pairing
+
+- The first time, the watch shows the phone's name and the six-digit code, and the phone shows the
+  same code. The wearer compares them and taps Allow. Someone between the two devices would have
+  different keys with each, so the codes differ. The commitment stops that someone from trying keys
+  until they match. Without it, six digits would be a one-in-a-million guess that can be ground
+  through offline.
+- On Allow, both devices keep a pair key derived from the handshake: the phone in secure storage, the
+  watch in its preferences. They keep the other's ID as before.
+- Later connections mix the pair key into the keys, so a stranger who does not hold it can neither
+  read nor send anything, and no question is asked.
+- The watch pairs with one phone and refuses any other as `paired-elsewhere`. The phone acts on
+  nothing from a watch with another ID.
+- To pair another phone, tap the phone chip on the watch's clock page and choose **Unpair**. A
+  connected phone is told and stops connecting. To pair another watch, tap **Forget watch** on the
+  phone. Either deletes its pair key. Reinstalling the phone app, or clearing the watch app's data,
+  loses the key, so unpair or forget on the other device.
+- A phone and a watch that disagree on the pair key cannot open each other's messages. The phone says
+  "Could not secure the link" after 6 s and waits 30 s.
+
+### Keys held
+
+A new handshake does not replace the keys of a link in use: anyone in range who knows the phone's ID
+can send a hello and a key. The watch keeps up to three handshakes the phone has not yet proven, newest
+first. The first sealed message from the phone that opens with one proves it. Until then the link's own
+keys carry everything but the answer to a handshake, and the watch sends its state again after a proof
+if more than one set had been waiting.
+
+### Limits
+
+- The advertising, the service UUID, message sizes and timing are visible, as is that two devices
+  talk.
+- Anyone in range can start the handshake. A stranger can make the watch ask about a phone, which
+  the wearer answers by comparing the code, and can jam the radio, as with any Bluetooth link.
+- The watch takes its random bytes from the system generator (`cryptoFramework`, used for nothing
+  else), mixed with random UUIDs, the clock and `Math.random` and hashed (`WatchRandom.ets`). If the
+  generator fails, the other sources stand in alone.
+- The construction is standard and built on a reviewed library, with tests for the properties above,
+  but nobody outside this project has audited it.
 
 ## Rep counts
 
@@ -134,7 +184,7 @@ frame counts assume a 185-byte MTU:
 | ------------------------ | ------------------------ |
 | Session at workout start | 68 B, 1 frame             |
 | Session after 15 sets    | 117 B, 1 frame            |
-| Session after 30 sets    | 163 B, 1 frame            |
+| Session after 30 sets    | 163 B, 2 frames with sealing |
 | Rep count                | 46 B, 1 frame (52 B edited) |
 | Day, totals only         | 77 B, 1 frame            |
 | Day with 5 favorites     | 423 B, 3 frames          |
@@ -260,11 +310,12 @@ got the MTU event.
 | 11 | Kill the phone app mid-workout and reopen it.                      | The session resumes with the watch's sets.                          |
 | 12 | Leave the watch app after a set, then return.                      | It is paused and asks whether to continue; the phone stays in step. |
 | 13 | Build the watch with another `SYNC_VERSION` than the phone's. | The phone asks for an update, and nothing syncs. |
-| 14 | Connect for the first time. | The watch asks about the phone, with no system pairing prompt. |
-| 15 | Close both apps and open them again. | They connect with no prompt. |
+| 14 | Connect for the first time. | The watch asks about the phone and shows a six-digit code; the phone shows the same one; no system pairing prompt. Allow connects. |
+| 15 | Close both apps and open them again. | They connect with no prompt and no code. |
 | 16 | With a phone paired, connect a second phone. | The second says the watch is paired elsewhere; no prompt on the watch. |
 | 17 | Unpair on the watch while connected, then connect another phone. | The first stops connecting; the watch asks about the second. |
 | 18 | Clear the watch app's data, then open the phone app. | The phone says a different watch answered until it forgets the watch. |
+| 21 | Watch the link with a Bluetooth sniffer such as nRF Connect, during a workout. | Every message after the first hello, the welcome and `key` is binary that changes on every send, even for the same content. |
 | 19 | Mid-set, turn Bluetooth off on the phone. Tap Done set on the phone, finish the set and one more on the watch, then turn Bluetooth on. | The phone warned about the lost link. Both devices end with the watch's counts for both sets. |
 | 20 | Mid-set, turn Bluetooth off, change the count on the phone, finish the set on the watch, then reconnect. | Both devices show the phone's edited count. |
 

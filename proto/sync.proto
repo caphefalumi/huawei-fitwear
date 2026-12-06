@@ -5,7 +5,8 @@ syntax = "proto3";
 
 package voochealth.watch.v1;
 
-// Every message on the link is one Envelope.
+// Every message on the link is one Envelope. Only a hello, a welcome that opens a handshake and a
+// key go in the clear; everything else is sealed (docs/watch/phone-sync.md, "Encryption").
 message Envelope {
   oneof payload {
     Hello hello = 1;
@@ -16,6 +17,7 @@ message Envelope {
     Day day = 6;
     FoodLogBatch food_log_batch = 7;
     Ack ack = 8;
+    Key key = 9;
   }
 }
 
@@ -23,6 +25,9 @@ message Hello {
   uint32 sync_version = 1;
   string phone_id = 2;
   string phone_name = 3;
+  // First 16 bytes of SHA-512 over the phone's public key, sent before the watch shows its own so
+  // that neither side can pick its key after seeing the other's. Left out in a sealed hello.
+  bytes key_commit = 4;
 }
 
 message Welcome {
@@ -34,6 +39,8 @@ message Welcome {
   string watch_id = 4;
   // Why the wearer will not be asked about the phone; unspecified while it can still be allowed.
   Refusal refusal = 5;
+  // The watch's X25519 public key for this connection. Only in the clear, answering a hello.
+  bytes public_key = 6;
 }
 
 message Exercise {
@@ -129,6 +136,11 @@ message FoodLogBatch {
 
 message Ack {
   uint32 frame_id = 1;
+}
+
+// The phone's X25519 public key, which opens the handshake after the watch's welcome.
+message Key {
+  bytes public_key = 1;
 }
 
 // Enums stay last in the file: pbts leaves out the interfaces of messages declared after one.

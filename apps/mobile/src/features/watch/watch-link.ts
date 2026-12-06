@@ -1,15 +1,25 @@
+import * as Crypto from "expo-crypto"
+
 import { BLE_MAX_MESSAGE_BYTES, WatchBleClient, type WatchBleStatus } from "@/features/ble"
+import {
+  base64ToBytes,
+  binaryToBytes,
+  bytesToBase64,
+  bytesToBinary,
+} from "@/features/ble/utils/codec"
 
 import { usePairing } from "./pairing.store"
 import {
-  encodeFrames,
+  encodeBody,
   FrameAssembler,
   planKey,
+  splitFrames,
   SYNC_VERSION,
   type SyncMessage,
   type WireDay,
   type WireFoodLog,
 } from "./protocol"
+import { Channel, commitment, establish, newKeyPair, type KeyPair } from "./secure-link"
 import { toWirePlan, useWatchStore } from "./store"
 import { LinkStats, reportSync } from "./telemetry"
 
@@ -22,6 +32,8 @@ const HELLO_MS = 1000
 const QUIET_MS = 10_000
 /** How long the watch has to answer that check before the link is started again. */
 const ANSWER_MS = 5000
+/** How long the watch has to answer the phone's key before the link is given up. */
+const HANDSHAKE_MS = 6000
 /** Payload of the smallest ATT MTU, accepted by every link. */
 const MIN_PAYLOAD = 20
 /** After a send fails on a link that stays up, everything is sent again this much later. */
@@ -73,6 +85,15 @@ export class WatchLink {
   /** No reconnecting before this time, after a refusal or failed notifications. */
   private refusedUntil = 0
   private stopped = true
+  /** This connection's key pair; made on connecting, never reused. */
+  private keys: KeyPair | null = null
+  /** Whether the phone's key has been revealed to the watch on this connection. */
+  private revealed = false
+  /** The channel in use, once the watch has proved it holds the same keys by sealing a message. */
+  private channel: Channel | null = null
+  /** The channel of a handshake whose first sealed message from the watch has not come yet. */
+  private waiting: Channel | null = null
+  private handshake: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly phone: string,
@@ -146,6 +167,8 @@ export class WatchLink {
     if (this.hello) clearInterval(this.hello)
     if (this.resync) clearTimeout(this.resync)
     if (this.ackTimer) clearTimeout(this.ackTimer)
+    if (this.handshake) clearTimeout(this.handshake)
+    this.handshake = null
     if (this.heartbeat) clearInterval(this.heartbeat)
     this.heartbeat = null
     this.askedAt = 0
@@ -171,7 +194,11 @@ export class WatchLink {
     this.state = status
     if (this.stopped) return
     if (status === "connected") {
-      this.assembler = new FrameAssembler()
+      this.assembler = new FrameAssembler((sealed) => this.unseal(sealed))
+      this.keys = newKeyPair((length) => Crypto.getRandomBytes(length))
+      this.revealed = false
+      this.channel = null
+      this.waiting = null
       this.sentPlan = ""
       this.sentDay = ""
       this.sentFavorites = ""
@@ -190,6 +217,9 @@ export class WatchLink {
         useWatchStore.setState({ lost: session.id })
       }
     }
+    this.keys = null
+    this.channel = null
+    this.waiting = null
     if (status === "connecting") this.connectingAt = Date.now()
     if (status === "disconnected") this.endLink("dropped")
     // A count from a watch that is gone would go stale on screen.
@@ -204,13 +234,78 @@ export class WatchLink {
     }
   }
 
+  /**
+   * The first hello of a link goes in the clear with a commitment to this phone's public key. Once
+   * there is a channel, a hello is only a heartbeat and goes sealed.
+   */
   private greet() {
+    if (!this.keys) return
     this.send({
       t: "hello",
       v: SYNC_VERSION,
       phone: this.phone,
       name: this.phoneName?.slice(0, 40),
+      ...(this.channel ? {} : { commit: commitment(this.keys.pub) }),
     })
+  }
+
+  /** What a sealed message holds, if the keys of this link or of the handshake under way open it. */
+  private unseal(sealed: string): string | undefined {
+    const bytes = binaryToBytes(sealed)
+    const body = this.channel?.open(bytes)
+    if (body) return bytesToBinary(body)
+    const opened = this.waiting?.open(bytes)
+    if (!opened || !this.waiting) return undefined
+    // The watch holds the keys this phone derived, so they are the link's now.
+    this.channel = this.waiting
+    this.waiting = null
+    return bytesToBinary(opened)
+  }
+
+  /**
+   * The welcome that answers a first hello, in the clear: a refusal or a version the phone must not
+   * go on with, or the watch's public key. Nothing else is believed before a sealed message arrives.
+   */
+  private onOpening(message: Extract<SyncMessage, { t: "welcome" }>) {
+    if (this.hello) clearInterval(this.hello)
+    this.hello = null
+    if (message.v !== SYNC_VERSION) {
+      useWatchStore.setState({
+        status: "searching",
+        error: "Update VoocHealth on the watch and the phone.",
+      })
+      return
+    }
+    const { watchId, pairKey } = usePairing.getState()
+    if (watchId && message.watch && message.watch !== watchId) {
+      this.refuse("A different watch answered. Forget the watch here to pair a new one.")
+      return
+    }
+    if (message.refused === "paired-elsewhere") {
+      this.refuse("This watch is paired with another phone. Unpair it on the watch first.")
+      return
+    }
+    if (!message.pub || this.revealed || !this.keys) return
+    const waiting = establish(
+      "phone",
+      this.keys,
+      message.pub,
+      pairKey ? base64ToBytes(pairKey) : undefined,
+    )
+    if (!waiting) return
+    if (this.hello) clearInterval(this.hello)
+    this.hello = null
+    this.revealed = true
+    this.waiting = waiting
+    // A watch that cannot open what the phone seals, because it lost the pairing, stays silent.
+    this.handshake = setTimeout(() => this.handshakeFailed(), HANDSHAKE_MS)
+    this.send({ t: "key", pub: this.keys.pub })
+  }
+
+  private handshakeFailed() {
+    this.handshake = null
+    if (this.stopped || this.channel) return
+    this.refuse("Could not secure the link. If the watch was reset, forget it here and pair again.")
   }
 
   /**
@@ -249,8 +344,15 @@ export class WatchLink {
   private onFrame(text: string) {
     const message = this.assembler.push(text)
     if (!message || this.stopped) return
+    // In the clear, only the welcome that opens the handshake is read.
+    if (!this.assembler.lastSealed) {
+      if (message.t === "welcome") this.onOpening(message)
+      return
+    }
     this.heardAt = Date.now()
     this.askedAt = 0
+    if (this.handshake) clearTimeout(this.handshake)
+    this.handshake = null
     if (message.t === "welcome") {
       if (this.hello) clearInterval(this.hello)
       this.hello = null
@@ -276,7 +378,11 @@ export class WatchLink {
       this.heartbeat ??= setInterval(() => this.beat(), HELLO_MS)
       // The answer to a heartbeat: nothing has changed.
       if (message.ok && useWatchStore.getState().status === "connected") return
-      useWatchStore.setState({ status: message.ok ? "connected" : "approval", error: null })
+      useWatchStore.setState({
+        status: message.ok ? "connected" : "approval",
+        error: null,
+        code: message.ok ? "" : (this.channel?.code ?? ""),
+      })
       if (message.ok) {
         this.stats = new LinkStats()
         reportSync("watch_sync_connected", {
@@ -285,7 +391,11 @@ export class WatchLink {
         })
         // A plan the watch still holds from before the link dropped is not sent again.
         if (message.key) this.sentPlan = message.key
-        usePairing.getState().remember(message.watch ?? "")
+        // Kept only the first time: a later link is authenticated by the key already saved.
+        const first = !usePairing.getState().pairKey && this.channel
+        usePairing
+          .getState()
+          .remember(message.watch ?? "", first ? bytesToBase64(this.channel!.pairKey) : undefined)
         this.sendSession()
         this.sendEdit()
         void this.sendDay()
@@ -490,9 +600,22 @@ export class WatchLink {
     void this.sendDay()
   }
 
+  /**
+   * What goes on the air for a message: sealed, except the first hello and the key, which open the
+   * handshake. Sealed once, so that a resend in smaller frames carries the same message.
+   */
+  private bodyOf(message: SyncMessage): string | undefined {
+    const body = encodeBody(message)
+    if (message.t === "key" || (message.t === "hello" && message.commit)) return body
+    const sealed = (this.channel ?? this.waiting)?.seal(binaryToBytes(body))
+    return sealed ? bytesToBinary(sealed) : undefined
+  }
+
   private async write(message: SyncMessage, id: number): Promise<boolean> {
     const payload = Math.min(BLE_MAX_MESSAGE_BYTES, this.client.maxPayload())
-    const frames = encodeFrames(message, payload, id)
+    const body = this.bodyOf(message)
+    if (body === undefined) return false
+    const frames = splitFrames(body, payload, id)
     for (const [index, frame] of frames.entries()) {
       // Only the first frame, always the full size, waits for an answer: it shows the watch takes
       // frames this big. The rest share connection events; a link that drops meanwhile sends
@@ -501,7 +624,7 @@ export class WatchLink {
       // A watch that missed the larger MTU rejects the first frame; retry the message in small
       // frames, each answered.
       this.stats?.fellBackToSmallFrames()
-      for (const small of encodeFrames(message, MIN_PAYLOAD, id)) {
+      for (const small of splitFrames(body, MIN_PAYLOAD, id)) {
         if (!(await this.client.sendFrame(small, true))) return false
       }
       return true

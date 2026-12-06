@@ -20,6 +20,7 @@ apps/mobile/src/features/watch/sync-proto.js
 apps/mobile/src/features/watch/sync-proto.d.ts
 apps/watch/entry/src/main/ets/features/link/SyncProto.js
 apps/watch/entry/src/main/ets/features/link/SyncProto.d.ets
+apps/watch/entry/src/main/ets/features/link/Nacl.js
 apps/watch/entry/src/test/MergeCases.ets
 
 .env
@@ -59,3 +60,4 @@ tool/crawl/pipeline/categories.json
 
 
 .superpowers/
+apps/mobile/src/features/watch/__tests__/.watch-ets/

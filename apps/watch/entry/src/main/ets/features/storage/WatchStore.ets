@@ -10,10 +10,12 @@ const KEY_STATE: string = 'state';
 const KEY_PHONE: string = 'phone';
 const KEY_PHONE_NAME: string = 'phone_name';
 const KEY_WATCH_ID: string = 'watch_id';
+const KEY_PAIR: string = 'pair_key';
 const TAG: string = 'WatchStore';
 
 /**
- * App-private preferences (the default EL2 area). Holds no credentials.
+ * App-private preferences (the default EL2 area). Holds the key shared with the paired phone, which
+ * only the app can read.
  * If storage fails the app keeps working from memory.
  */
 export class WatchStore {
@@ -57,6 +59,16 @@ export class WatchStore {
 
   forgetPhone(): void {
     this.allowPhone('', '');
+    this.savePairKey('');
+  }
+
+  /** Hex of the secret shared with the allowed phone, or empty. */
+  pairKey(): string {
+    return this.readText(KEY_PAIR);
+  }
+
+  savePairKey(key: string): void {
+    this.write(KEY_PAIR, key);
   }
 
   /** Random, made once per install: how a phone tells this watch from another. */
