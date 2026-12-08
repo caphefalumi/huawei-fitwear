@@ -16,7 +16,12 @@ import { APP_ROUTES, AuthProvider, useAuth } from "@/features/auth"
 import { HealthProvider } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
-import { cancelReminders, notificationsSupported, ReminderSync } from "@/features/notifications"
+import {
+  keepReminderPrefs,
+  notificationsSupported,
+  ReminderSync,
+  stopReminders,
+} from "@/features/notifications"
 import { clearStreakWidget, StreakWidgetSync } from "@/features/streak"
 import { WatchBridge } from "@/features/watch"
 import { KeepSettings, PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
@@ -64,6 +69,8 @@ function AppRoot() {
 }
 
 function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string }>) {
+  // Reminder choices belong to the account, like its other settings.
+  useEffect(() => keepReminderPrefs(owner), [owner])
   return (
     <HealthProvider>
       <MealsProvider>
@@ -90,7 +97,7 @@ function RootNavigator() {
   // Reminders and the widget show this account's meals and streak, so both stop at sign-out.
   useEffect(() => {
     if (loading || user) return
-    if (notificationsSupported) void cancelReminders().catch(() => {})
+    if (notificationsSupported) void stopReminders()
     clearStreakWidget()
   }, [loading, user])
   if (loading) return null

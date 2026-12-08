@@ -34,7 +34,6 @@ export function useReminderToggle() {
       .catch(() => setPermission("unsupported"))
   }, [])
   useEffect(() => {
-    useReminderPrefs.getState().load()
     refresh()
     // Access may be changed in the system settings while the app is in the background.
     const subscription = AppState.addEventListener("change", (state) => {
