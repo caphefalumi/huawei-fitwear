@@ -45,7 +45,8 @@ export function ReminderSync() {
     return () => subscription.remove()
   }, [])
 
-  const ready = loaded && historyState !== "loading"
+  // Planning before the history arrives would cancel reminders that are still wanted.
+  const ready = loaded && historyState !== "loading" && !streak.loading
   const { count, todayDone, freezes } = streak
   useEffect(() => {
     if (!ready || !notificationsSupported) return
