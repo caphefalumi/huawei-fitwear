@@ -1,10 +1,10 @@
 import { BottomSheet, RNHostView } from "@expo/ui"
 import { SymbolView } from "expo-symbols"
-import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from "react-native"
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
 
 import { Button } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
-import { Colors, Palette as C, tokens } from "@/theme"
+import { Palette as C, tokens } from "@/theme"
 
 import type { BarcodeProduct } from "../api/meals-api"
 
@@ -25,14 +25,14 @@ export function BarcodeResultSheet({
   onRetry: () => void
   onReview: (useLabelPhoto: boolean) => void
 }) {
-  const dark = useColorScheme() === "dark"
+  // The app is light-only (app.json userInterfaceStyle), so the sheet matches the screen behind it.
   const colors = {
-    text: dark ? Colors.dark.text : C.text,
-    muted: dark ? Colors.dark.textSecondary : C.textMuted,
-    surface: dark ? Colors.dark.backgroundElement : C.surface,
-    inset: dark ? Colors.dark.backgroundSelected : C.previewTint,
-    tint: dark ? Colors.dark.backgroundSelected : C.accentTint,
-    icon: dark ? C.accentSoft : C.accent,
+    text: C.text,
+    muted: C.textMuted,
+    surface: C.surface,
+    inset: C.previewTint,
+    tint: C.accentTint,
+    icon: C.accent,
   }
   const product = result?.kind === "found" ? result.product : null
   const incomplete =

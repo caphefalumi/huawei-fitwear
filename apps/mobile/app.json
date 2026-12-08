@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/voochealth-logo.png",
     "scheme": "mobile",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.voochealth.mobile"
     },
