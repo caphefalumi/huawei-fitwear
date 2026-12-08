@@ -39,6 +39,7 @@ export const icons = {
   switchCamera: require("@/assets/images/meals/switch-camera.svg"),
   images: require("@/assets/images/meals/images.svg"),
   weight: require("@/assets/images/meals/weight.svg"),
+  alert: require("@/assets/images/meals/triangle-alert.svg"),
 }
 
 const glyphIcons: Record<MealGlyph, number> = {
