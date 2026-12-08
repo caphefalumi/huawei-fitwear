@@ -215,9 +215,10 @@ test("an old chat opens with its suggestions as the user left them, and deleting
   })
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {})
   const screen = await show()
-  await act(async () => {})
+  // The list loads after the first render; wait for it rather than for one tick.
+  const row = await screen.findByRole("button", { name: "Open chat: Dinner ideas" })
 
-  await fireEvent(screen.getByRole("button", { name: "Open chat: Dinner ideas" }), "longPress")
+  await fireEvent(row, "longPress")
   expect(alert).toHaveBeenCalledWith("Delete this chat?", expect.any(String), expect.any(Array))
   expect(deleteCoachChat).not.toHaveBeenCalled()
 
