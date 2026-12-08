@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, exists, inArray, isNull, sql } from "drizzle-orm"
+import type { BatchItem } from "drizzle-orm/batch"
 import { status } from "elysia"
 
 import { getDb, mealItems as mealItemsTable, mealLogs as mealLogsTable } from "../../db"
@@ -10,6 +11,7 @@ import type {
   MealCreateBody,
   MealItemBody,
   MealItemUpdateBody,
+  MealLeftoversBody,
   MealListQuery,
   MealUpdateBody,
 } from "./index"
@@ -21,6 +23,7 @@ import {
 } from "./photo-storage"
 
 const DEFAULT_LIMIT = 20
+const round1 = (value: number) => Math.round(value * 10) / 10
 // Allow for small clock differences between the device and the server.
 const FUTURE_TOLERANCE_MS = 5 * 60_000
 
@@ -90,6 +93,7 @@ export abstract class Meals {
       targetDate: body.targetDate ?? toDateKey(loggedAt),
       mealType: body.mealType,
       imageUrl: body.imageUrl ?? null,
+      leftoversImageUrl: null,
       scaleReferenceType: body.scaleReferenceType ?? "finger",
       aiConfidenceOverall: body.aiConfidenceOverall ?? null,
       loggedAt,
@@ -297,6 +301,66 @@ export abstract class Meals {
     return Meals.byId(userId, mealId, d1)
   }
 
+  /**
+   * Takes what was left after eating off the meal in one write. Each item keeps the share that
+   * was eaten, an item not eaten at all is removed, and the photo of the leftovers is kept. A
+   * meal's leftovers are taken off once: every item change checks that none were logged yet,
+   * so two requests racing cannot shrink the items twice.
+   */
+  static async applyLeftovers(
+    userId: string,
+    mealId: string,
+    body: MealLeftoversBody,
+    d1?: D1Database,
+  ) {
+    const db = getDb(d1)
+    const meal = await Meals.byId(userId, mealId, d1)
+    if (meal.leftoversImageUrl)
+      throw status(409, { success: false, message: "Leftovers are already logged for this meal." })
+    const eaten = new Map(body.items.map((item) => [item.id, item.eaten]))
+    if (eaten.size !== body.items.length)
+      throw status(400, { success: false, message: "List each item once." })
+    for (const id of eaten.keys())
+      if (!meal.items.some((item) => item.id === id))
+        throw status(404, { success: false, message: "Meal item not found" })
+    if (meal.items.every((item) => eaten.get(item.id) === 0))
+      throw status(400, {
+        success: false,
+        message: "Nothing was eaten, so there is nothing to log. Delete the meal instead.",
+      })
+
+    const unlogged = exists(
+      db
+        .select({ id: mealLogsTable.id })
+        .from(mealLogsTable)
+        .where(and(eq(mealLogsTable.id, mealId), isNull(mealLogsTable.leftoversImageUrl))),
+    )
+    const changes: BatchItem<"sqlite">[] = []
+    for (const item of meal.items) {
+      const share = eaten.get(item.id) ?? 1
+      const where = and(eq(mealItemsTable.id, item.id), unlogged)
+      if (share === 0) changes.push(db.delete(mealItemsTable).where(where))
+      else if (share < 1)
+        changes.push(db.update(mealItemsTable).set(eatenPortion(item, share)).where(where))
+    }
+    const leftoversImageUrl = await attachDraftMealPhoto(userId, mealId, body.photoId, "leftovers")
+    try {
+      // Items first: the meal row marks the leftovers as logged, which the item checks read.
+      const markLogged = db
+        .update(mealLogsTable)
+        .set({ leftoversImageUrl })
+        .where(and(eq(mealLogsTable.id, mealId), isNull(mealLogsTable.leftoversImageUrl)))
+      const statements: BatchItem<"sqlite">[] = [...changes, markLogged]
+      await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]])
+    } catch (error) {
+      await deleteMealImage(userId, mealId, ["leftovers"]).catch((cleanupError) =>
+        console.error("Leftovers photo rollback failed", { mealId, error: cleanupError }),
+      )
+      throw error
+    }
+    return Meals.byId(userId, mealId, d1)
+  }
+
   static async dailySummary(userId: string, date?: string, d1?: D1Database) {
     const targetDate = date ?? toDateKey()
     if (!isDateKey(targetDate))
@@ -335,5 +399,17 @@ export abstract class Meals {
       },
       mealCount: totals!.mealCount,
     }
+  }
+}
+
+/** The part of an item that was eaten, as `share` of what was served. */
+function eatenPortion(item: MealItemRecord, share: number) {
+  const served = item.correctedWeightG ?? item.estimatedWeightG
+  return {
+    correctedWeightG: Math.max(1, Math.round(served * share)),
+    caloriesKcal: Math.round(item.caloriesKcal * share),
+    proteinG: round1(item.proteinG * share),
+    carbsG: round1(item.carbsG * share),
+    fatG: round1(item.fatG * share),
   }
 }

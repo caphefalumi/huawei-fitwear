@@ -11,8 +11,8 @@ import { apiErrorMessage } from "@/lib/api/client"
 import { loadCachedMealPhoto, removeCachedMealPhoto } from "@/lib/storage/meal-photo-cache"
 import { Palette as C } from "@/theme"
 
-import { fetchMealPhoto } from "../api/meals-api"
-import { mealsQueryKeys } from "../hooks/meals-hooks"
+import { fetchMealPhoto, type MealPhotoKind } from "../api/meals-api"
+import { mealsQueryKeys, photoCacheId } from "../hooks/meals-hooks"
 import { icons } from "./meals-ui"
 import { ZoomableMealPhoto } from "./zoomable-meal-photo"
 
@@ -24,6 +24,7 @@ export function MealPhoto({
   style,
   compact = false,
   interactive = true,
+  kind = "served",
 }: {
   mealId?: string
   mealName: string
@@ -33,19 +34,24 @@ export function MealPhoto({
   compact?: boolean
   /** When false the photo is decorative, so the surrounding row owns the tap. */
   interactive?: boolean
+  /** The meal as served, or what was left after eating. */
+  kind?: MealPhotoKind
 }) {
   const { user } = useAuth()
   const remotePhoto = Boolean(
     mealId && (photoUnavailableOffline || imageUrl?.startsWith("/meals/")),
   )
   const photoQuery = useQuery({
-    queryKey: mealsQueryKeys.photo(user?.id ?? "signed-out", mealId ?? "missing"),
+    queryKey: mealsQueryKeys.photo(
+      user?.id ?? "signed-out",
+      mealId ? photoCacheId(mealId, kind) : "missing",
+    ),
     enabled: Boolean(remotePhoto && user?.id),
     queryFn: ({ signal }) =>
       loadCachedMealPhoto(
         user!.id,
-        mealId!,
-        () => (imageUrl ? fetchMealPhoto(mealId!, signal) : Promise.resolve(null)),
+        photoCacheId(mealId!, kind),
+        () => (imageUrl ? fetchMealPhoto(mealId!, signal, kind) : Promise.resolve(null)),
         signal,
       ),
     networkMode: "offlineFirst",
@@ -62,7 +68,7 @@ export function MealPhoto({
   const uri = remotePhoto ? photoQuery.data : imageUrl
   const retryRemote = async () => {
     if (!remotePhoto || !user || !mealId) return
-    await removeCachedMealPhoto(user.id, mealId).catch(() => undefined)
+    await removeCachedMealPhoto(user.id, photoCacheId(mealId, kind)).catch(() => undefined)
     await photoQuery.refetch()
   }
   if (!uri && (photoQuery.isPaused || photoUnavailableOffline))
@@ -132,7 +138,7 @@ export function MealPhoto({
       <Pressable
         style={[style, styles.thumbnail]}
         accessibilityRole="button"
-        accessibilityLabel={`View photo of ${mealName} full screen`}
+        accessibilityLabel={`View ${kind === "served" ? "photo" : "leftovers"} of ${mealName} full screen`}
         onPress={() => {
           setViewerError(false)
           setViewerOpen(true)

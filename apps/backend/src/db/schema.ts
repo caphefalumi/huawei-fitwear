@@ -112,6 +112,8 @@ export const mealLogs = sqliteTable(
     targetDate: text("targetDate").notNull(),
     mealType: text("mealType").notNull(),
     imageUrl: text("imageUrl"),
+    /** The photo of what was left after eating, once the leftovers are taken off the items. */
+    leftoversImageUrl: text("leftoversImageUrl"),
     scaleReferenceType: text("scaleReferenceType").default("finger"),
     aiConfidenceOverall: real("aiConfidenceOverall"),
     loggedAt: integer("loggedAt", { mode: "timestamp" })
