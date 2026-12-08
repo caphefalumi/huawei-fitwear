@@ -173,7 +173,7 @@ test("warns about fast food before it is logged, but not on a meal already logge
   expect(draft.getByRole("header", { name: "This looks like fast food or sweets" })).toBeTruthy()
   // The Log button stays: the warning only explains.
   expect(draft.getByRole("button", { name: "Log meal" })).toBeTruthy()
-  draft.unmount()
+  await draft.unmount()
 
   const logged = await render(<MealResultScreen log={{ ...log, items: [chicken] }} />)
   expect(logged.queryByRole("header", { name: "This looks like fast food or sweets" })).toBeNull()
