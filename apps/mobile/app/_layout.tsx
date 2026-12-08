@@ -17,6 +17,7 @@ import { HealthProvider } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
 import { cancelReminders, notificationsSupported, ReminderSync } from "@/features/notifications"
+import { clearStreakWidget, StreakWidgetSync } from "@/features/streak"
 import { WatchBridge } from "@/features/watch"
 import { KeepSettings, PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
 import { posthog } from "@/lib/analytics/posthog"
@@ -65,6 +66,7 @@ function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string
           <PrefetchExerciseLoops />
           <HealthPrompt />
           {notificationsSupported ? <ReminderSync /> : null}
+          <StreakWidgetSync />
           {children}
         </WorkoutProvider>
       </MealsProvider>
@@ -78,9 +80,11 @@ function RootNavigator() {
   // Screens push with the platform transition. Task screens rise from the bottom, as modals do on
   // iOS and Android. Under Reduce Motion both cross-fade instead of sliding.
   const modalOptions = { animation: reduced ? "fade" : "slide_from_bottom" } as const
-  // Reminders are about this account's meals and streak, so they stop when it signs out.
+  // Reminders and the widget show this account's meals and streak, so both stop at sign-out.
   useEffect(() => {
-    if (!loading && !user && notificationsSupported) void cancelReminders().catch(() => {})
+    if (loading || user) return
+    if (notificationsSupported) void cancelReminders().catch(() => {})
+    clearStreakWidget()
   }, [loading, user])
   if (loading) return null
   const navigation = (
