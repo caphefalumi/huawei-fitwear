@@ -1,0 +1,84 @@
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+index 3df9e4a4d92155a00d3f5652d17d20be10bef1c1..213aac92504e62d41a6f2448fed9e030ce45bad1 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+@@ -2,6 +2,9 @@
+ 
+ package expo.modules.widgets
+ 
++import androidx.glance.appwidget.action.actionStartActivity
++import android.net.Uri
++import android.content.Intent
+ import android.annotation.SuppressLint
+ import android.content.Context
+ import android.graphics.Color as AndroidColor
+@@ -120,9 +123,13 @@ private class WidgetConverterContext(
+   override val runtime: Runtime? = null
+ }
+ 
+-internal fun ReadableMap.toPeekRoot(context: Context, source: InteractionSource, size: DpSize): Emittable {
++internal fun ReadableMap.toPeekRoot(context: Context, source: InteractionSource, size: DpSize, url: String? = null): Emittable {
+   val converterContext = WidgetConverterContext(context, size)
+   return EmittableColumn().also { root ->
++    // Tapping a widget opens its app, at the widget's own url when it gives one.
++    val open = url?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(context.packageName) }
++      ?: context.packageManager.getLaunchIntentForPackage(context.packageName)
++    if (open != null) root.modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(open))
+     root.children += toPeekNodes(converterContext, source)
+   }
+ }
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..87458cc41e6d341655c76eeedf3de85f7f62387b 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+@@ -25,9 +25,11 @@ internal class ExpoWidgetsPeekWidget(
+     val layout = WidgetsLayoutRegistry.layout(appContext, widgetName)
+       ?: return createErrorRoot("No layout found for $widgetName")
+     val props = WidgetsLayoutRegistry.props(appContext, widgetName)
+-    val environment = getWidgetEnvironment(appContext)
++    // The layout gets the widget's size in dp so it can adapt to how big the user made it.
++    val environment = getWidgetEnvironment(appContext) +
++      mapOf("width" to size.width.value.toDouble(), "height" to size.height.value.toDouble())
+     val node = evaluateLayout(appContext, layout, props, environment)
+ 
+-    return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
++    return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size, props?.get("url") as? String)
+   }
+ }
+diff --git a/plugin/build/android/withAndroidWidgetFiles.js b/plugin/build/android/withAndroidWidgetFiles.js
+index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..b60bb2e8de123dee5694287f3b93650a8a70ec63 100644
+--- a/plugin/build/android/withAndroidWidgetFiles.js
++++ b/plugin/build/android/withAndroidWidgetFiles.js
+@@ -152,7 +152,7 @@ const createWidgetInfoXml = (widget)=>{
+   android:minHeight="${android.minHeight}dp"
+   android:targetCellWidth="${android.targetCellWidth}"
+   android:targetCellHeight="${android.targetCellHeight}"
+-  android:updatePeriodMillis="0"
++  android:updatePeriodMillis="${android.updatePeriodMillis ?? 0}"
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+   android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+@@ -178,7 +178,9 @@ const getAndroidWidgetConfig = (widget)=>{
+         minWidth: widget.android?.minWidth ?? 180,
+         minHeight: widget.android?.minHeight ?? 110,
+         targetCellWidth: widget.android?.targetCellWidth ?? 4,
+-        targetCellHeight: widget.android?.targetCellHeight ?? 2
++        targetCellHeight: widget.android?.targetCellHeight ?? 2,
++        // Android redraws the widget this often; 0 means only when the app asks. The system minimum is 30 minutes.
++        updatePeriodMillis: widget.android?.updatePeriodMillis ?? 0
+     };
+ };
+ // XML entities are not enough for `<string>` resources: they decode back to raw
+diff --git a/plugin/build/types/WidgetConfig.type.d.ts b/plugin/build/types/WidgetConfig.type.d.ts
+index d617583a721ade4da8e235d9deb25aa6bc5590bf..7f4f2231c13d62216a51f7187f35595f6a5e5761 100644
+--- a/plugin/build/types/WidgetConfig.type.d.ts
++++ b/plugin/build/types/WidgetConfig.type.d.ts
+@@ -26,6 +26,8 @@ export type WidgetConfig = {
+         targetCellWidth?: number;
+         targetCellHeight?: number;
+         resizeMode?: 'none' | 'horizontal' | 'vertical' | 'both';
++        /** How often Android redraws the widget, in ms; at least 1800000. 0 redraws only when the app asks. */
++        updatePeriodMillis?: number;
+         initialLayout?: string;
+     } | null;
+ };

@@ -128,14 +128,23 @@
             {
               "name": "StreakWidget",
               "displayName": "Streak",
-              "description": "Your daily streak and your voọc.",
-              "ios": { "supportedFamilies": ["systemSmall"] },
+              "description": "Your streak, whether today is done, and your voọc.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
               "android": {
-                "minWidth": 180,
+                "minWidth": 110,
                 "minHeight": 110,
-                "targetCellWidth": 3,
+                "targetCellWidth": 2,
                 "targetCellHeight": 2,
                 "resizeMode": "both",
+                "updatePeriodMillis": 1800000,
                 "initialLayout": "./src/features/streak/widget/streak-widget.android.tsx"
               }
             }

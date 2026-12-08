@@ -9,9 +9,10 @@ import { clearStreakWidget, StreakWidgetSync } from "../widget/streak-widget-syn
 jest.mock("../hooks/use-streak", () => ({ useStreak: jest.fn() }))
 jest.mock("../widget/streak-widget", () => ({
   __esModule: true,
-  default: { updateSnapshot: jest.fn(), reload: jest.fn() },
+  default: { updateSnapshot: jest.fn(), updateTimeline: jest.fn(), reload: jest.fn() },
 }))
 jest.mock("expo-widgets", () => ({ widgetsDirectory: "file:///group/widgets" }))
+jest.mock("expo-linking", () => ({ createURL: (path: string) => `mobile://${path.slice(1)}` }))
 const downloaded = { localUri: "file:///cache/pet.png" }
 let mockDownload: () => Promise<typeof downloaded> = async () => downloaded
 jest.mock("expo-asset", () => ({
@@ -32,31 +33,62 @@ jest.mock("expo-file-system", () => ({
 }))
 
 const update = jest.mocked(StreakWidget.updateSnapshot)
+const timeline = jest.mocked(StreakWidget.updateTimeline)
 const state = (days: string[], loading = false, unavailable = false) => ({
   ...computeStreak(days, "2026-12-08"),
+  days: new Set(days),
+  today: "2026-12-08",
   loading,
   unavailable,
   refresh: jest.fn(),
 })
+const midnight = (day: number) => new Date(2026, 11, day).getTime()
 
 beforeEach(() => {
   jest.clearAllMocks()
   mockDownload = async () => downloaded
   clearStreakWidget()
   update.mockClear()
+  timeline.mockClear()
   Object.defineProperty(Platform, "OS", { configurable: true, value: "android" })
 })
 
-test("sends the streak and the shared pet picture to the widget", async () => {
+test("sends the week ahead, with each pet picture copied once, for Android to pick by the clock", async () => {
   jest.mocked(useStreak).mockReturnValue(state(["2026-12-06", "2026-12-07", "2026-12-08"]))
   await render(<StreakWidgetSync />)
   await act(async () => {})
-  expect(mockCopy).toHaveBeenCalledTimes(1)
-  expect(update).toHaveBeenCalledWith({
+  const props = update.mock.calls[0]![0]
+  expect(props.url).toBe("mobile://streak")
+  expect(props.entries[0]).toEqual({
+    from: midnight(8),
     count: 3,
-    mood: "Happy",
+    status: "done",
+    headline: "Done today",
     line: "A few days in a row. Keep it up!",
+    mood: "Happy",
     image: "file:///group/widgets/pet-happy-baby.png",
+  })
+  expect(props.entries[1]).toMatchObject({ from: midnight(9), status: "keep", count: 3 })
+  expect(props.entries.at(-1)).toMatchObject({ status: "start", mood: "Don't leave me alone" })
+  // Happy, waiting, annoyed, fuming and lonely: one copy each, however many entries share it.
+  expect(mockCopy).toHaveBeenCalledTimes(5)
+  expect(timeline).not.toHaveBeenCalled()
+})
+
+test("on iPhone each entry becomes a WidgetKit timeline entry at its time", async () => {
+  Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" })
+  jest.mocked(useStreak).mockReturnValue(state(["2026-12-07", "2026-12-08"]))
+  await render(<StreakWidgetSync />)
+  await act(async () => {})
+  expect(update).not.toHaveBeenCalled()
+  const entries = timeline.mock.calls[0]![0]
+  expect(entries[0]!.date).toEqual(new Date(midnight(8)))
+  expect(entries[0]!.props.entries).toEqual([expect.objectContaining({ status: "done", count: 2 })])
+  expect(entries[2]).toMatchObject({
+    date: new Date(2026, 11, 9, 18),
+    props: {
+      entries: [expect.objectContaining({ status: "urgent", headline: "Ends at midnight" })],
+    },
   })
 })
 
@@ -76,7 +108,11 @@ test("waits for the streak to load and skips unchanged updates", async () => {
 
 test("signing out clears the widget", () => {
   clearStreakWidget()
-  expect(update).toHaveBeenCalledWith(expect.objectContaining({ count: 0, image: null }))
+  expect(update).toHaveBeenCalledWith({
+    url: "mobile://streak",
+    entries: [],
+    message: "Sign in to see your streak.",
+  })
 })
 
 test("leaves the widget alone when history could not load", async () => {
@@ -96,5 +132,5 @@ test("an image copy that finishes after sign-out never writes the old streak", a
   release()
   await act(async () => {})
   expect(update).toHaveBeenCalledTimes(1)
-  expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ count: 0, image: null }))
+  expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ entries: [] }))
 })
