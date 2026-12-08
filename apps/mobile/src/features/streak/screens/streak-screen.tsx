@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native"
 import { LoadingSkeleton } from "@/components/feedback/fetch-states"
 import { BackHeader, Button, Card, Screen } from "@/components/ui"
 import { localDate } from "@/features/meals"
+import { StreakReminderOffer } from "@/features/notifications"
 import { Palette as C } from "@/theme"
 
 import { Pet } from "../components/pet"
@@ -124,6 +125,8 @@ function StreakContent({
           })}
         </View>
       </Card>
+
+      <StreakReminderOffer />
 
       <View style={styles.stats}>
         <Stat label="Best streak" value={`${streak.best}`} />

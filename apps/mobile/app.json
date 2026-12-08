@@ -75,6 +75,13 @@
           "bluetoothAlwaysPermission": "Allow $(PRODUCT_NAME) to connect to your Huawei Watch."
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#9D2332"
+        }
+      ],
       "./plugins/withBluetoothPermissions",
       "./plugins/withAndroidCmake"
     ],

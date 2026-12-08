@@ -16,6 +16,7 @@ import { APP_ROUTES, AuthProvider, useAuth } from "@/features/auth"
 import { HealthProvider } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
+import { cancelReminders, notificationsSupported, ReminderSync } from "@/features/notifications"
 import { WatchBridge } from "@/features/watch"
 import { KeepSettings, PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
 import { posthog } from "@/lib/analytics/posthog"
@@ -63,6 +64,7 @@ function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string
           <KeepSettings owner={owner} />
           <PrefetchExerciseLoops />
           <HealthPrompt />
+          {notificationsSupported ? <ReminderSync /> : null}
           {children}
         </WorkoutProvider>
       </MealsProvider>
@@ -76,6 +78,10 @@ function RootNavigator() {
   // Screens push with the platform transition. Task screens rise from the bottom, as modals do on
   // iOS and Android. Under Reduce Motion both cross-fade instead of sliding.
   const modalOptions = { animation: reduced ? "fade" : "slide_from_bottom" } as const
+  // Reminders are about this account's meals and streak, so they stop when it signs out.
+  useEffect(() => {
+    if (!loading && !user && notificationsSupported) void cancelReminders().catch(() => {})
+  }, [loading, user])
   if (loading) return null
   const navigation = (
     <>
@@ -87,6 +93,7 @@ function RootNavigator() {
           <Stack.Screen name="(settings)/body-profile" />
           <Stack.Screen name="(settings)/training" />
           <Stack.Screen name="(settings)/settings" />
+          <Stack.Screen name="(settings)/notifications" />
           <Stack.Screen name="(settings)/third-party-services" />
           <Stack.Screen name="(settings)/developer-options" />
           <Stack.Screen name="(settings)/developer-logs" />

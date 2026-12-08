@@ -25,6 +25,9 @@ export function SettingsScreen() {
     <Screen>
       <BackHeader label="Profile" onPress={() => router.back()} />
       <PageHeading title="Settings" />
+      <MenuGroup title="General">
+        <MenuRow label="Notifications" onPress={() => router.push("/notifications")} />
+      </MenuGroup>
       <Card>
         <AppCacheSettings />
       </Card>
