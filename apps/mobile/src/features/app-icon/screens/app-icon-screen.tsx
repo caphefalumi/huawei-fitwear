@@ -1,15 +1,17 @@
+import * as Haptics from "expo-haptics"
 import { Image } from "expo-image"
 import { router } from "expo-router"
 import { useState } from "react"
 import { Platform, StyleSheet, Text, View } from "react-native"
 
-import { LoadingSkeleton } from "@/components/feedback/fetch-states"
+import { FetchErrorState, LoadingSkeleton } from "@/components/feedback/fetch-states"
 import { showToast } from "@/components/feedback/toast"
 import { BackHeader, PageHeading, Screen } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { useStreak } from "@/features/streak"
 import { captureException, posthog } from "@/lib/analytics/posthog"
 import { Palette as C } from "@/theme"
+import { Motion } from "@/theme/motion"
 
 import {
   APP_ICONS,
@@ -60,6 +62,8 @@ export function AppIconScreen() {
     try {
       await icons.setAlternateAppIcon(nativeIconName(icon.name))
       setSelected(currentIcon(icons.getAppIconName()))
+      // Same moment the check moves to the new tile.
+      void Haptics.selectionAsync().catch(() => {})
       posthog?.capture("app_icon_changed", { icon: icon.name })
     } catch (error) {
       captureException(error)
@@ -80,13 +84,26 @@ export function AppIconScreen() {
         <Text style={styles.note}>Changing the icon is available in the Android and iOS apps.</Text>
       )}
       {streak.loading ? <LoadingSkeleton label="Loading icons" rows={2} /> : null}
-      <View style={[styles.grid, streak.loading && styles.hidden]}>
+      {streak.unavailable ? (
+        <FetchErrorState
+          title="Could not check your streak"
+          message="Icons unlock with your best streak, which did not load. Try again."
+          retrySuccessMessage="Your icons are up to date."
+          onRetry={streak.refresh}
+        />
+      ) : null}
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="App icon"
+        style={[styles.grid, (streak.loading || streak.unavailable) && styles.hidden]}
+      >
         {APP_ICONS.map((icon) => {
           const unlocked = isUnlocked(icon, streak.best)
           const active = icon.name === selected
           return (
             <Pressable
               key={icon.name}
+              pressScale={Motion.pressScale}
               style={styles.cell}
               disabled={!icons || busy}
               accessibilityRole="radio"

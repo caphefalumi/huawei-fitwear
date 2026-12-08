@@ -1,6 +1,8 @@
 import * as Notifications from "expo-notifications"
 import { Platform } from "react-native"
 
+import { captureException } from "@/lib/analytics/posthog"
+
 import type { Reminder } from "../utils/reminder-plan"
 
 export const CHANNEL_ID = "reminders"
@@ -109,4 +111,25 @@ export function reminderUrl(response: Notifications.NotificationResponse | null)
     | undefined
   if (data?.source !== SOURCE) return null
   return data.url === "/capture" || data.url === "/streak" ? data.url : null
+}
+
+// Reminder work runs one job at a time, in order, so two quick changes never interleave.
+let queue: Promise<void> = Promise.resolve()
+// Bumped at sign-out: a sync queued for the old account is skipped, not run after the cancel.
+let epoch = 0
+
+/** Plans for the signed-in account, after any reminder work already queued. */
+export function queueReminderSync(plan: Reminder[]) {
+  const mine = epoch
+  queue = queue
+    .then(() => (mine === epoch ? syncReminders(plan) : undefined))
+    .catch(captureException)
+  return queue
+}
+
+/** At sign-out: waits for a sync in flight, then cancels every reminder this app scheduled. */
+export function stopReminders() {
+  epoch += 1
+  queue = queue.then(cancelReminders).catch(captureException)
+  return queue
 }

@@ -1,4 +1,4 @@
-import type { MealLog, MealType, NutritionSummary } from "../hooks/meals-hooks"
+import { localDate, type MealLog, type MealType, type NutritionSummary } from "../hooks/meals-hooks"
 import { macroShares, mealTitle, normalizeSearch, shiftDateKey } from "./meal-journal"
 
 export const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"]
@@ -55,10 +55,14 @@ export function weekInsights(
     { kcal: 0, protein: 0, carbs: 0, fat: 0 },
   )
 
-  // The median, as the reminders use: one late dinner does not move the usual time.
+  // The median of same-day logs, as the reminders use: one late dinner does not move the usual
+  // time, and a meal logged the next morning says nothing about when it was eaten.
   const timing = MEAL_TYPES.flatMap((mealType) => {
     const times = inWeek
-      .filter((meal) => meal.mealType === mealType)
+      .filter(
+        (meal) =>
+          meal.mealType === mealType && meal.targetDate === localDate(new Date(meal.loggedAt)),
+      )
       .map((meal) => minutesOfDay(meal.loggedAt))
       .sort((a, b) => a - b)
     if (!times.length) return []

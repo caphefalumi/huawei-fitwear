@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { useMemo } from "react"
+import { useCallback, useMemo } from "react"
 import { Platform } from "react-native"
 
 import { useAuth } from "@/features/auth"
@@ -47,29 +47,47 @@ export function useStepGoalDays() {
   })
 }
 
-/** Days with a meal, a workout or the step goal reached, and whether they are still loading. */
-export function useActiveDays() {
-  const { history, historyState } = useMeals()
+export type ActiveDays = {
+  days: Set<string>
+  /** Still waiting for a history, so the streak would read as broken. Show a placeholder. */
+  loading: boolean
+  /** A history could not be loaded at all. The streak is unknown, not zero. */
+  unavailable: boolean
+  refresh: () => Promise<void>
+}
+
+/** Days with a meal, a workout or the step goal reached, on the phone's own calendar. */
+export function useActiveDays(): ActiveDays {
+  const { history, historyState, refresh: refreshMeals } = useMeals()
   const workoutsQuery = useWorkoutProgress()
+  const stepsQuery = useStepGoalDays()
   const workouts = workoutsQuery.data
-  const steps = useStepGoalDays().data
+  const steps = stepsQuery.data
   const days = useMemo(() => {
     const set = new Set<string>()
     for (const meal of history) set.add(meal.targetDate)
-    for (const day of workouts?.byDate ?? []) if (day.sessionCount > 0) set.add(day.date)
+    // The server groups workouts by UTC day, so the local day comes from each start time.
+    if (workouts?.sessions)
+      for (const session of workouts.sessions) set.add(localDate(new Date(session.startedAt)))
+    else for (const day of workouts?.byDate ?? []) if (day.sessionCount > 0) set.add(day.date)
     for (const day of steps ?? []) set.add(day)
     return set
   }, [history, workouts, steps])
-  // Until both histories arrive the streak would read as broken, so callers show a placeholder.
-  const loading =
-    (historyState === "loading" && !history.length) ||
-    (workoutsQuery.isPending && workoutsQuery.fetchStatus === "fetching")
-  return { days, loading }
+  const fetching = (query: { isPending: boolean; fetchStatus: string }) =>
+    query.isPending && query.fetchStatus === "fetching"
+  const loading = historyState === "loading" || fetching(workoutsQuery) || fetching(stepsQuery)
+  // "offline" and "error" mean no meals arrived at all, not that there are none.
+  const unavailable = !loading && (historyState !== "ready" || workouts === undefined)
+  const { refetch: refetchWorkouts } = workoutsQuery
+  const refresh = useCallback(async () => {
+    await Promise.all([refreshMeals(), refetchWorkouts({ throwOnError: true })])
+  }, [refreshMeals, refetchWorkouts])
+  return { days, loading, unavailable, refresh }
 }
 
-export function useStreak(): Streak & { loading: boolean } {
-  const { days, loading } = useActiveDays()
+export function useStreak(): Streak & Omit<ActiveDays, "days"> {
+  const { days, ...state } = useActiveDays()
   const today = localDate()
   const streak = useMemo(() => computeStreak(days, today), [days, today])
-  return { ...streak, loading }
+  return { ...streak, ...state }
 }
