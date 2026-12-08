@@ -24,8 +24,16 @@ export type ApiMeal = {
   targetDate: string
   loggedAt: string
   imageUrl: string | null
+  /** The photo of what was left after eating, once leftovers are logged. */
+  leftoversImageUrl?: string | null
   items: ApiMealItem[]
 }
+
+/** A meal keeps up to two photos: the meal as served, and what was left after eating. */
+export type MealPhotoKind = "served" | "leftovers"
+
+/** The share of each item the photo suggests was left, or null where it could not tell. */
+export type LeftoversEstimate = { items: { id: string; left: number | null }[] }
 
 type ApiFood = {
   id: string
@@ -122,10 +130,21 @@ export function fetchMealSummary(date: string, signal?: AbortSignal): Promise<Nu
   return apiRequest<NutritionSummary>(`/meals/summary?date=${date}`, { signal })
 }
 
-export async function fetchMealPhoto(id: string, signal?: AbortSignal): Promise<string> {
-  return (
-    await apiRequest<{ imageUrl: string }>(`/meals/${encodeURIComponent(id)}/photo`, { signal })
-  ).imageUrl
+export async function fetchMealPhoto(
+  id: string,
+  signal?: AbortSignal,
+  kind: MealPhotoKind = "served",
+): Promise<string> {
+  const path = `/meals/${encodeURIComponent(id)}/${kind === "served" ? "photo" : "leftovers/photo"}`
+  return (await apiRequest<{ imageUrl: string }>(path, { signal })).imageUrl
+}
+
+/** Suggests how much of each item was left, from a photo taken after eating. Saves nothing. */
+export function estimateLeftovers(mealId: string, photoId: string) {
+  return apiRequest<LeftoversEstimate>(`/meals/${encodeURIComponent(mealId)}/leftovers/estimate`, {
+    method: "POST",
+    body: { photoId },
+  })
 }
 
 export function analyzeMeal(input: AnalyzeMealInput): Promise<MealAnalysis> {

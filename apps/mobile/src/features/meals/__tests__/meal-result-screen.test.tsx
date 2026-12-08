@@ -178,3 +178,22 @@ test("warns about fast food before it is logged, but not on a meal already logge
   const logged = await render(<MealResultScreen log={{ ...log, items: [chicken] }} />)
   expect(logged.queryByRole("header", { name: "This looks like fast food or sweets" })).toBeNull()
 })
+
+test("offers leftovers on a recent meal, and shows both photos once they are logged", async () => {
+  const recent = { ...log, loggedAt: new Date().toISOString(), imageUrl: "/meals/lunch/photo" }
+  const fresh = await render(<MealResultScreen log={recent} />)
+  expect(fresh.getByRole("button", { name: /^Log leftovers/ })).toBeTruthy()
+  await fresh.unmount()
+
+  // A meal from weeks ago is past leftovers.
+  const old = await render(<MealResultScreen log={log} />)
+  expect(old.queryByRole("button", { name: /^Log leftovers/ })).toBeNull()
+  await old.unmount()
+
+  const logged = await render(
+    <MealResultScreen log={{ ...recent, leftoversImageUrl: "/meals/lunch/leftovers/photo" }} />,
+  )
+  expect(logged.getByText("Served")).toBeTruthy()
+  expect(logged.getByText("Left over")).toBeTruthy()
+  expect(logged.queryByRole("button", { name: /^Log leftovers/ })).toBeNull()
+})

@@ -18,6 +18,18 @@ function draftKey(userId: string, photoId: string) {
   return `${DRAFT_PREFIX}${userId}/${photoId}`
 }
 
+/** A meal keeps up to two photos: the meal as served, and what was left after eating. */
+export type MealPhotoKind = "served" | "leftovers"
+
+function mealKey(userId: string, mealId: string, kind: MealPhotoKind = "served") {
+  return kind === "served" ? `${userId}/${mealId}` : `${userId}/${mealId}/leftovers`
+}
+
+/** The private API path a stored meal photo is read from. */
+export function mealPhotoPath(mealId: string, kind: MealPhotoKind = "served") {
+  return kind === "served" ? `/meals/${mealId}/photo` : `/meals/${mealId}/leftovers/photo`
+}
+
 function photoBucket() {
   const bucket = getMealImages()
   if (!bucket)
@@ -79,12 +91,17 @@ export async function draftMealPhotoDataUrl(userId: string, photoId: string) {
   return `data:${mimeType};base64,${Buffer.from(await object.arrayBuffer()).toString("base64")}`
 }
 
-export async function attachDraftMealPhoto(userId: string, mealId: string, photoId: string) {
+export async function attachDraftMealPhoto(
+  userId: string,
+  mealId: string,
+  photoId: string,
+  kind: MealPhotoKind = "served",
+) {
   const { object, mimeType } = await getDraftMealPhoto(userId, photoId)
-  await photoBucket().put(`${userId}/${mealId}`, object.body, {
+  await photoBucket().put(mealKey(userId, mealId, kind), object.body, {
     httpMetadata: { contentType: mimeType },
   })
-  return `/meals/${mealId}/photo`
+  return mealPhotoPath(mealId, kind)
 }
 
 export async function expireDraftMealPhotos(bucket: R2Bucket, now: number) {
@@ -133,8 +150,8 @@ export async function saveMealImage(
       message: "Private photo storage is not configured. You can log the meal without a photo.",
     })
   const data = decodeMealImage(image)
-  await bucket.put(`${userId}/${mealId}`, data, { httpMetadata: { contentType: image.mimeType } })
-  return `/meals/${mealId}/photo`
+  await bucket.put(mealKey(userId, mealId), data, { httpMetadata: { contentType: image.mimeType } })
+  return mealPhotoPath(mealId)
 }
 
 /**
@@ -148,15 +165,19 @@ export async function copyMealPhoto(
   mealId: string,
 ): Promise<string | null> {
   const bucket = getMealImages()
-  const object = await bucket?.get(`${userId}/${sourceMealId}`)
+  const object = await bucket?.get(mealKey(userId, sourceMealId))
   if (!bucket || !object) return null
-  await bucket.put(`${userId}/${mealId}`, object.body, { httpMetadata: object.httpMetadata })
-  return `/meals/${mealId}/photo`
+  await bucket.put(mealKey(userId, mealId), object.body, { httpMetadata: object.httpMetadata })
+  return mealPhotoPath(mealId)
 }
 
-export async function deleteMealImage(userId: string, mealId: string): Promise<void> {
+export async function deleteMealImage(
+  userId: string,
+  mealId: string,
+  kinds: MealPhotoKind[] = ["served", "leftovers"],
+): Promise<void> {
   const bucket = getMealImages()
-  if (bucket) await bucket.delete(`${userId}/${mealId}`)
+  if (bucket) await bucket.delete(kinds.map((kind) => mealKey(userId, mealId, kind)))
 }
 
 export async function deleteUserMealImages(userId: string): Promise<void> {
@@ -186,11 +207,15 @@ export async function deleteUserMealImages(userId: string): Promise<void> {
   }
 }
 
-export async function readMealImage(userId: string, mealId: string): Promise<{ imageUrl: string }> {
+export async function readMealImage(
+  userId: string,
+  mealId: string,
+  kind: MealPhotoKind = "served",
+): Promise<{ imageUrl: string }> {
   const bucket = getMealImages()
   if (!bucket)
     throw status(503, { success: false, message: "Private photo storage is unavailable" })
-  const object = await bucket.get(`${userId}/${mealId}`)
+  const object = await bucket.get(mealKey(userId, mealId, kind))
   if (!object) throw status(404, { success: false, message: "Meal photo not found" })
   const mimeType = object.httpMetadata?.contentType
   if (

@@ -63,6 +63,15 @@ const updateItemBody = t.Object({
   carbsG: t.Optional(t.Number({ minimum: 0 })),
   fatG: t.Optional(t.Number({ minimum: 0 })),
 })
+const leftoversBody = t.Object({
+  /** The photo of what was left, uploaded through `/meals/photos`. */
+  photoId: t.String({ pattern: MEAL_PHOTO_ID }),
+  /** The share of each item that was eaten, from 0 to 1. Items not listed were finished. */
+  items: t.Array(
+    t.Object({ id: t.String({ minLength: 1 }), eaten: t.Number({ minimum: 0, maximum: 1 }) }),
+    { minItems: 1, maxItems: 30 },
+  ),
+})
 const listQuery = t.Object({
   date: t.Optional(dateKey),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1 })),
@@ -74,6 +83,7 @@ export type MealItemBody = Static<typeof itemBody>
 export type MealCreateBody = Static<typeof createBody>
 export type MealUpdateBody = Static<typeof updateBody>
 export type MealItemUpdateBody = Static<typeof updateItemBody>
+export type MealLeftoversBody = Static<typeof leftoversBody>
 export type MealListQuery = Static<typeof listQuery>
 
 const mealModels = new Elysia().model({
@@ -83,6 +93,7 @@ const mealModels = new Elysia().model({
   "meals.updateBody": updateBody,
   "meals.itemBody": itemBody,
   "meals.updateItemBody": updateItemBody,
+  "meals.leftoversBody": leftoversBody,
 })
 
 export const meals = new Elysia({
@@ -134,6 +145,19 @@ export const meals = new Elysia({
     auth: true,
     detail: { summary: "Delete a meal log and its items" },
   })
+  .post(
+    "/:mealId/leftovers",
+    ({ user, params, body }) => Meals.applyLeftovers(user.id, params.mealId, body),
+    {
+      auth: true,
+      body: "meals.leftoversBody",
+      detail: {
+        summary: "Take what was left after eating off a meal",
+        description:
+          "Scales each item to the share eaten, removes items not eaten and keeps the photo of the leftovers. Once per meal.",
+      },
+    },
+  )
   .post("/:mealId/items", ({ user, params, body }) => Meals.addItem(user.id, params.mealId, body), {
     auth: true,
     body: "meals.itemBody",

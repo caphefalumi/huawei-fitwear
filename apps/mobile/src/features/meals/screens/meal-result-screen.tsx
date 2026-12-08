@@ -21,6 +21,7 @@ import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
 import { Motion } from "@/theme/motion"
 
+import { LEFTOVERS_WINDOW_MS, useLeftovers } from "../components/leftovers"
 import { useLogAgain } from "../components/log-again"
 import { MealFitNotice } from "../components/meal-fit-notice"
 import { MealPhoto } from "../components/meal-photo"
@@ -48,6 +49,11 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
   const mealName = mealTitle({ items, mealType: log?.mealType ?? meals.mealType })
   const totals = log ? { kcal: log.kcal, ...log.macros } : meals.totals
   const { logAgain, dialog: logAgainDialog } = useLogAgain()
+  const leftovers = useLeftovers(log)
+  const offerLeftovers =
+    !!log &&
+    !log.leftoversImageUrl &&
+    Date.now() - new Date(log.loggedAt).getTime() < LEFTOVERS_WINDOW_MS
   const [editing, setEditing] = useState<MealItem | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -215,13 +221,39 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             onRetry={meals.refresh}
           />
         ) : null}
-        <MealPhoto
-          mealId={log?.id}
-          mealName={mealName}
-          imageUrl={photo}
-          photoUnavailableOffline={log?.photoUnavailableOffline}
-          style={styles.photo}
-        />
+        {log?.leftoversImageUrl ? (
+          // Before and after, side by side, as the leftovers were judged.
+          <View style={styles.photoPair}>
+            {(
+              [
+                { kind: "served", url: photo, caption: "Served" },
+                { kind: "leftovers", url: log.leftoversImageUrl, caption: "Left over" },
+              ] as const
+            )
+              .filter(({ url }) => url)
+              .map(({ kind, url, caption }) => (
+                <View key={kind} style={styles.photoHalf}>
+                  <MealPhoto
+                    kind={kind}
+                    mealId={log.id}
+                    mealName={mealName}
+                    imageUrl={url}
+                    photoUnavailableOffline={log.photoUnavailableOffline}
+                    style={styles.photo}
+                  />
+                  <Text style={styles.photoCaption}>{caption}</Text>
+                </View>
+              ))}
+          </View>
+        ) : (
+          <MealPhoto
+            mealId={log?.id}
+            mealName={mealName}
+            imageUrl={photo}
+            photoUnavailableOffline={log?.photoUnavailableOffline}
+            style={styles.photo}
+          />
+        )}
         {log ? (
           <View style={styles.photoActions}>
             {[
@@ -346,6 +378,21 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
           Nutrition values are estimates. Review portions and label values as needed.
         </Text>
 
+        {offerLeftovers ? (
+          <Button
+            variant="secondary"
+            label={leftovers.reading ? "Reading leftovers…" : "Log leftovers"}
+            accessibilityLabel="Log leftovers: take a photo of what's left to take it off this meal"
+            busy={leftovers.reading}
+            disabled={pending || meals.busy}
+            onPress={() => void leftovers.start()}
+          />
+        ) : null}
+        {leftovers.error ? (
+          <Text accessibilityRole="alert" style={styles.footnote}>
+            {leftovers.error}
+          </Text>
+        ) : null}
         {log ? (
           <Button
             variant="secondary"
@@ -387,6 +434,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
       </ScrollView>
 
       {logAgainDialog}
+      {leftovers.sheet}
       {log ? (
         <MealTimeSheet
           visible={timeOpen}
@@ -467,6 +515,19 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 154,
     borderRadius: 14,
+  },
+  photoPair: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  photoHalf: {
+    flex: 1,
+    gap: 6,
+  },
+  photoCaption: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: C.textMuted,
   },
   photoActions: {
     flexDirection: "row",
