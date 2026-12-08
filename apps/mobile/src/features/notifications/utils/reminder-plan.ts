@@ -132,22 +132,40 @@ export function planReminders({
     }
   }
 
-  if (prefs.streak) {
+  if (prefs.streak && streak.count > 0) {
+    const title = `Keep your ${streak.count}-day streak`
+    const body = (freezes: number) =>
+      freezes > 0
+        ? "Log a meal or a workout before midnight. A freeze will cover today otherwise."
+        : "Log a meal or a workout before midnight, or your streak ends."
     const tonight = atMinutes(now, STREAK_REMINDER_MINUTES)
-    if (streak.count > 0 && !streak.todayDone && tonight > now) {
-      const days = `${streak.count}-day streak`
+    if (!streak.todayDone && tonight > now)
       reminders.push({
         id: `streak-${today}`,
         kind: "streak",
         at: tonight,
         url: "/streak",
-        title: `Keep your ${days}`,
-        body:
-          streak.freezes > 0
-            ? "Log a meal or a workout before midnight. A freeze will cover today otherwise."
-            : "Log a meal or a workout before midnight, or your streak ends.",
+        title,
+        body: body(streak.freezes),
+      })
+    // Tomorrow's is planned now too, so a day the app is not opened still gets its reminder.
+    // It only makes sense while the streak survives today: logged, or covered by a freeze.
+    const freezesTomorrow = streak.todayDone ? streak.freezes : streak.freezes - 1
+    if (freezesTomorrow >= 0) {
+      const tomorrow = new Date(now)
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      reminders.push({
+        id: `streak-${dayKey(tomorrow)}`,
+        kind: "streak",
+        at: atMinutes(tomorrow, STREAK_REMINDER_MINUTES),
+        url: "/streak",
+        title,
+        body: body(freezesTomorrow),
       })
     }
+  }
+
+  if (prefs.streak) {
     // If the app is not opened again, the pet asks the user back two days later.
     const comeback = new Date(now)
     comeback.setDate(comeback.getDate() + 2)
