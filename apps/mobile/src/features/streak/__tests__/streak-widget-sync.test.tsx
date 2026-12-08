@@ -56,7 +56,7 @@ test("sends the streak and the shared pet picture to the widget", async () => {
     count: 3,
     mood: "Happy",
     line: "A few days in a row. Keep it up!",
-    image: "file:///group/widgets/pet-happy.png",
+    image: "file:///group/widgets/pet-happy-baby.png",
   })
 })
 

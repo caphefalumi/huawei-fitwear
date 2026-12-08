@@ -69,7 +69,7 @@ function StreakContent({
   return (
     <>
       <View style={styles.hero}>
-        <Pet mood={streak.mood} stage={streak.stage} size={168} />
+        <Pet mood={streak.mood} stage={streak.stage} size={168} alive />
         <Text style={styles.stage}>{STAGE_TEXT[streak.stage]}</Text>
         <Text accessibilityRole="header" style={styles.count}>
           {streak.count} {streak.count === 1 ? "day" : "days"}
