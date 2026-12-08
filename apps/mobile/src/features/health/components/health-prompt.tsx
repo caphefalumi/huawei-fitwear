@@ -57,8 +57,8 @@ export function HealthPrompt() {
   return (
     <Sheet visible title={`Connect to ${provider}`} onClose={dismiss}>
       <Text style={styles.copy}>
-        Let VoocHealth read your latest weight and heart rate, and save the workouts you choose to
-        share. You can also do this later in Profile, under Third-party services.
+        Let VoocHealth read your latest weight, heart rate and steps, and save the workouts you
+        choose to share. You can also do this later in Profile, under Third-party services.
       </Text>
       {error ? (
         <Text accessibilityRole="alert" style={styles.copy}>

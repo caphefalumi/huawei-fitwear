@@ -98,6 +98,7 @@ export async function connectDeviceHealth(): Promise<void> {
     const granted = await health.requestPermission([
       { accessType: "read", recordType: "Weight" },
       { accessType: "read", recordType: "HeartRate" },
+      { accessType: "read", recordType: "Steps" },
       { accessType: "write", recordType: "ExerciseSession" },
     ])
     if (!granted.length) throw new Error("Health Connect permission was not granted.")
@@ -105,9 +106,49 @@ export async function connectDeviceHealth(): Promise<void> {
   }
   const health = await appleHealth()
   await health.requestAuthorization({
-    toRead: ["HKQuantityTypeIdentifierBodyMass", "HKQuantityTypeIdentifierHeartRate"],
+    toRead: [
+      "HKQuantityTypeIdentifierBodyMass",
+      "HKQuantityTypeIdentifierHeartRate",
+      "HKQuantityTypeIdentifierStepCount",
+    ],
     toShare: ["HKWorkoutTypeIdentifier"],
   })
+}
+
+/**
+ * Today's step count, or null when steps cannot be read. Never asks for access: steps count
+ * only once the user has connected health data.
+ */
+export async function readStepsToday(): Promise<number | null> {
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  const end = new Date()
+  if (Platform.OS === "android") {
+    const health: typeof HealthConnect = require("react-native-health-connect")
+    if (!(await health.initialize().catch(() => false))) return null
+    const granted = await health.getGrantedPermissions()
+    if (!granted.some((p) => p.accessType === "read" && p.recordType === "Steps")) return null
+    const result = await health.aggregateRecord({
+      recordType: "Steps",
+      timeRangeFilter: {
+        operator: "between",
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+      },
+    })
+    return result.COUNT_TOTAL
+  }
+  if (Platform.OS === "ios") {
+    const health: typeof HealthKit = require("@kingstinct/react-native-healthkit")
+    if (!health.isHealthDataAvailable()) return null
+    const result = await health.queryStatisticsForQuantity(
+      "HKQuantityTypeIdentifierStepCount",
+      ["cumulativeSum"],
+      { filter: { date: { startDate: start, endDate: end } }, unit: "count" },
+    )
+    return result.sumQuantity?.quantity ?? null
+  }
+  return null
 }
 
 /** Call only in response to an explicit request to share this completed workout. */
