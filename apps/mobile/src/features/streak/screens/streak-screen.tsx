@@ -228,6 +228,8 @@ const styles = StyleSheet.create({
     // Same shape as Card.
     borderRadius: 20,
     borderCurve: "continuous",
+    borderWidth: 1,
+    borderColor: C.border,
     backgroundColor: C.surface,
     gap: 2,
   },

@@ -38,8 +38,8 @@ const styles = StyleSheet.create({
     paddingLeft: 3,
     paddingRight: 10,
     paddingVertical: 3,
-    borderRadius: 18,
-    borderCurve: "continuous",
+    // A pill: Pressable keeps the tap target 44 tall.
+    borderRadius: 999,
     backgroundColor: C.surface,
     borderWidth: 1,
     borderColor: C.border,
