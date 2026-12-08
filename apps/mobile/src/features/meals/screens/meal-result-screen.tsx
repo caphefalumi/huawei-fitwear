@@ -21,6 +21,9 @@ import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
 import { Motion } from "@/theme/motion"
 
+import { LEFTOVERS_WINDOW_MS, useLeftovers } from "../components/leftovers"
+import { useLogAgain } from "../components/log-again"
+import { MealFitNotice } from "../components/meal-fit-notice"
 import { MealPhoto } from "../components/meal-photo"
 import { MealRow } from "../components/meal-row"
 import { MealItemSheet, type MealItemEdit } from "../components/meal-sheets"
@@ -45,6 +48,12 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
   // Named like its card in the journal: the largest foods, not the meal type.
   const mealName = mealTitle({ items, mealType: log?.mealType ?? meals.mealType })
   const totals = log ? { kcal: log.kcal, ...log.macros } : meals.totals
+  const { logAgain, dialog: logAgainDialog } = useLogAgain()
+  const leftovers = useLeftovers(log)
+  const offerLeftovers =
+    !!log &&
+    !log.leftoversImageUrl &&
+    Date.now() - new Date(log.loggedAt).getTime() < LEFTOVERS_WINDOW_MS
   const [editing, setEditing] = useState<MealItem | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -212,13 +221,39 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             onRetry={meals.refresh}
           />
         ) : null}
-        <MealPhoto
-          mealId={log?.id}
-          mealName={mealName}
-          imageUrl={photo}
-          photoUnavailableOffline={log?.photoUnavailableOffline}
-          style={styles.photo}
-        />
+        {log?.leftoversImageUrl ? (
+          // Before and after, side by side, as the leftovers were judged.
+          <View style={styles.photoPair}>
+            {(
+              [
+                { kind: "served", url: photo, caption: "Served" },
+                { kind: "leftovers", url: log.leftoversImageUrl, caption: "Left over" },
+              ] as const
+            )
+              .filter(({ url }) => url)
+              .map(({ kind, url, caption }) => (
+                <View key={kind} style={styles.photoHalf}>
+                  <MealPhoto
+                    kind={kind}
+                    mealId={log.id}
+                    mealName={mealName}
+                    imageUrl={url}
+                    photoUnavailableOffline={log.photoUnavailableOffline}
+                    style={styles.photo}
+                  />
+                  <Text style={styles.photoCaption}>{caption}</Text>
+                </View>
+              ))}
+          </View>
+        ) : (
+          <MealPhoto
+            mealId={log?.id}
+            mealName={mealName}
+            imageUrl={photo}
+            photoUnavailableOffline={log?.photoUnavailableOffline}
+            style={styles.photo}
+          />
+        )}
         {log ? (
           <View style={styles.photoActions}>
             {[
@@ -281,6 +316,13 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
           </View>
         </View>
 
+        {log ? null : (
+          // Arrives with the screen, so it only fades when an edit brings it in later.
+          <LayoutAnimationConfig skipEntering>
+            <MealFitNotice items={items} totals={totals} mealType={meals.mealType} />
+          </LayoutAnimationConfig>
+        )}
+
         <SectionHeading
           title="Meal details"
           actionLabel="+ Add item"
@@ -336,7 +378,30 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
           Nutrition values are estimates. Review portions and label values as needed.
         </Text>
 
-        {log ? null : (
+        {offerLeftovers ? (
+          <Button
+            variant="secondary"
+            label={leftovers.reading ? "Reading leftovers…" : "Log leftovers"}
+            accessibilityLabel="Log leftovers: take a photo of what's left to take it off this meal"
+            busy={leftovers.reading}
+            disabled={pending || meals.busy}
+            onPress={() => void leftovers.start()}
+          />
+        ) : null}
+        {leftovers.error ? (
+          <Text accessibilityRole="alert" style={styles.footnote}>
+            {leftovers.error}
+          </Text>
+        ) : null}
+        {log ? (
+          <Button
+            variant="secondary"
+            label="Log again"
+            accessibilityLabel="Log this meal again today"
+            disabled={pending || meals.busy}
+            onPress={() => logAgain(log)}
+          />
+        ) : (
           <Button
             label="Log meal"
             disabled={items.length === 0 || pending || meals.busy}
@@ -368,6 +433,8 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
         )}
       </ScrollView>
 
+      {logAgainDialog}
+      {leftovers.sheet}
       {log ? (
         <MealTimeSheet
           visible={timeOpen}
@@ -448,6 +515,19 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 154,
     borderRadius: 14,
+  },
+  photoPair: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  photoHalf: {
+    flex: 1,
+    gap: 6,
+  },
+  photoCaption: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: C.textMuted,
   },
   photoActions: {
     flexDirection: "row",

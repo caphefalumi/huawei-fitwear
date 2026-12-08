@@ -1,10 +1,10 @@
 import "@/global.css"
 import { QueryClientProvider } from "@tanstack/react-query"
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from "expo-router"
+import { DefaultTheme, Stack, ThemeProvider, usePathname } from "expo-router"
 import * as SplashScreen from "expo-splash-screen"
 import { PostHogErrorBoundary, PostHogProvider } from "posthog-react-native"
 import { type PropsWithChildren, useEffect } from "react"
-import { Text, useColorScheme, View } from "react-native"
+import { Text, View } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { KeyboardProvider } from "react-native-keyboard-controller"
 import { useReducedMotion } from "react-native-reanimated"
@@ -16,11 +16,26 @@ import { APP_ROUTES, AuthProvider, useAuth } from "@/features/auth"
 import { HealthProvider } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
+import {
+  keepReminderPrefs,
+  notificationsSupported,
+  ReminderSync,
+  stopReminders,
+} from "@/features/notifications"
+import { clearStreakWidget, StreakWidgetSync } from "@/features/streak"
 import { WatchBridge } from "@/features/watch"
 import { KeepSettings, PrefetchExerciseLoops, WorkoutProvider } from "@/features/workout"
 import { posthog } from "@/lib/analytics/posthog"
 import { captureConsole } from "@/lib/dev/debug-log"
 import { queryClient } from "@/lib/query/client"
+import { Palette } from "@/theme"
+
+// The palette is light-only (app.json sets userInterfaceStyle to light), so navigation never
+// switches to a dark background behind light screens.
+const LightTheme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: Palette.background, card: Palette.background },
+}
 
 SplashScreen.preventAutoHideAsync()
 captureConsole()
@@ -36,11 +51,10 @@ function ScreenTracker() {
 }
 
 function AppRoot() {
-  const colorScheme = useColorScheme()
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={LightTheme}>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <ScreenTracker />
@@ -55,6 +69,8 @@ function AppRoot() {
 }
 
 function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string }>) {
+  // Reminder choices belong to the account, like its other settings.
+  useEffect(() => keepReminderPrefs(owner), [owner])
   return (
     <HealthProvider>
       <MealsProvider>
@@ -63,6 +79,8 @@ function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string
           <KeepSettings owner={owner} />
           <PrefetchExerciseLoops />
           <HealthPrompt />
+          {notificationsSupported ? <ReminderSync /> : null}
+          <StreakWidgetSync />
           {children}
         </WorkoutProvider>
       </MealsProvider>
@@ -76,6 +94,12 @@ function RootNavigator() {
   // Screens push with the platform transition. Task screens rise from the bottom, as modals do on
   // iOS and Android. Under Reduce Motion both cross-fade instead of sliding.
   const modalOptions = { animation: reduced ? "fade" : "slide_from_bottom" } as const
+  // Reminders and the widget show this account's meals and streak, so both stop at sign-out.
+  useEffect(() => {
+    if (loading || user) return
+    if (notificationsSupported) void stopReminders()
+    clearStreakWidget()
+  }, [loading, user])
   if (loading) return null
   const navigation = (
     <>
@@ -87,6 +111,8 @@ function RootNavigator() {
           <Stack.Screen name="(settings)/body-profile" />
           <Stack.Screen name="(settings)/training" />
           <Stack.Screen name="(settings)/settings" />
+          <Stack.Screen name="(settings)/notifications" />
+          <Stack.Screen name="(settings)/app-icon" />
           <Stack.Screen name="(settings)/third-party-services" />
           <Stack.Screen name="(settings)/developer-options" />
           <Stack.Screen name="(settings)/developer-logs" />
@@ -105,6 +131,8 @@ function RootNavigator() {
           <Stack.Screen name="(details)/injuries" />
           <Stack.Screen name="(details)/meal" />
           <Stack.Screen name="(details)/meals-history" />
+          <Stack.Screen name="(details)/meal-insights" />
+          <Stack.Screen name="(details)/streak" />
           <Stack.Screen name="(modals)/add-item" options={modalOptions} />
           <Stack.Screen name="(modals)/review-item" options={modalOptions} />
           <Stack.Screen name="(modals)/replace-food" options={modalOptions} />

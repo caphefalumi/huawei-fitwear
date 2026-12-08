@@ -1,0 +1,6 @@
+export { Pet } from "./components/pet"
+export { StreakChip } from "./components/streak-chip"
+export { STEP_GOAL, useActiveDays, useStreak } from "./hooks/use-streak"
+export { addDays, computeStreak, MILESTONES, MOOD_TEXT, STAGE_TEXT } from "./utils/streak"
+export type { PetMood, PetStage, Streak } from "./utils/streak"
+export { clearStreakWidget, StreakWidgetSync } from "./widget/streak-widget-sync"

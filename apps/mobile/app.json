@@ -4,9 +4,9 @@
     "slug": "huawei-fitwear",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/voochealth-logo.png",
+    "icon": "./assets/images/app-icons/icon-light.png",
     "scheme": "mobile",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.voochealth.mobile"
     },
@@ -15,12 +15,13 @@
       "permissions": [
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_STEPS",
         "android.permission.health.WRITE_EXERCISE"
       ],
       "package": "com.voochealth.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/images/voochealth-logo.png"
+        "backgroundColor": "#FAF9F6",
+        "foregroundImage": "./assets/images/app-icons/icon-light-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -37,7 +38,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Read your weight and heart rate when you request them.",
+          "NSHealthShareUsageDescription": "Read your weight and heart rate when you request them, and your steps for your daily streak.",
           "NSHealthUpdateUsageDescription": "Save completed workouts you choose to share.",
           "background": false
         }
@@ -72,6 +73,89 @@
           "isBackgroundEnabled": true,
           "modes": ["central"],
           "bluetoothAlwaysPermission": "Allow $(PRODUCT_NAME) to connect to your Huawei Watch."
+        }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Dark",
+            "ios": "./assets/images/app-icons/icon-dark.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-dark-foreground.png",
+              "backgroundColor": "#252321"
+            }
+          },
+          {
+            "name": "Red",
+            "ios": "./assets/images/app-icons/icon-red.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-red-foreground.png",
+              "backgroundColor": "#9D2332"
+            }
+          },
+          {
+            "name": "Happy",
+            "ios": "./assets/images/app-icons/icon-happy.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-happy-foreground.png",
+              "backgroundColor": "#FAF9F6"
+            }
+          },
+          {
+            "name": "VeryHappy",
+            "ios": "./assets/images/app-icons/icon-veryhappy.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-veryhappy-foreground.png",
+              "backgroundColor": "#FAF9F6"
+            }
+          },
+          {
+            "name": "Legend",
+            "ios": "./assets/images/app-icons/icon-legend.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-legend-foreground.png",
+              "backgroundColor": "#252321"
+            }
+          }
+        ]
+      ],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "StreakWidget",
+              "displayName": "Streak",
+              "description": "Your streak, whether today is done, and your voọc.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
+              "android": {
+                "minWidth": 110,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "updatePeriodMillis": 1800000,
+                "initialLayout": "./src/features/streak/widget/streak-widget.android.tsx"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#9D2332"
         }
       ],
       "./plugins/withBluetoothPermissions",

@@ -3,6 +3,7 @@ import { Elysia } from "elysia"
 import { CloudflareAdapter } from "elysia/adapter/cloudflare-worker"
 
 import { auth } from "./modules/auth"
+import { coach } from "./modules/coach"
 import { exercises } from "./modules/exercises"
 import { foods } from "./modules/foods"
 import { health } from "./modules/health"
@@ -35,6 +36,7 @@ export function buildFitwearApp() {
     .use(exercises)
     .use(workouts)
     .use(health)
+    .use(coach)
     .get("/", () => ({
       name: "VoocHealth Backend API",
       status: "online",

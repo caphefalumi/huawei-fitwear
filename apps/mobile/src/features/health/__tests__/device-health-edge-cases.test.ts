@@ -6,6 +6,7 @@ import {
   connectDeviceHealth,
   isDeviceHealthAvailable,
   readDeviceHealth,
+  readStepsToday,
   shareWorkoutWithDeviceHealth,
 } from "../api/device-health"
 
@@ -13,6 +14,8 @@ jest.mock("react-native-health-connect", () => ({
   initialize: jest.fn(),
   requestPermission: jest.fn(),
   readRecords: jest.fn(),
+  getGrantedPermissions: jest.fn(),
+  aggregateRecord: jest.fn(),
   insertRecords: jest.fn(),
   getSdkStatus: jest.fn(),
   SdkAvailabilityStatus: { SDK_AVAILABLE: 3, SDK_UNAVAILABLE: 1 },
@@ -23,6 +26,7 @@ jest.mock("@kingstinct/react-native-healthkit", () => ({
   isHealthDataAvailable: jest.fn(),
   requestAuthorization: jest.fn(),
   getMostRecentQuantitySample: jest.fn(),
+  queryStatisticsForQuantity: jest.fn(),
   saveWorkoutSample: jest.fn(),
   WorkoutActivityType: { traditionalStrengthTraining: 50 },
 }))
@@ -153,7 +157,7 @@ test("availability follows HealthKit on iOS and is false on web", async () => {
   await expect(isDeviceHealthAvailable()).resolves.toBe(false)
 })
 
-test("connecting on Android asks for weight, heart rate and workout write access", async () => {
+test("connecting on Android asks for weight, heart rate, steps and workout write access", async () => {
   platform("android")
   jest
     .mocked(healthConnect.requestPermission)
@@ -163,6 +167,7 @@ test("connecting on Android asks for weight, heart rate and workout write access
   expect(healthConnect.requestPermission).toHaveBeenCalledWith([
     { accessType: "read", recordType: "Weight" },
     { accessType: "read", recordType: "HeartRate" },
+    { accessType: "read", recordType: "Steps" },
     { accessType: "write", recordType: "ExerciseSession" },
   ])
 })
@@ -174,11 +179,15 @@ test("connecting with no Health Connect grants reports denial", async () => {
   await expect(connectDeviceHealth()).rejects.toThrow("Health Connect permission was not granted.")
 })
 
-test("connecting on iOS requests body mass, heart rate and workout sharing", async () => {
+test("connecting on iOS requests body mass, heart rate, steps and workout sharing", async () => {
   platform("ios")
   await connectDeviceHealth()
   expect(healthKit.requestAuthorization).toHaveBeenCalledWith({
-    toRead: ["HKQuantityTypeIdentifierBodyMass", "HKQuantityTypeIdentifierHeartRate"],
+    toRead: [
+      "HKQuantityTypeIdentifierBodyMass",
+      "HKQuantityTypeIdentifierHeartRate",
+      "HKQuantityTypeIdentifierStepCount",
+    ],
     toShare: ["HKWorkoutTypeIdentifier"],
   })
 })
@@ -222,4 +231,29 @@ test("sharing on web is rejected", async () => {
   await expect(shareWorkoutWithDeviceHealth(session as never)).rejects.toThrow(
     "Sharing workouts requires a supported Android or iOS device.",
   )
+})
+
+test("steps are not read, and access is not asked for, until Steps is granted", async () => {
+  platform("android")
+  jest.mocked(healthConnect.getGrantedPermissions).mockResolvedValue([] as never)
+  await expect(readStepsToday()).resolves.toBeNull()
+  expect(healthConnect.requestPermission).not.toHaveBeenCalled()
+  expect(healthConnect.aggregateRecord).not.toHaveBeenCalled()
+})
+
+test("today's steps come from Health Connect once granted", async () => {
+  platform("android")
+  jest
+    .mocked(healthConnect.getGrantedPermissions)
+    .mockResolvedValue([{ accessType: "read", recordType: "Steps" }] as never)
+  jest.mocked(healthConnect.aggregateRecord).mockResolvedValue({ COUNT_TOTAL: 8123 } as never)
+  await expect(readStepsToday()).resolves.toBe(8123)
+})
+
+test("today's steps come from HealthKit on iOS", async () => {
+  platform("ios")
+  jest
+    .mocked(healthKit.queryStatisticsForQuantity)
+    .mockResolvedValue({ sumQuantity: { quantity: 4200, unit: "count" }, sources: [] } as never)
+  await expect(readStepsToday()).resolves.toBe(4200)
 })

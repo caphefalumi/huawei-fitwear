@@ -20,6 +20,8 @@ jest.mock("../components/meal-photo", () => ({ MealPhoto: () => null }))
 jest.mock("../hooks/meals-hooks", () => ({
   ...jest.requireActual("../hooks/meals-hooks"),
   useMeals: jest.fn(),
+  // Today's totals, for the meal warning: no target yet, so only the food itself is judged.
+  useDaySummary: () => null,
 }))
 
 const food = (id: string, name: string, kcal: number, detail = "100g"): MealItem => ({
@@ -158,4 +160,40 @@ test.each([
   expect(screen.getByLabelText("Analysis model")).toHaveTextContent(`Model: ${name}`)
   await screen.unmount()
   useDeveloperMode.setState({ enabled: false })
+})
+
+test("warns about fast food before it is logged, but not on a meal already logged", async () => {
+  const chicken = food("chicken", "Gà rán", 700, "250g")
+  jest.mocked(useMeals).mockReturnValue({
+    ...jest.mocked(useMeals)(),
+    items: [chicken],
+    totals: { kcal: 700, protein: 40, carbs: 30, fat: 45 },
+  } as never)
+  const draft = await render(<MealResultScreen />)
+  expect(draft.getByRole("header", { name: "This looks like fast food or sweets" })).toBeTruthy()
+  // The Log button stays: the warning only explains.
+  expect(draft.getByRole("button", { name: "Log meal" })).toBeTruthy()
+  await draft.unmount()
+
+  const logged = await render(<MealResultScreen log={{ ...log, items: [chicken] }} />)
+  expect(logged.queryByRole("header", { name: "This looks like fast food or sweets" })).toBeNull()
+})
+
+test("offers leftovers on a recent meal, and shows both photos once they are logged", async () => {
+  const recent = { ...log, loggedAt: new Date().toISOString(), imageUrl: "/meals/lunch/photo" }
+  const fresh = await render(<MealResultScreen log={recent} />)
+  expect(fresh.getByRole("button", { name: /^Log leftovers/ })).toBeTruthy()
+  await fresh.unmount()
+
+  // A meal from weeks ago is past leftovers.
+  const old = await render(<MealResultScreen log={log} />)
+  expect(old.queryByRole("button", { name: /^Log leftovers/ })).toBeNull()
+  await old.unmount()
+
+  const logged = await render(
+    <MealResultScreen log={{ ...recent, leftoversImageUrl: "/meals/lunch/leftovers/photo" }} />,
+  )
+  expect(logged.getByText("Served")).toBeTruthy()
+  expect(logged.getByText("Left over")).toBeTruthy()
+  expect(logged.queryByRole("button", { name: /^Log leftovers/ })).toBeNull()
 })

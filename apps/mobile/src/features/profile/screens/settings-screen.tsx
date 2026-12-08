@@ -25,6 +25,10 @@ export function SettingsScreen() {
     <Screen>
       <BackHeader label="Profile" onPress={() => router.back()} />
       <PageHeading title="Settings" />
+      <MenuGroup title="General">
+        <MenuRow label="Notifications" onPress={() => router.push("/notifications")} />
+        <MenuRow label="App icon" onPress={() => router.push("/app-icon")} />
+      </MenuGroup>
       <Card>
         <AppCacheSettings />
       </Card>
@@ -42,6 +46,9 @@ export function SettingsScreen() {
         ) : null}
         {developerMode ? (
           <MenuRow label="Network and logs" onPress={() => router.push("/developer-logs")} />
+        ) : null}
+        {developerMode && developerFeatures.coach ? (
+          <MenuRow label="AI coach" onPress={() => router.push("/coach")} />
         ) : null}
         {developerMode && developerFeatures.testError ? (
           <MenuRow

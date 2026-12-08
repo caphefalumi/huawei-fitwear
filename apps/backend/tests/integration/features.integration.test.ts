@@ -220,13 +220,13 @@ describe("Persistent feature APIs", () => {
     })
     const owner = (await account()).session.token
     const stranger = (await account("other@fitwear.dev")).session.token
-    const upload = (bytes: string, type: string) => {
+    const upload = (bytes: string, type: string, token = owner) => {
       const form = new FormData()
       form.append("image", new Blob([bytes], { type }), "meal.webp")
       return app.handle(
         new Request("http://localhost/meals/photos", {
           method: "POST",
-          headers: { Authorization: `Bearer ${owner}` },
+          headers: { Authorization: `Bearer ${token}` },
           body: form,
         }),
       )
@@ -306,6 +306,184 @@ describe("Persistent feature APIs", () => {
     const changed = await (await request(`/meals/${bare.id}`, owner, "PATCH", change)).json()
     expect(changed.imageUrl).toBe(`/meals/${bare.id}/photo`)
     expect((await request(changed.imageUrl, owner)).status).toBe(200)
+
+    // More angles of the same meal go to Gemma together.
+    aiOutput = '{"items":[]}'
+    const angle = (await (await upload("another angle", "image/jpeg")).json()).photoId
+    const views = { photoId, morePhotoIds: [angle] }
+    expect((await request("/meals/analyze", owner, "POST", views)).status).toBe(200)
+    const sent = JSON.stringify(aiInputs.at(-1))
+    expect(sent.match(/"type":"image_url"/g)).toHaveLength(2)
+    expect(sent).toContain("These 2 photos show the same meal from different angles")
+    // Another user's photo cannot be added as an angle.
+    const theirs2 = (await (await upload("their photo", "image/jpeg", stranger)).json()).photoId
+    const borrowed = { photoId: theirs2, morePhotoIds: [angle] }
+    expect((await request("/meals/analyze", stranger, "POST", borrowed)).status).toBe(404)
+    const tooMany = { photoId, morePhotoIds: [angle, angle, angle] }
+    expect((await request("/meals/analyze", owner, "POST", tooMany)).status).toBe(422)
+
+    // Gemma is told the country, for portions the photo leaves unclear.
+    expect((await request("/meals/analyze", owner, "POST", { photoId, region: "US" })).status).toBe(
+      200,
+    )
+    expect(JSON.stringify(aiInputs.at(-1))).toContain("The meal was photographed in United States")
+  })
+
+  it("estimates leftovers from photos and takes them off a meal once", async () => {
+    const objects = new Map<string, Blob>()
+    const bucket = {
+      async put(key: string, value: Blob | ArrayBuffer | ReadableStream) {
+        objects.set(key, await new Response(value).blob())
+      },
+      async get(key: string) {
+        const blob = objects.get(key)
+        return blob
+          ? {
+              uploaded: new Date(),
+              size: blob.size,
+              httpMetadata: { contentType: "image/webp" },
+              body: blob.stream(),
+              arrayBuffer: () => blob.arrayBuffer(),
+            }
+          : null
+      },
+      async delete(keys: string | string[]) {
+        for (const key of [keys].flat()) objects.delete(key)
+      },
+    } as unknown as R2Bucket
+    const images = {
+      input: (stream: ReadableStream) => ({
+        transform: () => ({
+          output: async () => {
+            const text = await new Response(stream).text()
+            return { response: () => new Response(`RIFF\0\0\0\0WEBPVP8 ${text}`) }
+          },
+        }),
+      }),
+    } as unknown as ImagesBinding
+    const aiInputs: unknown[] = []
+    let aiOutput = ""
+    const ai = {
+      run: async (_model: string, input: unknown) => {
+        aiInputs.push(input)
+        return { choices: [{ message: { content: aiOutput } }] }
+      },
+    } as unknown as Ai
+    setTestDatabaseBinding({
+      DB: d1,
+      fitwear_kv: createTestKv(),
+      MEAL_IMAGES: bucket,
+      IMAGES: images,
+      AI: ai,
+    })
+    const { user, session } = await account()
+    const owner = session.token
+    const stranger = (await account("other@fitwear.dev")).session.token
+    const upload = async (bytes: string) => {
+      const form = new FormData()
+      form.append("image", new Blob([bytes], { type: "image/jpeg" }), "meal.jpg")
+      const response = await app.handle(
+        new Request("http://localhost/meals/photos", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${owner}` },
+          body: form,
+        }),
+      )
+      return ((await response.json()) as { photoId: string }).photoId
+    }
+    const items = [
+      { ...foodItem, foodName: "Cơm tấm", estimatedWeightG: 200, caloriesKcal: 260 },
+      {
+        ...foodItem,
+        foodName: "Canh chua",
+        servingUnit: "ml",
+        estimatedWeightG: 300,
+        caloriesKcal: 90,
+      },
+      { ...foodItem, foodName: "Sườn nướng", estimatedWeightG: 100, caloriesKcal: 250 },
+    ]
+    const served = await upload("served")
+    const meal = await (
+      await request("/meals", owner, "POST", { mealType: "lunch", items, photoId: served })
+    ).json()
+    const [rice, soup, pork] = meal.items.map((item: { id: string }) => item.id)
+    const photoId = await upload("leftovers")
+    const estimate = (token: string) =>
+      request(`/meals/${meal.id}/leftovers/estimate`, token, "POST", { photoId })
+
+    expect((await estimate(stranger)).status).toBe(404)
+    aiOutput = '{"items":[{"number":1,"left":0.5},{"number":3,"left":1}]}'
+    const estimated = await estimate(owner)
+    expect(estimated.status).toBe(200)
+    // Soup got no answer, so the app leaves it as it is.
+    expect(await estimated.json()).toEqual({
+      items: [
+        { id: rice, left: 0.5 },
+        { id: soup, left: null },
+        { id: pork, left: 1 },
+      ],
+    })
+    const sent = JSON.stringify(aiInputs.at(-1))
+    expect(sent).toContain("1. Cơm tấm, 200 g")
+    expect(sent).toContain("2. Canh chua, 300 ml")
+    expect(sent).toContain("The first image is the meal as served")
+    expect(sent.match(/"type":"image_url"/g)).toHaveLength(2)
+    aiOutput = '{"items":[{"number":1,"left":7}]}'
+    expect((await estimate(owner)).status).toBe(502)
+
+    const apply = (token: string, eaten: { id: string; eaten: number }[]) =>
+      request(`/meals/${meal.id}/leftovers`, token, "POST", { photoId, items: eaten })
+    expect((await apply(stranger, [{ id: rice, eaten: 0.5 }])).status).toBe(404)
+    expect((await apply(owner, [{ id: "not-an-item", eaten: 0.5 }])).status).toBe(404)
+    const nothing = [rice, soup, pork].map((id) => ({ id, eaten: 0 }))
+    expect((await apply(owner, nothing)).status).toBe(400)
+
+    const applied = await apply(owner, [
+      { id: rice, eaten: 0.5 },
+      { id: pork, eaten: 0 },
+    ])
+    expect(applied.status).toBe(200)
+    const after = await applied.json()
+    expect(after.leftoversImageUrl).toBe(`/meals/${meal.id}/leftovers/photo`)
+    expect(after.items.map((item: { foodName: string }) => item.foodName)).toEqual([
+      "Cơm tấm",
+      "Canh chua",
+    ])
+    expect(after.items[0]).toMatchObject({
+      correctedWeightG: 100,
+      caloriesKcal: 130,
+      proteinG: 1.4,
+    })
+    expect(after.items[1]).toMatchObject({ estimatedWeightG: 300, caloriesKcal: 90 })
+    expect(after.totals.caloriesKcal).toBe(220)
+    const photo = await request(after.leftoversImageUrl, owner)
+    expect((await photo.json()).imageUrl).toBe(
+      `data:image/webp;base64,${btoa("RIFF\0\0\0\0WEBPVP8 leftovers")}`,
+    )
+    expect((await request(after.leftoversImageUrl, stranger)).status).toBe(404)
+
+    // Once per meal: a second photo would take the same leftovers off again.
+    expect((await apply(owner, [{ id: rice, eaten: 0.5 }])).status).toBe(409)
+    expect((await estimate(owner)).status).toBe(409)
+
+    // Two requests racing past the first check still take the leftovers off once.
+    const racing = await (
+      await request("/meals", owner, "POST", { mealType: "dinner", items, photoId: served })
+    ).json()
+    const half = [{ id: racing.items[0].id, eaten: 0.5 }]
+    const second = await upload("second")
+    const race = (photo: string) =>
+      request(`/meals/${racing.id}/leftovers`, owner, "POST", { photoId: photo, items: half })
+    const statuses = (await Promise.all([race(photoId), race(second)])).map(
+      (response) => response.status,
+    )
+    expect(statuses).toContain(200)
+    const raced = await (await request(`/meals/${racing.id}`, owner)).json()
+    expect(raced.items[0].correctedWeightG).toBe(100)
+
+    expect((await request(`/meals/${meal.id}`, owner, "DELETE")).status).toBe(200)
+    expect(objects.has(`${user.id}/${meal.id}`)).toBe(false)
+    expect(objects.has(`${user.id}/${meal.id}/leftovers`)).toBe(false)
   })
 
   it("applies actual migrations and serves the complete seeded catalogue with guides", async () => {

@@ -98,6 +98,7 @@ export async function connectDeviceHealth(): Promise<void> {
     const granted = await health.requestPermission([
       { accessType: "read", recordType: "Weight" },
       { accessType: "read", recordType: "HeartRate" },
+      { accessType: "read", recordType: "Steps" },
       { accessType: "write", recordType: "ExerciseSession" },
     ])
     if (!granted.length) throw new Error("Health Connect permission was not granted.")
@@ -105,9 +106,92 @@ export async function connectDeviceHealth(): Promise<void> {
   }
   const health = await appleHealth()
   await health.requestAuthorization({
-    toRead: ["HKQuantityTypeIdentifierBodyMass", "HKQuantityTypeIdentifierHeartRate"],
+    toRead: [
+      "HKQuantityTypeIdentifierBodyMass",
+      "HKQuantityTypeIdentifierHeartRate",
+      "HKQuantityTypeIdentifierStepCount",
+    ],
     toShare: ["HKWorkoutTypeIdentifier"],
   })
+}
+
+/**
+ * Today's step count, or null when steps cannot be read. Never asks for access: steps count
+ * only once the user has connected health data.
+ */
+export async function readStepsToday(): Promise<number | null> {
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  const end = new Date()
+  if (Platform.OS === "android") {
+    const health: typeof HealthConnect = require("react-native-health-connect")
+    if (!(await health.initialize().catch(() => false))) return null
+    const granted = await health.getGrantedPermissions()
+    if (!granted.some((p) => p.accessType === "read" && p.recordType === "Steps")) return null
+    const result = await health.aggregateRecord({
+      recordType: "Steps",
+      timeRangeFilter: {
+        operator: "between",
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+      },
+    })
+    return result.COUNT_TOTAL
+  }
+  if (Platform.OS === "ios") {
+    const health: typeof HealthKit = require("@kingstinct/react-native-healthkit")
+    if (!health.isHealthDataAvailable()) return null
+    const result = await health.queryStatisticsForQuantity(
+      "HKQuantityTypeIdentifierStepCount",
+      ["cumulativeSum"],
+      { filter: { date: { startDate: start, endDate: end } }, unit: "count" },
+    )
+    return result.sumQuantity?.quantity ?? null
+  }
+  return null
+}
+
+export type StepsAccess = "granted" | "missing" | "unsupported"
+
+/**
+ * Whether today's steps can be read. "missing" covers users who connected health data before
+ * steps were asked for, as well as those who never connected it. Never prompts.
+ */
+export async function stepsAccess(): Promise<StepsAccess> {
+  if (Platform.OS === "android") {
+    const health: typeof HealthConnect = require("react-native-health-connect")
+    if (!(await health.initialize().catch(() => false))) return "unsupported"
+    const granted = await health.getGrantedPermissions()
+    return granted.some((p) => p.accessType === "read" && p.recordType === "Steps")
+      ? "granted"
+      : "missing"
+  }
+  if (Platform.OS === "ios") {
+    const health: typeof HealthKit = require("@kingstinct/react-native-healthkit")
+    if (!health.isHealthDataAvailable()) return "unsupported"
+    // HealthKit hides whether a read was allowed; it only says whether it was ever asked.
+    const status = await health.getRequestStatusForAuthorization({
+      toRead: ["HKQuantityTypeIdentifierStepCount"],
+    })
+    // AuthorizationRequestStatus.shouldRequest; the enum lives in a package the app does not import.
+    return Number(status) === 1 ? "missing" : "granted"
+  }
+  return "unsupported"
+}
+
+/** Asks for steps alone. Call only from the user's tap. Returns whether steps can be read now. */
+export async function requestStepsAccess(): Promise<boolean> {
+  if (Platform.OS === "android") {
+    const health = await androidHealth()
+    const granted = await health.requestPermission([{ accessType: "read", recordType: "Steps" }])
+    return granted.some((p) => p.accessType === "read" && p.recordType === "Steps")
+  }
+  if (Platform.OS === "ios") {
+    const health = await appleHealth()
+    await health.requestAuthorization({ toRead: ["HKQuantityTypeIdentifierStepCount"] })
+    return true
+  }
+  return false
 }
 
 /** Call only in response to an explicit request to share this completed workout. */

@@ -169,6 +169,20 @@ describe("meal analysis with the self-hosted detector", () => {
     expect(upstream).not.toHaveBeenCalled()
   })
 
+  it("serves cơm tấm at the size usual in the phone's country", async () => {
+    detectorAnswers(["Com tam (Broken rice)", 0.95])
+    const weight = async (extra: Record<string, unknown> = {}) =>
+      ((await (await analyze(extra)).json()) as { items: { estimatedWeightG: number }[] }).items[0]
+        ?.estimatedWeightG
+    expect(await weight()).toBe(450)
+    detectorAnswers(["Com tam (Broken rice)", 0.95])
+    expect(await weight({ region: "US" })).toBe(600)
+    // A country without its own serving keeps the catalogue's.
+    detectorAnswers(["Com tam (Broken rice)", 0.95])
+    expect(await weight({ region: "JP" })).toBe(450)
+    expect((await analyze({ region: "usa" })).status).toBe(422)
+  })
+
   it("logs cans in ml by their size", async () => {
     detectorAnswers(["coke_can_330", 0.9])
     expect(await (await analyze()).json()).toMatchObject({

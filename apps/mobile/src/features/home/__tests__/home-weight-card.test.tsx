@@ -26,6 +26,7 @@ jest.mock("@/features/workout", () => ({
   ...jest.requireActual("@/features/workout"),
   useWorkouts: jest.fn(),
 }))
+jest.mock("@/features/streak", () => ({ StreakChip: () => null }))
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))

@@ -34,6 +34,7 @@ import {
   writeMeal,
   type ApiMeal,
   type ApiMealItem,
+  type MealPhotoKind,
 } from "../api/meals-api"
 import { useMealClientStore } from "../store/meal-client.store"
 
@@ -76,6 +77,8 @@ export type MealLog = {
   loggedAt: string
   mealType: MealType
   imageUrl: string | null
+  /** The photo of what was left after eating, once leftovers are logged. */
+  leftoversImageUrl?: string | null
   photoUnavailableOffline?: boolean
   items: MealItem[]
   kcal: number
@@ -128,6 +131,9 @@ export function estimatePortion(food: FoodEntry, amount: number): MealEstimate {
     fat: round1(food.per100.fat * factor),
   }
 }
+/** Where a meal photo is cached: the served photo under the meal's ID, the leftovers beside it. */
+export const photoCacheId = (mealId: string, kind: MealPhotoKind = "served") =>
+  kind === "served" ? mealId : `${mealId}/leftovers`
 export function splitDetail(detail: string): { amount: number; unit: string; note: string } {
   const match = /(\d+(?:\.\d+)?)\s*(g|ml)\b/i.exec(detail)
   if (!match) return { amount: 0, unit: "g", note: detail }
@@ -228,12 +234,20 @@ type MealsContextValue = {
   updateItem: (id: string, item: MealItem, mealId?: string) => Promise<void>
   removeItem: (id: string, mealId?: string) => Promise<void>
   deleteMeal: () => void
+  /** Replaces the draft with a copy of a logged meal, to log it again. */
+  startFromMeal: (meal: MealLog) => void
   logMeal: () => Promise<MealLog>
   deleteLog: (id: string) => Promise<void>
   /** Hides the meal at once and deletes it after the Undo window closes. */
   deleteLogWithUndo: (id: string) => void
   updateMealType: (id: string, type: MealType) => Promise<void>
   updateMealPhoto: (id: string, imageUri: string) => Promise<void>
+  /** Takes what was left off a logged meal: `eaten` is the share of each item eaten, 0 to 1. */
+  applyLeftovers: (
+    id: string,
+    photoId: string,
+    items: { id: string; eaten: number }[],
+  ) => Promise<void>
   updateMealTime: (id: string, loggedAt: Date) => Promise<void>
 }
 type WriteMutationInput = {
@@ -252,6 +266,7 @@ export const mealsQueryKeys = {
     [...mealsQueryKeys.all(userId), "food-search", query] as const,
   detail: (userId: string, mealId: string) =>
     [...mealsQueryKeys.all(userId), "detail", mealId] as const,
+  /** Each photo of a meal, as `photoCacheId` names it. */
   photo: (userId: string, mealId: string) =>
     [...mealsQueryKeys.all(userId), "photo", mealId] as const,
 }
@@ -339,8 +354,11 @@ export function MealsProvider({ children }: { children: ReactNode }) {
     if (deletingMeal && mealId) {
       queryClient.removeQueries({ queryKey: mealsQueryKeys.detail(userId, mealId) })
       await queryClient.cancelQueries({ queryKey: mealsQueryKeys.photo(userId, mealId) })
-      queryClient.removeQueries({ queryKey: mealsQueryKeys.photo(userId, mealId) })
-      await removeCachedMealPhoto(userId, mealId).catch(() => undefined)
+      for (const kind of ["served", "leftovers"] as const) {
+        const photoId = photoCacheId(mealId, kind)
+        queryClient.removeQueries({ queryKey: mealsQueryKeys.photo(userId, photoId) })
+        await removeCachedMealPhoto(userId, photoId).catch(() => undefined)
+      }
     }
   }
   const removed = useRef<MealLog | undefined>(undefined)
@@ -497,6 +515,11 @@ export function MealsProvider({ children }: { children: ReactNode }) {
   const deleteMeal = () => {
     clearDraft()
   }
+  const startFromMeal = (meal: MealLog) => {
+    clearDraft()
+    setItems(meal.items.map((item) => ({ ...item, id: Crypto.randomUUID() })))
+    setMealType(meal.mealType)
+  }
   const logMeal = async (): Promise<MealLog> => {
     if (!items.length) throw new Error("Add at least one item before logging.")
     items.forEach(validateItem)
@@ -585,6 +608,13 @@ export function MealsProvider({ children }: { children: ReactNode }) {
     const photoId = await uploadMealPhoto(imageUri)
     await runWrite(`/meals/${id}`, "PATCH", { photoId })
   }
+  const applyLeftovers = async (
+    id: string,
+    photoId: string,
+    eaten: { id: string; eaten: number }[],
+  ) => {
+    await runWrite(`/meals/${id}/leftovers`, "POST", { photoId, items: eaten })
+  }
   const updateMealType = async (id: string, type: MealType) => {
     await runWrite(`/meals/${id}`, "PATCH", { mealType: type })
   }
@@ -623,11 +653,13 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         updateItem,
         removeItem,
         deleteMeal,
+        startFromMeal,
         logMeal,
         deleteLog,
         deleteLogWithUndo,
         updateMealType,
         updateMealPhoto,
+        applyLeftovers,
         updateMealTime,
       }}
     >
