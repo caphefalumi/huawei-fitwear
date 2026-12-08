@@ -47,22 +47,29 @@ export function useStepGoalDays() {
   })
 }
 
-/** Days with a meal, a workout or the step goal reached. */
+/** Days with a meal, a workout or the step goal reached, and whether they are still loading. */
 export function useActiveDays() {
-  const { history } = useMeals()
-  const workouts = useWorkoutProgress().data
+  const { history, historyState } = useMeals()
+  const workoutsQuery = useWorkoutProgress()
+  const workouts = workoutsQuery.data
   const steps = useStepGoalDays().data
-  return useMemo(() => {
-    const days = new Set<string>()
-    for (const meal of history) days.add(meal.targetDate)
-    for (const day of workouts?.byDate ?? []) if (day.sessionCount > 0) days.add(day.date)
-    for (const day of steps ?? []) days.add(day)
-    return days
+  const days = useMemo(() => {
+    const set = new Set<string>()
+    for (const meal of history) set.add(meal.targetDate)
+    for (const day of workouts?.byDate ?? []) if (day.sessionCount > 0) set.add(day.date)
+    for (const day of steps ?? []) set.add(day)
+    return set
   }, [history, workouts, steps])
+  // Until both histories arrive the streak would read as broken, so callers show a placeholder.
+  const loading =
+    (historyState === "loading" && !history.length) ||
+    (workoutsQuery.isPending && workoutsQuery.fetchStatus === "fetching")
+  return { days, loading }
 }
 
-export function useStreak(): Streak {
-  const days = useActiveDays()
+export function useStreak(): Streak & { loading: boolean } {
+  const { days, loading } = useActiveDays()
   const today = localDate()
-  return useMemo(() => computeStreak(days, today), [days, today])
+  const streak = useMemo(() => computeStreak(days, today), [days, today])
+  return { ...streak, loading }
 }
