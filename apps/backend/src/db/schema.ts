@@ -309,6 +309,83 @@ export const workoutSets = sqliteTable(
   ],
 )
 
+/** One AI coach chat. The server keeps it, so the model only ever sees turns it wrote itself. */
+export const coachConversations = sqliteTable(
+  "coach_conversations",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The start of the first question, so the user can tell chats apart. */
+    title: text("title").notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("coach_conversations_userId_updatedAt_idx").on(table.userId, table.updatedAt)],
+)
+
+/**
+ * A turn of a coach chat. `turnId` comes from the app, so a retried question is answered once.
+ * `text` is what the model reads back; `payload` is the assistant's full answer for a retry.
+ */
+export const coachMessages = sqliteTable(
+  "coach_messages",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    conversationId: text("conversationId")
+      .notNull()
+      .references(() => coachConversations.id, { onDelete: "cascade" }),
+    turnId: text("turnId").notNull(),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    text: text("text").notNull(),
+    payload: text("payload"),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("coach_messages_conversation_turn_role_unique").on(
+      table.conversationId,
+      table.turnId,
+      table.role,
+    ),
+    index("coach_messages_conversationId_createdAt_idx").on(table.conversationId, table.createdAt),
+  ],
+)
+
+/**
+ * A change the coach suggested, such as a meal to log. Nothing is written until the user taps
+ * Save, and then only what was checked and stored here, never anything the model sends again.
+ */
+export const coachProposals = sqliteTable(
+  "coach_proposals",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conversationId: text("conversationId")
+      .notNull()
+      .references(() => coachConversations.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["log_meal"] }).notNull(),
+    /** The validated request the save runs, as JSON. */
+    payload: text("payload").notNull(),
+    /** The id the saved record gets, chosen up front so a repeated save writes once. */
+    targetId: text("targetId").notNull(),
+    status: text("status", { enum: ["pending", "saved", "dismissed"] })
+      .notNull()
+      .default("pending"),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expiresAt", { mode: "timestamp_ms" }).notNull(),
+    decidedAt: integer("decidedAt", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("coach_proposals_userId_idx").on(table.userId),
+    index("coach_proposals_conversationId_idx").on(table.conversationId),
+  ],
+)
+
 export const userRelations = relations(user, ({ many, one }) => ({
   sessions: many(session),
   dailyTargets: many(dailyTargets),

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "bun:test"
 
-import { BASIC_CATALOG, createSurface, sanitizeSurface } from "../../src/modules/coach/a2ui"
-import { parseCoachAnswer } from "../../src/modules/coach/index"
+import {
+  BASIC_CATALOG,
+  createSurface,
+  MAX_ACTIONS,
+  sanitizeSurface,
+} from "../../src/modules/coach/a2ui"
 
 describe("coach A2UI surfaces", () => {
   it("keeps basic catalog components and drops what the app can't render", () => {
@@ -100,13 +104,24 @@ describe("coach A2UI surfaces", () => {
     })
   })
 
-  it("reads fenced answers, keeps a reply without a surface, and rejects unreadable ones", () => {
-    const answer = parseCoachAnswer(
-      '```json\n{"reply":"Drink water.","surface":{"components":[{"id":"x","component":"Text","text":"No root"}]}}\n```',
-      "coach-1",
+  it("offers at most a dozen follow-up buttons", () => {
+    const buttons = Array.from({ length: 20 }, (_, index) => [
+      {
+        id: `b${index}`,
+        component: "Button",
+        child: `l${index}`,
+        action: { event: { name: "more", context: { index } } },
+      },
+      { id: `l${index}`, component: "Text", text: `Option ${index}` },
+    ]).flat()
+    const surface = sanitizeSurface({
+      components: [
+        { id: "root", component: "Column", children: buttons.map((item) => item.id) },
+        ...buttons,
+      ],
+    })
+    expect(surface!.components.filter((item) => item.component === "Button")).toHaveLength(
+      MAX_ACTIONS,
     )
-    expect(answer).toEqual({ reply: "Drink water.", messages: [] })
-    expect(() => parseCoachAnswer("not json", "coach-1")).toThrow()
-    expect(() => parseCoachAnswer('{"reply":"","surface":null}', "coach-1")).toThrow()
   })
 })
