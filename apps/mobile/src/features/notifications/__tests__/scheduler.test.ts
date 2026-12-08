@@ -1,6 +1,13 @@
 import * as Notifications from "expo-notifications"
 
-import { cancelReminders, reminderUrl, requestPermission, syncReminders } from "../api/scheduler"
+import {
+  cancelReminders,
+  queueReminderSync,
+  reminderUrl,
+  requestPermission,
+  stopReminders,
+  syncReminders,
+} from "../api/scheduler"
 import type { Reminder } from "../utils/reminder-plan"
 
 jest.mock("expo-notifications", () => ({
@@ -112,4 +119,28 @@ test("a tapped reminder opens only known screens", () => {
   expect(reminderUrl(response({ source: "voochealth-reminder", url: "/evil" }))).toBeNull()
   expect(reminderUrl(response({ url: "/streak" }))).toBeNull()
   expect(reminderUrl(null)).toBeNull()
+})
+
+test("sign-out waits for a sync in flight and skips syncs queued before it", async () => {
+  permission(true)
+  let finish = () => {}
+  let started = () => {}
+  const inFlight = new Promise<void>((resolve) => (started = resolve))
+  mocked.scheduleNotificationAsync.mockImplementationOnce(() => {
+    started()
+    return new Promise((resolve) => (finish = () => resolve("id")))
+  })
+  void queueReminderSync([reminder("meal-a")])
+  await inFlight
+  void queueReminderSync([reminder("meal-b")])
+  const stopped = stopReminders()
+  finish()
+  await stopped
+  // meal-b was queued for the old account, so it is never scheduled.
+  expect(mocked.scheduleNotificationAsync).toHaveBeenCalledTimes(1)
+  // The cancel reads the scheduled list only after meal-a finished scheduling.
+  const reads = mocked.getAllScheduledNotificationsAsync.mock.invocationCallOrder
+  expect(reads[reads.length - 1]).toBeGreaterThan(
+    mocked.scheduleNotificationAsync.mock.invocationCallOrder[0],
+  )
 })

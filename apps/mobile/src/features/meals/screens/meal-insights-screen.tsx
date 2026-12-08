@@ -52,6 +52,10 @@ export function MealInsightsScreen() {
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchMealSummary(date, signal),
     })),
   })
+  const targetsLoading = summaries.some(
+    (query) => query.isPending && query.fetchStatus === "fetching",
+  )
+  const targetsFailed = !targetsLoading && summaries.some((query) => query.data === undefined)
   const targets = new Map<string, DayTargets>()
   summaries.forEach((query, index) => {
     if (query.data?.targets) targets.set(days[index], query.data.targets)
@@ -135,7 +139,9 @@ export function MealInsightsScreen() {
             <Text accessibilityRole="header" style={styles.cardTitle}>
               Targets hit
             </Text>
-            {insights.hits.days ? (
+            {targetsLoading ? (
+              <Text style={styles.muted}>Loading targets…</Text>
+            ) : insights.hits.days ? (
               <>
                 <HitRow
                   label="Calories"
@@ -148,6 +154,16 @@ export function MealInsightsScreen() {
                   detail="reached target"
                   hits={insights.hits.protein}
                   days={insights.hits.days}
+                />
+              </>
+            ) : targetsFailed ? (
+              <>
+                <Text style={styles.muted}>Your daily targets did not load.</Text>
+                <Button
+                  variant="secondary"
+                  label="Try again"
+                  onPress={() => summaries.forEach((query) => void query.refetch())}
+                  style={styles.retry}
                 />
               </>
             ) : (
@@ -295,6 +311,7 @@ function HitRow({
 }
 
 const styles = StyleSheet.create({
+  retry: { marginTop: 12 },
   weekNav: {
     flexDirection: "row",
     alignItems: "center",

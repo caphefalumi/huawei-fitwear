@@ -100,7 +100,7 @@ describe("planReminders", () => {
     ).toEqual([])
   })
 
-  it("warns about the streak at 20:00 only while today is not done", () => {
+  it("warns about the streak at 20:00 today while today is not done", () => {
     const prefs = { meals: false, streak: true }
     const atRisk = planReminders({
       meals: [],
@@ -108,17 +108,39 @@ describe("planReminders", () => {
       prefs,
       now: NOW,
     })
-    const streak = atRisk.find((reminder) => reminder.kind === "streak")
-    expect(streak).toMatchObject({ title: "Keep your 5-day streak", url: "/streak" })
-    expect(streak?.at.getHours()).toBe(20)
+    const streak = atRisk.filter((reminder) => reminder.kind === "streak")
+    // Without a freeze the streak ends tonight, so there is no reminder for tomorrow.
+    expect(streak.map((reminder) => reminder.id)).toEqual(["streak-2026-12-08"])
+    expect(streak[0]).toMatchObject({ title: "Keep your 5-day streak", url: "/streak" })
+    expect(streak[0].at.getHours()).toBe(20)
+  })
 
+  it("plans tomorrow's streak reminder, so a day the app stays closed still gets one", () => {
+    const prefs = { meals: false, streak: true }
     const done = planReminders({
       meals: [],
       streak: { count: 5, todayDone: true, freezes: 0 },
       prefs,
       now: NOW,
     })
-    expect(done.map((reminder) => reminder.kind)).toEqual(["comeback"])
+    expect(done.map((reminder) => reminder.id)).toEqual([
+      "streak-2026-12-09",
+      "comeback-2026-12-10",
+    ])
+    expect(done[0].at).toEqual(new Date(2026, 11, 9, 20, 0))
+
+    // Not done today, but a freeze will cover it: tomorrow's reminder counts one freeze fewer.
+    const frozen = planReminders({
+      meals: [],
+      streak: { count: 5, todayDone: false, freezes: 1 },
+      prefs,
+      now: NOW,
+    }).filter((reminder) => reminder.kind === "streak")
+    expect(frozen.map((reminder) => reminder.id)).toEqual([
+      "streak-2026-12-08",
+      "streak-2026-12-09",
+    ])
+    expect(frozen[1].body).toBe("Log a meal or a workout before midnight, or your streak ends.")
   })
 
   it("asks the user back two days later", () => {

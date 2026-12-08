@@ -37,37 +37,42 @@ async function sharedPetImage(mood: PetMood): Promise<string | null> {
 }
 
 let last = ""
+/** Bumped by every write and by sign-out, so a slow image copy never lands after a newer state. */
+let generation = 0
 
 /** Keeps the home-screen widget in step with the streak. Renders nothing. */
 export function StreakWidgetSync() {
   const streak = useStreak()
-  const { count, mood, loading } = streak
+  const { count, mood, loading, unavailable } = streak
   useEffect(() => {
-    if (loading || Platform.OS === "web") return
+    if (loading || unavailable || Platform.OS === "web") return
     // Widgets are only refreshed while the app runs, so nothing here may expire at midnight.
     const line = MOOD_TEXT[mood].line
     const key = `${count}|${mood}|${line}`
     if (key === last) return
     last = key
+    const mine = ++generation
     void sharedPetImage(mood)
       .catch((error) => {
         captureException(error)
         return null
       })
       .then((image) => {
+        if (mine !== generation) return
         try {
           StreakWidget.updateSnapshot({ count, mood: MOOD_TEXT[mood].title, line, image })
         } catch (error) {
           captureException(error)
         }
       })
-  }, [count, mood, loading])
+  }, [count, mood, loading, unavailable])
   return null
 }
 
 /** After sign-out the widget no longer shows the account's streak. */
 export function clearStreakWidget() {
   last = ""
+  generation += 1
   if (Platform.OS === "web") return
   try {
     StreakWidget.updateSnapshot({
