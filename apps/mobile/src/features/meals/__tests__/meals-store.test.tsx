@@ -26,6 +26,9 @@ jest.mock("@/lib/api/client", () => ({
   ...jest.requireActual("@/lib/api/client"),
   apiRequest: jest.fn(),
 }))
+// The phone's country is left out unless a test sets one.
+const mockRegion = jest.fn((): string | undefined => undefined)
+jest.mock("@/lib/locale/region", () => ({ deviceRegion: () => mockRegion() }))
 jest.mock("@/lib/storage/meal-photo-cache", () => ({
   removeCachedMealPhoto: jest.fn(async () => undefined),
 }))
@@ -474,6 +477,35 @@ test("food search maps backend catalogue units and nutrients", async () => {
       per100: { kcal: 60, protein: 3.4, carbs: 5, fat: 3.3 },
     },
   ])
+})
+
+test("food search asks for the serving usual in the phone's country", async () => {
+  mockRegion.mockReturnValue("US")
+  request.mockResolvedValue({
+    foods: [
+      {
+        id: "kb-com_tam",
+        name: "Cơm tấm",
+        servingUnit: "g",
+        glyph: "wheat",
+        caloriesPer100: 155,
+        proteinPer100G: 6.6,
+        carbsPer100G: 19.5,
+        fatPer100G: 4.8,
+        servingSize: 600,
+      },
+    ],
+  })
+  const { result } = await renderHook(() => useFoodSearch("com tam"), {
+    wrapper: createQueryWrapper(),
+  })
+  await waitFor(() => expect(result.current.matches).toHaveLength(1))
+  expect(request).toHaveBeenCalledWith(
+    "/foods?q=com%20tam&region=US",
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  )
+  expect(result.current.matches[0]?.servingSize).toBe(600)
+  mockRegion.mockReturnValue(undefined)
 })
 
 test("browses the food catalogue on an empty query and still searches typed names", async () => {

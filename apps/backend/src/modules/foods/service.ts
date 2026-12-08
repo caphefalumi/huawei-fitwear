@@ -1,16 +1,36 @@
 import { asc, eq, or, sql } from "drizzle-orm"
 import { status } from "elysia"
 
-import { getDb, foods as foodsTable, type Food } from "../../db"
+import { foodServings, getDb, foods as foodsTable, type Food } from "../../db"
 import { scalePer100 } from "../../lib/nutrition"
 import type { FoodSearchQuery } from "./index"
 import { normalizeFoodSearch } from "./search-text"
 
 const DEFAULT_LIMIT = 25
 
+/** Two capital letters, ISO 3166-1 alpha-2, as the phone's region setting gives it. */
+export const REGION = "^[A-Z]{2}$"
+
+/**
+ * The usual serving of each food in `region`, where it differs from the catalogue's. The table
+ * holds a few rows per country, so one country is read whole rather than as a list of IDs.
+ */
+export async function regionalServings(region: string | undefined, d1?: D1Database) {
+  if (!region) return new Map<string, number>()
+  const rows = await getDb(d1)
+    .select({ foodId: foodServings.foodId, servingSize: foodServings.servingSize })
+    .from(foodServings)
+    .where(eq(foodServings.region, region))
+    .all()
+  return new Map(rows.map((row) => [row.foodId, row.servingSize]))
+}
+
 // searchName is for matching only and stays out of responses.
-function publicFood({ searchName: _searchName, ...food }: Food) {
-  return food
+function publicFood(
+  { searchName: _searchName, ...food }: Food,
+  servings: Map<string, number> = new Map(),
+) {
+  return { ...food, servingSize: servings.get(food.id) ?? food.servingSize }
 }
 
 export abstract class Foods {
@@ -41,16 +61,17 @@ export abstract class Foods {
       )
       .limit(query.limit ?? DEFAULT_LIMIT)
       .all()
-    return { foods: rows.map(publicFood), count: rows.length }
+    const servings = await regionalServings(query.region, d1)
+    return { foods: rows.map((food) => publicFood(food, servings)), count: rows.length }
   }
 
-  static async byId(foodId: string, d1?: D1Database) {
+  static async byId(foodId: string, d1?: D1Database, region?: string) {
     const db = getDb(d1)
     const food = await db.select().from(foodsTable).where(eq(foodsTable.id, foodId)).get()
     if (!food) {
       throw status(404, { success: false, message: "Food not found" })
     }
-    return publicFood(food)
+    return publicFood(food, await regionalServings(region, d1))
   }
 
   static async estimatePortion(foodId: string, weightG: number, d1?: D1Database) {

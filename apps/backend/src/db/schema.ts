@@ -1,5 +1,13 @@
 import { relations } from "drizzle-orm"
-import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core"
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  index,
+  primaryKey,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core"
 
 import { generateId } from "../lib/id"
 
@@ -173,6 +181,23 @@ export const foods = sqliteTable("foods", {
   /** The photo's author and licence, shown with it. */
   imageCredit: text("imageCredit"),
 })
+
+/**
+ * A food's usual serving in one country, where it differs from the catalogue's. The catalogue's
+ * own servings are Vietnamese ones; a plate of cơm tấm is bigger in an American restaurant.
+ */
+export const foodServings = sqliteTable(
+  "food_servings",
+  {
+    foodId: text("foodId")
+      .notNull()
+      .references(() => foods.id, { onDelete: "cascade" }),
+    /** ISO 3166-1 alpha-2 country code, such as "US". */
+    region: text("region").notNull(),
+    servingSize: real("servingSize").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.foodId, table.region] })],
+)
 
 export const weightLogs = sqliteTable(
   "weight_logs",

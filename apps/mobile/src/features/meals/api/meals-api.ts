@@ -2,6 +2,7 @@ import { Platform } from "react-native"
 
 import { fitUploadLimit } from "@/features/camera/api/fit-upload-limit"
 import { apiRequest } from "@/lib/api/client"
+import { deviceRegion } from "@/lib/locale/region"
 
 import type { FoodEntry, NutritionSummary } from "../hooks/meals-hooks"
 
@@ -149,8 +150,13 @@ export function estimateLeftovers(mealId: string, photoId: string) {
   })
 }
 
+/** The phone's country goes along, since portions differ between countries. */
 export function analyzeMeal(input: AnalyzeMealInput): Promise<MealAnalysis> {
-  return apiRequest<MealAnalysis>("/meals/analyze", { method: "POST", body: input })
+  const region = deviceRegion()
+  return apiRequest<MealAnalysis>("/meals/analyze", {
+    method: "POST",
+    body: { ...input, ...(region ? { region } : {}) },
+  })
 }
 
 export function readNutritionLabel(photoId: string) {
@@ -161,7 +167,10 @@ export function readNutritionLabel(photoId: string) {
 }
 
 export async function searchFoods(query: string, signal?: AbortSignal): Promise<FoodEntry[]> {
-  const result = await apiRequest<{ foods: ApiFood[] }>(`/foods?q=${encodeURIComponent(query)}`, {
+  // Servings come in the size usual in the phone's country, where the catalogue has one.
+  const region = deviceRegion()
+  const path = `/foods?q=${encodeURIComponent(query)}${region ? `&region=${region}` : ""}`
+  const result = await apiRequest<{ foods: ApiFood[] }>(path, {
     signal,
   })
   return result.foods.map((food) => ({

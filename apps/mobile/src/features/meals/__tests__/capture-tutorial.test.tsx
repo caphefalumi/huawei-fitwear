@@ -38,6 +38,9 @@ jest.mock("../screens/meal-camera", () => ({
     }
   },
 }))
+// The phone's country is left out unless a test sets one.
+const mockRegion = jest.fn((): string | undefined => undefined)
+jest.mock("@/lib/locale/region", () => ({ deviceRegion: () => mockRegion() }))
 jest.mock("../screens/scan-meal-photo", () => ({ scanMealPhoto: jest.fn() }))
 jest.mock("@expo/ui", () => ({
   BottomSheet: ({ isPresented, children }: { isPresented: boolean; children: ReactNode }) =>
