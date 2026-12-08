@@ -7,6 +7,8 @@ export const A2UI_VERSION = "1.0"
 export const BASIC_CATALOG = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
 
 export const MAX_COMPONENTS = 80
+/** Buttons per surface: each is a follow-up the user can send, so a surface offers a few, not dozens. */
+export const MAX_ACTIONS = 12
 const MAX_CHILDREN = 30
 const MAX_TEXT = 800
 const MAX_DATA_MODEL = 8000
@@ -160,9 +162,12 @@ export function sanitizeSurface(
 ): { components: A2uiComponent[]; dataModel: Record<string, unknown> } | null {
   if (!isObject(raw) || !Array.isArray(raw.components)) return null
   const byId = new Map<string, A2uiComponent>()
+  let actions = 0
   for (const item of raw.components.slice(0, MAX_COMPONENTS)) {
     const clean = component(item)
-    if (clean && !byId.has(clean.id)) byId.set(clean.id, clean)
+    if (!clean || byId.has(clean.id)) continue
+    if (clean.component === "Button" && ++actions > MAX_ACTIONS) continue
+    byId.set(clean.id, clean)
   }
 
   // A card or button whose one child is missing is dropped, which can orphan its parent.

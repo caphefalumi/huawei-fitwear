@@ -1,15 +1,62 @@
+import type { MealType } from "@/features/meals"
 import { apiRequest } from "@/lib/api/client"
 
 import type { A2uiActionMessage, CreateSurfaceMessage } from "../a2ui/types"
 
-export type CoachTurn = { role: "user" | "assistant"; text: string }
-export type CoachReply = { reply: string; messages: CreateSurfaceMessage[] }
+export type ProposalPhoto =
+  | { kind: "meal"; mealId: string; imageUrl: string }
+  | { kind: "food"; url: string; credit: string | null }
+
+/** A meal the coach suggests. Nothing is logged until the user taps Save on its card. */
+export type MealProposal = {
+  id: string
+  kind: "log_meal"
+  status: "pending" | "saved" | "dismissed"
+  date: string
+  mealType: MealType
+  title: string
+  items: { name: string; grams: number; kcal: number }[]
+  totals: { kcal: number; proteinG: number; carbsG: number; fatG: number }
+  photo: ProposalPhoto | null
+  mealId: string
+}
+
+export type CoachOutcome =
+  | "answered"
+  | "off_topic"
+  | "unsafe"
+  | "self_harm"
+  | "leak"
+  | "bad_output"
+  | "model_error"
+  | "timeout"
+
+export type CoachAnswer = {
+  reply: string
+  messages: CreateSurfaceMessage[]
+  proposals: MealProposal[]
+  outcome: CoachOutcome
+}
+export type CoachReply = CoachAnswer & { conversationId: string }
 
 export type CoachRequest = {
-  history: CoachTurn[]
+  /** Leave out to start a new chat. */
+  conversationId?: string
+  /** One per question, sent again on a retry so the server answers it once. */
+  turnId: string
   /** The phone's date, so "today" is the user's day. */
   date: string
 } & ({ message: string; action?: never } | { action: A2uiActionMessage; message?: never })
+
+export type CoachChatSummary = { id: string; title: string; updatedAt: string }
+export type CoachChat = {
+  id: string
+  title: string
+  turns: (
+    | { turnId: string; role: "user"; text: string }
+    | { turnId: string; role: "assistant"; answer: CoachAnswer }
+  )[]
+}
 
 /** A week's plan took 18 s from Workers AI in testing, past the usual 12 s request timeout. */
 export const COACH_TIMEOUT_MS = 60_000
@@ -21,4 +68,33 @@ export function askCoach(body: CoachRequest, signal?: AbortSignal) {
     signal,
     timeoutMs: COACH_TIMEOUT_MS,
   })
+}
+
+export function listCoachChats(signal?: AbortSignal) {
+  return apiRequest<{ conversations: CoachChatSummary[] }>("/coach/conversations", { signal })
+}
+
+export function fetchCoachChat(id: string, signal?: AbortSignal) {
+  return apiRequest<CoachChat>(`/coach/conversations/${encodeURIComponent(id)}`, { signal })
+}
+
+export function deleteCoachChat(id: string) {
+  return apiRequest<{ success: boolean }>(`/coach/conversations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  })
+}
+
+/** Logs a suggested meal. The user's tap on Save is the confirmation. */
+export function saveProposal(id: string) {
+  return apiRequest<{ id: string; status: "saved"; mealId: string; date: string }>(
+    `/coach/proposals/${encodeURIComponent(id)}/save`,
+    { method: "POST" },
+  )
+}
+
+export function dismissProposal(id: string) {
+  return apiRequest<{ id: string; status: "dismissed" }>(
+    `/coach/proposals/${encodeURIComponent(id)}/dismiss`,
+    { method: "POST" },
+  )
 }

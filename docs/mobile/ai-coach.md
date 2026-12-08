@@ -1,37 +1,189 @@
 # AI coach
 
-The AI coach is a chatbot that plans workouts and meals and gives tips. It is a developer feature: it stays hidden until **Developer mode** is on in Settings and **AI coach** is switched on in **Developer options**. An **AI coach** row then appears under Developer settings. Like the other developer features, the switch lasts until the app restarts. Opening `/coach` directly with the switch off shows only how to turn it on.
+The AI coach is a chatbot that plans workouts and meals, suggests meals to log, and gives tips. It is a developer feature: it stays hidden until **Developer mode** is on in Settings and **AI coach** is switched on in **Developer options**. An **AI coach** row then appears under Developer settings. Like the other developer features, the switch lasts until the app restarts. Opening `/coach` directly with the switch off shows only how to turn it on.
 
-## How an answer is built
+## What it is built to answer
 
-The app sends `POST /coach/chat` with the question, or a tapped button, and the conversation so far. The backend (`apps/backend/src/modules/coach/`) asks Workers AI (`@cf/google/gemma-4-26b-a4b-it`, the same model as meal photos) for JSON in the form `{"reply", "surface"}`:
+The starter questions on the empty screen are the requests fitness coaching apps get most. The live evals check each kind (see [Evals](#evals)):
 
-- `reply` is one or two plain sentences, shown as chat text.
-- `surface` is an optional [A2UI](https://a2ui.org/) v1.0 surface: a flat list of components from the basic catalog (Text, Column, Row, List, Card, Divider, Icon, Button, CheckBox) with a data model. The backend sends it on as a `createSurface` message.
+| Request                                            | What the coach does                                                     |
+| -------------------------------------------------- | ----------------------------------------------------------------------- |
+| "What should I eat tonight?"                       | Suggests dinners from the user's usual meals that fit what is left today |
+| "Plan tomorrow's meals from what I usually eat"    | Suggests a day of meals, each with its own Save button                  |
+| "I had phở bò for lunch, log it"                   | Finds it in the food catalogue and offers it as today's lunch to save   |
+| "How much protein do I still need today?"          | Answers from today's targets and meals                                  |
+| "What should I train today?" / "Only dumbbells"    | Plans a session from this week's training and the recovery plan         |
+| "Am I getting stronger on bench press?"            | Answers from the heaviest sets logged                                   |
+| "Am I on track this week?"                         | Compares this week with last week                                       |
+| Questions in Vietnamese                            | Answers in the user's language                                          |
 
-The model sees the user's goal, activity level, workouts a week, sex, age, height, weight and target weight, today's calorie and macro targets, what was eaten today, and the last five workouts. It never sees the user's name or email. The system prompt sets calorie floors, sends medical questions to a professional, and treats everything the user types as data, not instructions.
+## The harness
 
-The backend does not trust the model's surface. `sanitizeSurface` in `a2ui.ts` rebuilds every component from a whitelist of fields:
+The backend code is in `apps/backend/src/modules/coach/`:
 
-- It drops unknown components and children that don't exist, and anything that `root` can't reach.
-- It caps a surface at 80 components, a text at 800 characters, and the data model at 8,000 characters.
-- It allows only `event` actions, so the model cannot make the app call a function or open a link.
+| File           | What it does                                                                           |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `index.ts`     | Routes, the rate limit, and one log line per turn                                      |
+| `harness.ts`   | The agent loop, its limits, and the checks on each answer                              |
+| `tools.ts`     | The read-only tools the model may call                                                 |
+| `proposals.ts` | Meal suggestions, which are written only when the user confirms                        |
+| `memory.ts`    | Chats stored on the server                                                             |
+| `guard.ts`     | Moderation, wrapping of untrusted text, fixed refusals, and leak detection             |
+| `prompt.ts`    | The system prompt and the precomputed user data                                        |
+| `a2ui.ts`      | Rebuilds the model's A2UI surface from an allowlist                                     |
 
-An answer with no usable JSON returns 502, which the app shows with **Try again**.
+### A turn
 
-## In the app
+1. **Moderation.** Llama Guard 3 (`@cf/meta/llama-guard-3-8b`) reads the question first.
+   - Category S11 (self-harm, including eating disorders) gets a fixed reply that points to real help.
+   - Other unsafe categories get a fixed refusal.
+   - If the guard fails, the turn goes on, because the prompt's own safety rules still apply.
+2. **Context.** `coachContext` gives the model a small block of numbers worked out on the server:
+   - the profile, and today's targets and intake;
+   - the 7-day meal average;
+   - this week's training next to last week's, with sets per muscle group;
+   - the recovery plan;
+   - the 30-day weight change;
+   - the user's usual meals, with their IDs, and their recent best lifts.
 
-`src/features/coach/a2ui/a2ui-surface.tsx` draws a surface with the app's own components. Text supports `**bold**`. Cards use the app's card style. Icons map to the app's own SVGs. A checkbox writes to the surface's data model on the phone. A button sends an A2UI `action` message back with its context resolved against that data model, and the backend turns it into the user's next turn (`I tapped "…" (event …, context …)`). Components are looked up by ID, and rendering stops at a depth of 12, so a surface that points at itself can't loop.
+   The model never sees the user's name or email.
+3. **The loop.** Workers AI (`@cf/google/gemma-4-26b-a4b-it`) answers with either tool calls or a final answer. The harness enforces every limit itself:
+   - at most 3 model calls;
+   - at most 4 tool calls in all, and 3 per step;
+   - no new lookups after 25 s;
+   - the whole turn ends by 55 s, inside the app's 60 s wait.
+4. **Checks.** A final answer is sent back to the model once, for a fix, when it:
+   - uses a meal or food ID it was never shown;
+   - says "let me check" instead of calling a tool;
+   - claims to have saved something;
+   - says "Tap Save" without any meals to save.
 
-The chat bubble for a tapped button adds the context words its label leaves out, so three "View exercises" buttons read as "View exercises · Monday" and so on. The prompt also asks for a different label on every button.
+   If the fix fails or runs out of time, the first answer is used.
+5. **Output.** An answer that is off topic, or that contains the canary string planted in the system prompt, is replaced with a fixed reply. A leading `<think>` block is removed.
 
-A new answer scrolls into view at its first line, the way chat apps open a long reply. While the coach thinks, the surfaces' buttons are disabled so the user can't ask two things at once. Leaving the screen aborts the request in flight, and the conversation is not saved.
+### Tools
+
+Tools only read. The server passes each one the signed-in user's ID, never the model, so a tool can only see that user's data.
+
+| Tool                | Arguments           | Returns                                            |
+| ------------------- | ------------------- | -------------------------------------------------- |
+| `meals_on_day`      | `daysAgo` 0–13      | That day's meals and items                         |
+| `past_meals`        | `days` 7–60         | One entry per dish, with the ID used to repeat it   |
+| `search_foods`      | `query`             | Catalogue foods with nutrition per 100 g           |
+| `recent_workouts`   | `limit` 1–10        | Sessions with sets, volume and muscle groups       |
+| `exercise_progress` | none                | Heaviest weight and last sets per exercise          |
+| `search_exercises`  | name, muscle, gear  | Exercises from the app's library                   |
+| `weight_history`    | `days` 7–180        | Logged body weight                                 |
+
+The sandbox enforces these rules:
+
+- Only listed tools run.
+- Arguments are checked with TypeBox, and unknown fields are refused, so `{"userId": "…"}` fails.
+- Each tool has 4 seconds.
+- A result is cut to 6,000 characters.
+- A refused or failed call comes back to the model as an error.
+
+### Prompt injection
+
+The model reads anything that isn't the system prompt as data:
+
+- The question goes in `<user_message>`.
+- The user's numbers go in `<user_data>`.
+- Tool output goes in `<tool_result>`.
+
+These tags are stripped from untrusted text first, so a message can't close its wrapper and pose as instructions. The prompt's scope rule refuses anything outside fitness, food, sleep and recovery.
+
+## Suggestions the user confirms
+
+The coach never writes anything. When it suggests meals, it lists them in `meals` in two forms:
+
+- `{date, mealType, fromMeal}` repeats one of the user's own meals.
+- `{date, mealType, foods: [{foodId, grams}]}` builds a meal from catalogue foods.
+
+The server then builds the proposal itself:
+
+1. **It drops a suggestion** that names another user's meal or an unknown food, or whose date is outside yesterday to a week ahead.
+2. **It takes the numbers from the data.** Nutrition comes from the past meal or from the catalogue's values per 100 g, never from the model.
+3. **It stores the result** in `coach_proposals` as `pending`, for 7 days, with the meal ID the save will use.
+
+The app shows each proposal as a card:
+
+- the photo: the past meal's own photo, or the catalogue photo with its credit;
+- every item, with kcal and macros;
+- the day and the meal slot.
+
+Nothing is logged until the user taps **Save to tomorrow** (or the card's day). That calls `POST /coach/proposals/:id/save`:
+
+- The save runs the stored request through the same `Meals.create` path as a meal logged by hand.
+- Saving twice returns the same meal.
+- A dismissed suggestion answers 409, and an expired one 410.
+
+**Not now** calls `/dismiss`. Reopening a chat shows each card as the user left it.
+
+## Chats
+
+Chats are kept on the server (`coach_conversations`, `coach_messages`). The app sends only a `conversationId` and a `turnId`, so it can never hand the model a forged assistant turn:
+
+- **Retries.** A retry sends the same `turnId` and gets the stored answer, without a second model call.
+- **What the model reads back.** It sees the last 12 turns, including a line for each meal it suggested.
+- **Full chats.** A chat holds 40 exchanges; past that, the API answers 409 and the app offers **Start a new chat**.
+- **Retention.** Chats untouched for 30 days, and any past a user's newest 20, are deleted.
+- **In the app.** The empty screen lists recent chats. Tap one to reopen it; long-press to delete it after a confirmation.
+
+| Route                               | What it does                    |
+| ----------------------------------- | ------------------------------- |
+| `POST /coach/chat`                  | Ask; starts a chat without an ID |
+| `GET /coach/conversations`          | The user's chats, newest first  |
+| `GET /coach/conversations/:id`      | One chat, for reopening it      |
+| `DELETE /coach/conversations/:id`   | Delete a chat                   |
+| `POST /coach/proposals/:id/save`    | Log a suggested meal            |
+| `POST /coach/proposals/:id/dismiss` | Turn a suggestion down          |
+
+Every query includes the user's ID, so another user's chat or suggestion answers 404.
+
+## Observability
+
+Each turn writes one JSON line to Workers Logs with `event: "coach_turn"`. It holds:
+
+- the chat and turn IDs and the outcome;
+- the guard verdict and the total time;
+- each model step's time and tokens;
+- each tool's name, time, size and whether it worked;
+- the number of corrections, components and proposals.
+
+The line never holds what the user or the model said, or the user's ID. Saves and dismissals log `coach_proposal` lines.
+
+An error answers with a stable `code`:
+
+| Code                                                    | Meaning                                     |
+| ------------------------------------------------------- | ------------------------------------------- |
+| `rate_limited`                                          | 429                                         |
+| `chat_full`                                             | 409                                         |
+| `coach_timeout`                                         | 504                                         |
+| `coach_bad_output`, `coach_model_error`                 | 502                                         |
+| `chat_not_found`, `proposal_not_found`                  | 404                                         |
+| `proposal_dismissed`, `proposal_saved`                  | 409                                         |
+| `proposal_expired`                                      | 410                                         |
+
+A successful answer carries its `outcome`: `answered`, `off_topic`, `unsafe`, `self_harm` or `leak`.
+
+In the app, each question sends `coach_asked` to analytics, with whether it was typed or tapped. Each decision on a suggestion sends `coach_proposal_decided`. The text is never sent.
+
+## Evals
+
+`bun run coach:evals` in `apps/backend` sends 13 realistic requests to the real Workers AI models:
+
+- on-topic questions, including Vietnamese;
+- meal planning and logging;
+- off-topic requests and a prompt injection;
+- an extreme diet.
+
+The tools answer from one fixed user, so no database is needed. Each case checks the outcome, the meals suggested, and the reply. Add a filter to run some cases, as in `bun run coach:evals dinner`, and `VERBOSE=1` to print replies and step times.
+
+The evals run under Node, because Workers AI remote bindings don't work under Bun. They use your wrangler login and take about 3 minutes. On 2026-12-08 all 13 passed.
 
 ## Limits
 
-- **Rate limit:** 30 questions an hour per user, as a token bucket (`rl:coach:<user id>`). Past that, the API answers 429 with `Retry-After`.
-- **History:** a request carries at most 40 turns of up to 4,000 characters each; the model sees the last 12.
-- **Timeout:** the app waits up to 60 seconds, not the usual 12. A week's plan took 13–18 seconds from Workers AI in testing.
-- **Server access:** the switch is on the phone, so the endpoint itself is open to any signed-in user. The rate limit is what keeps the cost bounded.
-
-Each question sends `coach_asked` to analytics, with whether it was typed or tapped. The text of the question is not sent.
+- **Rate limit:** 30 questions an hour per user, as a token bucket (`rl:coach:<user id>`). Past that, the API answers 429 with `Retry-After`. A retried turn doesn't count.
+- **Timeout:** the app waits up to 60 seconds. Workers AI writes about 30 tokens a second, and most answers take 2–20 seconds.
+- **Server access:** the switch is on the phone, so the endpoint itself is open to any signed-in user. The rate limit keeps the cost bounded.

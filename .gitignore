@@ -61,3 +61,6 @@ tool/crawl/pipeline/categories.json
 
 .superpowers/
 apps/mobile/src/features/watch/__tests__/.watch-ets/
+
+# Coach eval bundles
+apps/backend/.evals/
