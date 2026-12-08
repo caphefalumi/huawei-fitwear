@@ -2,13 +2,14 @@ import { Image } from "expo-image"
 import { router } from "expo-router"
 import { StyleSheet, Text, View } from "react-native"
 
-import { LoadingSkeleton } from "@/components/feedback/fetch-states"
+import { FetchErrorState, LoadingSkeleton } from "@/components/feedback/fetch-states"
 import { BackHeader, Button, Card, Screen } from "@/components/ui"
 import { localDate } from "@/features/meals"
 import { StreakReminderOffer } from "@/features/notifications"
 import { Palette as C } from "@/theme"
 
 import { Pet } from "../components/pet"
+import { StepsOffer } from "../components/steps-offer"
 import { STEP_GOAL, useActiveDays, useStreak } from "../hooks/use-streak"
 import {
   addDays,
@@ -38,6 +39,13 @@ export function StreakScreen() {
       <BackHeader label="Home" onPress={() => router.back()} />
       {streak.loading ? (
         <LoadingSkeleton label="Loading your streak" rows={4} />
+      ) : streak.unavailable ? (
+        <FetchErrorState
+          title="Could not load your streak"
+          message="Your meals and workouts did not load. Check your connection and try again."
+          retrySuccessMessage="Your streak is up to date."
+          onRetry={streak.refresh}
+        />
       ) : (
         <StreakContent streak={streak} active={active} today={today} mood={mood} week={week} />
       )}
@@ -127,6 +135,7 @@ function StreakContent({
       </Card>
 
       <StreakReminderOffer />
+      <StepsOffer />
 
       <View style={styles.stats}>
         <Stat label="Best streak" value={`${streak.best}`} />

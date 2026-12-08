@@ -151,6 +151,49 @@ export async function readStepsToday(): Promise<number | null> {
   return null
 }
 
+export type StepsAccess = "granted" | "missing" | "unsupported"
+
+/**
+ * Whether today's steps can be read. "missing" covers users who connected health data before
+ * steps were asked for, as well as those who never connected it. Never prompts.
+ */
+export async function stepsAccess(): Promise<StepsAccess> {
+  if (Platform.OS === "android") {
+    const health: typeof HealthConnect = require("react-native-health-connect")
+    if (!(await health.initialize().catch(() => false))) return "unsupported"
+    const granted = await health.getGrantedPermissions()
+    return granted.some((p) => p.accessType === "read" && p.recordType === "Steps")
+      ? "granted"
+      : "missing"
+  }
+  if (Platform.OS === "ios") {
+    const health: typeof HealthKit = require("@kingstinct/react-native-healthkit")
+    if (!health.isHealthDataAvailable()) return "unsupported"
+    // HealthKit hides whether a read was allowed; it only says whether it was ever asked.
+    const status = await health.getRequestStatusForAuthorization({
+      toRead: ["HKQuantityTypeIdentifierStepCount"],
+    })
+    // AuthorizationRequestStatus.shouldRequest; the enum lives in a package the app does not import.
+    return Number(status) === 1 ? "missing" : "granted"
+  }
+  return "unsupported"
+}
+
+/** Asks for steps alone. Call only from the user's tap. Returns whether steps can be read now. */
+export async function requestStepsAccess(): Promise<boolean> {
+  if (Platform.OS === "android") {
+    const health = await androidHealth()
+    const granted = await health.requestPermission([{ accessType: "read", recordType: "Steps" }])
+    return granted.some((p) => p.accessType === "read" && p.recordType === "Steps")
+  }
+  if (Platform.OS === "ios") {
+    const health = await appleHealth()
+    await health.requestAuthorization({ toRead: ["HKQuantityTypeIdentifierStepCount"] })
+    return true
+  }
+  return false
+}
+
 /** Call only in response to an explicit request to share this completed workout. */
 export async function shareWorkoutWithDeviceHealth(session: WorkoutSession): Promise<void> {
   const start = new Date(session.startedAt)
