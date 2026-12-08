@@ -15,13 +15,17 @@ export function StreakChip() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Streak ${days}, ${MOOD_TEXT[streak.mood].title}${streak.atRisk ? ", log something today to keep it" : ""}`}
+      accessibilityLabel={
+        streak.loading
+          ? "Streak, loading"
+          : `Streak ${days}, ${MOOD_TEXT[streak.mood].title}${streak.atRisk ? ", log something today to keep it" : ""}`
+      }
       hitSlop={8}
-      style={[styles.chip, streak.atRisk && styles.atRisk]}
+      style={[styles.chip, streak.atRisk && !streak.loading && styles.atRisk]}
       onPress={() => router.push("/streak")}
     >
       <Pet mood={streak.mood} stage={streak.stage} size={26} />
-      <Text style={styles.count}>{streak.count}</Text>
+      <Text style={styles.count}>{streak.loading ? "–" : streak.count}</Text>
     </Pressable>
   )
 }
@@ -35,10 +39,18 @@ const styles = StyleSheet.create({
     paddingRight: 10,
     paddingVertical: 3,
     borderRadius: 18,
+    borderCurve: "continuous",
     backgroundColor: C.surface,
     borderWidth: 1,
     borderColor: C.border,
   },
   atRisk: { borderColor: C.accent },
-  count: { fontSize: 14, fontWeight: "700", color: C.text, fontVariant: ["tabular-nums"] },
+  count: {
+    minWidth: 10,
+    textAlign: "center",
+    fontSize: 14,
+    fontWeight: "700",
+    color: C.text,
+    fontVariant: ["tabular-nums"],
+  },
 })

@@ -1,6 +1,8 @@
+import { Image } from "expo-image"
 import { router } from "expo-router"
 import { StyleSheet, Text, View } from "react-native"
 
+import { LoadingSkeleton } from "@/components/feedback/fetch-states"
 import { BackHeader, Button, Card, Screen } from "@/components/ui"
 import { localDate } from "@/features/meals"
 import { StreakReminderOffer } from "@/features/notifications"
@@ -17,9 +19,16 @@ import {
   STAGE_TEXT,
 } from "../utils/streak"
 
+const icons = {
+  check: require("@/assets/images/streak/check.svg"),
+  snowflake: require("@/assets/images/streak/snowflake.svg"),
+  star: require("@/assets/images/streak/star.svg"),
+  lock: require("@/assets/images/streak/lock.svg"),
+}
+
 export function StreakScreen() {
   const streak = useStreak()
-  const active = useActiveDays()
+  const { days: active } = useActiveDays()
   const today = localDate()
   const week = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
   const mood = MOOD_TEXT[streak.mood]
@@ -27,7 +36,30 @@ export function StreakScreen() {
   return (
     <Screen>
       <BackHeader label="Home" onPress={() => router.back()} />
+      {streak.loading ? (
+        <LoadingSkeleton label="Loading your streak" rows={4} />
+      ) : (
+        <StreakContent streak={streak} active={active} today={today} mood={mood} week={week} />
+      )}
+    </Screen>
+  )
+}
 
+function StreakContent({
+  streak,
+  active,
+  today,
+  mood,
+  week,
+}: {
+  streak: ReturnType<typeof useStreak>
+  active: Set<string>
+  today: string
+  mood: { title: string; line: string }
+  week: string[]
+}) {
+  return (
+    <>
       <View style={styles.hero}>
         <Pet mood={streak.mood} stage={streak.stage} size={168} />
         <Text style={styles.stage}>{STAGE_TEXT[streak.stage]}</Text>
@@ -77,9 +109,15 @@ export function StreakScreen() {
                     day === today && !done && styles.dotToday,
                   ]}
                 >
-                  <Text style={[styles.dotText, (done || frozen) && styles.dotTextOn]}>
-                    {done ? "✓" : frozen ? "❄" : ""}
-                  </Text>
+                  {done || frozen ? (
+                    <Image
+                      accessible={false}
+                      source={done ? icons.check : icons.snowflake}
+                      style={done ? styles.dotIcon : styles.dotIconSmall}
+                      contentFit="contain"
+                      tintColor={done ? C.onAccent : C.accent}
+                    />
+                  ) : null}
                 </View>
                 <Text style={[styles.dayLabel, day === today && styles.dayToday]}>{label}</Text>
               </View>
@@ -103,9 +141,16 @@ export function StreakScreen() {
           const reached = streak.best >= milestone
           return (
             <View key={milestone} style={styles.row}>
-              <Text style={[styles.body, !reached && styles.muted]}>
-                {reached ? "★" : "☆"} {milestone} days
-              </Text>
+              <View style={styles.milestone}>
+                <Image
+                  accessible={false}
+                  source={reached ? icons.star : icons.lock}
+                  style={styles.milestoneIcon}
+                  contentFit="contain"
+                  tintColor={reached ? C.accent : C.textMuted}
+                />
+                <Text style={[styles.body, !reached && styles.muted]}>{milestone} days</Text>
+              </View>
               <Text style={[styles.value, !reached && styles.muted]}>
                 {reached
                   ? "Reached"
@@ -132,7 +177,7 @@ export function StreakScreen() {
           by itself on a day you miss, so your streak survives it.
         </Text>
       </Card>
-    </Screen>
+    </>
   )
 }
 
@@ -171,14 +216,24 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dotDone: { backgroundColor: C.accent },
-  dotFrozen: { backgroundColor: "#51A9BD" },
+  dotFrozen: { backgroundColor: C.accentTint },
   dotToday: { backgroundColor: C.background, borderWidth: 2, borderColor: C.accent },
-  dotText: { fontSize: 14, fontWeight: "700", color: C.textMuted },
-  dotTextOn: { color: C.onAccent },
+  dotIcon: { width: 18, height: 18 },
+  dotIconSmall: { width: 16, height: 16 },
+  milestone: { flexDirection: "row", alignItems: "center", gap: 8 },
+  milestoneIcon: { width: 16, height: 16 },
   dayLabel: { fontSize: 11, color: C.textMuted },
   dayToday: { color: C.accent, fontWeight: "700" },
   stats: { flexDirection: "row", gap: 10 },
-  stat: { flex: 1, padding: 14, borderRadius: 16, backgroundColor: C.surface, gap: 2 },
+  stat: {
+    flex: 1,
+    padding: 14,
+    // Same shape as Card.
+    borderRadius: 20,
+    borderCurve: "continuous",
+    backgroundColor: C.surface,
+    gap: 2,
+  },
   statValue: { fontSize: 22, fontWeight: "600", color: C.text, fontVariant: ["tabular-nums"] },
   row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5 },
   body: { fontSize: 14, color: C.text },

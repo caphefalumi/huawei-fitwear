@@ -16,12 +16,12 @@ export const PET_ART: Record<PetMood, number> = {
   crying: require("@/assets/images/pet/crying.svg"),
 }
 
-/** The pet grows a rim at 7, 30 and 100 best-streak days, darker at each stage. */
-const STAGE_RING: Record<PetStage, string | null> = {
+/** The pet grows a rim at 7, 30 and 100 best-streak days, in the accent only. */
+const STAGE_RING: Record<PetStage, { color: string; width: number } | null> = {
   baby: null,
-  young: "#C39B65",
-  grown: "#C96B63",
-  legend: "#9D2332",
+  young: { color: C.accentSoft, width: 1 / 40 },
+  grown: { color: C.accent, width: 1 / 40 },
+  legend: { color: C.accent, width: 1 / 20 },
 }
 
 export function Pet({
@@ -44,7 +44,9 @@ export function Pet({
       style={[
         styles.frame,
         { width: size, height: size, borderRadius: size / 2 },
-        ring ? { borderColor: ring, borderWidth: Math.max(2, size / 40) } : null,
+        ring
+          ? { borderColor: ring.color, borderWidth: Math.max(2, Math.round(size * ring.width)) }
+          : null,
         style,
       ]}
     >
