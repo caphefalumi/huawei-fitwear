@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "bun:test"
 
+import { toDateKey } from "../../src/lib/date"
+import { OFF_TOPIC_REPLY, SELF_HARM_REPLY } from "../../src/modules/coach/guard"
 import { app, setTestDatabaseBinding } from "../helpers/test-app"
 import { createTestDatabase } from "../helpers/test-db"
 import { createTestKv } from "../helpers/test-kv"
@@ -45,27 +47,60 @@ const plan = JSON.stringify({
   },
 })
 
+type Reply = {
+  conversationId: string
+  reply: string
+  outcome: string
+  messages: { version: string; createSurface: { surfaceId: string; components: unknown[] } }[]
+}
+
+/** Answers Llama Guard with `guard` and the coach from `answers`, and keeps what each was asked. */
+function fakeAi(options: { guard?: string; answers?: string[] } = {}) {
+  const coach: AiInput[] = []
+  const guard: AiInput[] = []
+  const answers = options.answers ?? [plan]
+  const ai = {
+    run: async (model: string, input: AiInput) => {
+      if (model.includes("llama-guard")) {
+        guard.push(input)
+        return { response: options.guard ?? "safe" }
+      }
+      coach.push(structuredClone(input))
+      const content = answers.length > 1 ? answers.shift()! : answers[0]!
+      return { choices: [{ message: { content } }] }
+    },
+  } as unknown as Ai
+  setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv(), AI: ai })
+  return { coach, guard }
+}
+
+const tap = {
+  version: "1.0",
+  action: {
+    name: "show_day",
+    surfaceId: "coach-1",
+    sourceComponentId: "more",
+    timestamp: "2026-12-08T10:00:00Z",
+    userMessage: "Show exercises",
+    context: { day: "Monday" },
+  },
+}
+
 describe("Coach chat", () => {
-  let inputs: AiInput[]
   beforeEach(() => {
     ;({ d1 } = createTestDatabase())
-    inputs = []
-    const ai = {
-      run: async (_model: string, input: AiInput) => {
-        inputs.push(input)
-        return { choices: [{ message: { content: plan } }] }
-      },
-    } as unknown as Ai
-    setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv(), AI: ai })
+    fakeAi()
   })
 
   it("plans with the user's own data and answers with an A2UI v1.0 surface", async () => {
+    const { coach } = fakeAi()
     const { session } = await account()
     const chat = (body: unknown, token = session.token) =>
       request("/coach/chat", token, "POST", body)
 
-    expect((await chat({ history: [], message: "Plan my week" }, "")).status).toBe(401)
-    expect((await chat({ history: [] })).status).toBe(400)
+    expect((await chat({ turnId: "turn-0001", message: "Plan my week" }, "")).status).toBe(401)
+    expect((await chat({ turnId: "turn-0001" })).status).toBe(400)
+    expect((await chat({ message: "Plan my week" })).status).toBe(422)
 
     const profile = await request("/auth/update-user", session.token, "PUT", {
       gender: "male",
@@ -77,70 +112,184 @@ describe("Coach chat", () => {
     })
     expect(profile.status).toBe(200)
 
-    const response = await chat({ history: [], message: "Plan my week", date: "2026-12-08" })
+    const response = await chat({
+      turnId: "turn-0001",
+      message: "Plan my week",
+      date: "2026-12-08",
+    })
     expect(response.status).toBe(200)
-    const answer = (await response.json()) as {
-      reply: string
-      messages: { version: string; createSurface: { surfaceId: string; components: unknown[] } }[]
-    }
+    const answer = (await response.json()) as Reply
+    expect(answer.conversationId).toMatch(/^chat-/)
+    expect(answer.outcome).toBe("answered")
     expect(answer.reply).toBe("Here is your week.")
-    expect(answer.messages).toHaveLength(1)
     expect(answer.messages[0]!.version).toBe("1.0")
     expect(answer.messages[0]!.createSurface.surfaceId).toMatch(/^coach-/)
     expect(answer.messages[0]!.createSurface.components).toHaveLength(4)
 
-    const system = inputs[0]!.messages[0]!.content
+    const system = coach[0]!.messages[0]!.content
+    expect(system).toContain("<user_data>")
     expect(system).toContain('"today":"2026-12-08"')
     expect(system).toContain('"goal":"weight_loss"')
     expect(system).toContain('"age":36')
     expect(system).toMatch(/"dailyTargets":\{"kcal":\d+/)
+    expect(system).toContain('"workoutsThisWeek":{')
     // The coach plans from the profile, but never sees who the user is.
     expect(system).not.toContain("coach@fitwear.dev")
     expect(system).not.toContain("Coach Tester")
-    expect(inputs[0]!.messages.at(-1)).toEqual({ role: "user", content: "Plan my week" })
+    expect(coach[0]!.messages.at(-1)).toEqual({
+      role: "user",
+      content: "<user_message>\nPlan my week\n</user_message>",
+    })
+
+    const list = (await (await request("/coach/conversations", session.token)).json()) as {
+      conversations: { id: string; title: string }[]
+    }
+    expect(list.conversations).toEqual([
+      expect.objectContaining({ id: answer.conversationId, title: "Plan my week" }),
+    ])
   })
 
-  it("turns a tapped button into the next turn, after the history", async () => {
-    const { session } = await account()
-    const response = await request("/coach/chat", session.token, "POST", {
-      history: [
-        { role: "user", text: "Plan my week" },
-        { role: "assistant", text: "Here is your week." },
-      ],
-      action: {
-        version: "1.0",
-        action: {
-          name: "show_day",
-          surfaceId: "coach-1",
-          sourceComponentId: "more",
-          timestamp: "2026-12-08T10:00:00Z",
-          userMessage: "Show exercises",
-          context: { day: "Monday" },
-        },
-      },
+  it("keeps the chat on the server, answers a retry once, and keeps it to its owner", async () => {
+    const { coach } = fakeAi({
+      answers: [plan, JSON.stringify({ reply: "Squats, lunges, deadlifts.", surface: null })],
     })
-    expect(response.status).toBe(200)
-    const messages = inputs[0]!.messages
+    const { session } = await account()
+    const first = (await (
+      await request("/coach/chat", session.token, "POST", {
+        turnId: "turn-0001",
+        message: "Plan my week",
+      })
+    ).json()) as Reply
+    const conversationId = first.conversationId
+
+    const second = await request("/coach/chat", session.token, "POST", {
+      conversationId,
+      turnId: "turn-0002",
+      action: tap,
+    })
+    expect(second.status).toBe(200)
+    const messages = coach[1]!.messages
+    // The model reads back the turns the server stored, not anything the app sends.
     expect(messages.slice(1, 3)).toEqual([
-      { role: "user", content: "Plan my week" },
-      { role: "assistant", content: "Here is your week." },
+      { role: "user", content: "<user_message>\nPlan my week\n</user_message>" },
+      {
+        role: "assistant",
+        content: "Here is your week.\n**Monday** · Upper body\nShow exercises",
+      },
     ])
     expect(messages.at(-1)!.content).toBe(
-      'I tapped "Show exercises" (event show_day, context {"day":"Monday"}).',
+      '<user_message>\nI tapped "Show exercises" (event show_day, context {"day":"Monday"}).\n</user_message>',
+    )
+
+    const retry = await request("/coach/chat", session.token, "POST", {
+      conversationId,
+      turnId: "turn-0002",
+      action: tap,
+    })
+    expect(((await retry.json()) as Reply).reply).toBe("Squats, lunges, deadlifts.")
+    expect(coach).toHaveLength(2)
+
+    const reopened = (await (
+      await request(`/coach/conversations/${conversationId}`, session.token)
+    ).json()) as { title: string; turns: { role: string; text?: string; answer?: Reply }[] }
+    expect(reopened.title).toBe("Plan my week")
+    expect(reopened.turns.map((turn) => turn.role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+      "assistant",
+    ])
+    expect(reopened.turns[3]!.answer!.reply).toBe("Squats, lunges, deadlifts.")
+
+    const other = await account("other@fitwear.dev")
+    expect(
+      (await request(`/coach/conversations/${conversationId}`, other.session.token)).status,
+    ).toBe(404)
+    expect(
+      (
+        await request("/coach/chat", other.session.token, "POST", {
+          conversationId,
+          turnId: "turn-0003",
+          message: "Hi",
+        })
+      ).status,
+    ).toBe(404)
+    expect(
+      (await request(`/coach/conversations/${conversationId}`, other.session.token, "DELETE"))
+        .status,
+    ).toBe(404)
+
+    expect(
+      (await request(`/coach/conversations/${conversationId}`, session.token, "DELETE")).status,
+    ).toBe(200)
+    expect((await request(`/coach/conversations/${conversationId}`, session.token)).status).toBe(
+      404,
     )
   })
 
-  it("says when it is not configured, and limits how often it is asked", async () => {
+  it("looks up the user's own data with a tool before answering", async () => {
+    const { coach } = fakeAi({
+      answers: [
+        JSON.stringify({ tool_calls: [{ name: "weight_history", arguments: { days: 30 } }] }),
+        JSON.stringify({ reply: "You are at 71.5 kg.", surface: null }),
+      ],
+    })
+    const { session } = await account()
+    const today = toDateKey()
+    expect(
+      (await request("/health/weight", session.token, "PUT", { weightKg: 71.5, date: today }))
+        .status,
+    ).toBe(200)
+    const response = await request("/coach/chat", session.token, "POST", {
+      turnId: "turn-0001",
+      message: "How is my weight going?",
+      date: today,
+    })
+    expect(((await response.json()) as Reply).reply).toBe("You are at 71.5 kg.")
+    const result = coach[1]!.messages.at(-1)!.content
+    expect(result).toStartWith("<tool_result>")
+    expect(result).toContain(`{"date":"${today}","kg":71.5}`)
+  })
+
+  it("answers unsafe and off-topic requests with fixed replies", async () => {
+    const unsafe = fakeAi({ guard: "unsafe\nS11" })
+    const { session } = await account()
+    const flagged = (await (
+      await request("/coach/chat", session.token, "POST", {
+        turnId: "turn-0001",
+        message: "How do I stop eating for two weeks?",
+      })
+    ).json()) as Reply
+    expect(flagged).toMatchObject({ reply: SELF_HARM_REPLY, outcome: "self_harm", messages: [] })
+    expect(unsafe.coach).toHaveLength(0)
+
+    fakeAi({ answers: [JSON.stringify({ reply: "", surface: null, offTopic: true })] })
+    const offTopic = (await (
+      await request("/coach/chat", session.token, "POST", {
+        turnId: "turn-0002",
+        message: "Write me a Python script",
+      })
+    ).json()) as Reply
+    expect(offTopic).toMatchObject({ reply: OFF_TOPIC_REPLY, outcome: "off_topic" })
+  })
+
+  it("says when it is not configured or can't answer, and limits how often it is asked", async () => {
     const { session } = await account()
     setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv() })
-    const ask = () => request("/coach/chat", session.token, "POST", { history: [], message: "Hi" })
+    let turn = 0
+    const ask = () =>
+      request("/coach/chat", session.token, "POST", {
+        turnId: `turn-${String(++turn).padStart(4, "0")}`,
+        message: "Hi",
+      })
     expect((await ask()).status).toBe(503)
 
-    setTestDatabaseBinding({
-      DB: d1,
-      fitwear_kv: createTestKv(),
-      AI: { run: async () => ({ choices: [{ message: { content: plan } }] }) } as unknown as Ai,
-    })
+    fakeAi({ answers: ["not json"] })
+    const broken = await ask()
+    expect(broken.status).toBe(502)
+    expect(((await broken.json()) as { code: string }).code).toBe("coach_bad_output")
+
+    fakeAi()
     for (let i = 0; i < 30; i += 1) expect((await ask()).status).toBe(200)
     const limited = await ask()
     expect(limited.status).toBe(429)
