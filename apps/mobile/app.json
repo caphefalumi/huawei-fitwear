@@ -4,7 +4,7 @@
     "slug": "huawei-fitwear",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/voochealth-logo.png",
+    "icon": "./assets/images/app-icons/icon-light.png",
     "scheme": "mobile",
     "userInterfaceStyle": "light",
     "ios": {
@@ -20,8 +20,8 @@
       ],
       "package": "com.voochealth.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/images/voochealth-logo.png"
+        "backgroundColor": "#FAF9F6",
+        "foregroundImage": "./assets/images/app-icons/icon-light-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -74,6 +74,51 @@
           "modes": ["central"],
           "bluetoothAlwaysPermission": "Allow $(PRODUCT_NAME) to connect to your Huawei Watch."
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Dark",
+            "ios": "./assets/images/app-icons/icon-dark.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-dark-foreground.png",
+              "backgroundColor": "#252321"
+            }
+          },
+          {
+            "name": "Red",
+            "ios": "./assets/images/app-icons/icon-red.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-red-foreground.png",
+              "backgroundColor": "#9D2332"
+            }
+          },
+          {
+            "name": "Happy",
+            "ios": "./assets/images/app-icons/icon-happy.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-happy-foreground.png",
+              "backgroundColor": "#FAF9F6"
+            }
+          },
+          {
+            "name": "VeryHappy",
+            "ios": "./assets/images/app-icons/icon-veryhappy.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-veryhappy-foreground.png",
+              "backgroundColor": "#FAF9F6"
+            }
+          },
+          {
+            "name": "Legend",
+            "ios": "./assets/images/app-icons/icon-legend.png",
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/icon-legend-foreground.png",
+              "backgroundColor": "#252321"
+            }
+          }
+        ]
       ],
       [
         "expo-notifications",
