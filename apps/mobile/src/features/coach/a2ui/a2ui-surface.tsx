@@ -6,7 +6,14 @@ import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
 import { Motion } from "@/theme/motion"
 
-import { readPath, resolveContext, resolveText, resolveValue, writePath } from "./data-model"
+import {
+  MAX_USER_MESSAGE,
+  readPath,
+  resolveContext,
+  resolveText,
+  resolveValue,
+  writePath,
+} from "./data-model"
 import type { A2uiActionMessage, A2uiComponent, CreateSurfaceMessage } from "./types"
 
 /** Deep enough for any card layout, shallow enough to stop a surface that loops on itself. */
@@ -144,7 +151,7 @@ export function A2uiSurface({
                   surfaceId,
                   sourceComponentId: item.id,
                   timestamp: new Date().toISOString(),
-                  userMessage: label,
+                  userMessage: label.slice(0, MAX_USER_MESSAGE),
                   context: resolveContext(item.action.event.context, model),
                 },
               })

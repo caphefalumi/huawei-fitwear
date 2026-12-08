@@ -1,7 +1,13 @@
 import { fireEvent, render } from "@testing-library/react-native"
 
 import { A2uiSurface } from "../a2ui/a2ui-surface"
-import { readPath, resolveContext, writePath } from "../a2ui/data-model"
+import {
+  MAX_CONTEXT_TEXT,
+  MAX_USER_MESSAGE,
+  readPath,
+  resolveContext,
+  writePath,
+} from "../a2ui/data-model"
 import type { A2uiComponent, CreateSurfaceMessage } from "../a2ui/types"
 
 const surface = (components: A2uiComponent[], dataModel = {}): CreateSurfaceMessage => ({
@@ -104,4 +110,30 @@ test("a surface that points at itself stops instead of looping forever", async (
     />,
   )
   expect(screen.getAllByText("Hello").length).toBeGreaterThan(0)
+})
+
+test("a button with long words still sends an action the coach API accepts", async () => {
+  const onAction = jest.fn()
+  const screen = await render(
+    <A2uiSurface
+      onAction={onAction}
+      message={surface(
+        [
+          { id: "root", component: "Column", children: ["go"] },
+          {
+            id: "go",
+            component: "Button",
+            child: "go_label",
+            action: { event: { name: "swap", context: { note: { "@path": "/note" } } } },
+          },
+          { id: "go_label", component: "Text", text: "a".repeat(800) },
+        ],
+        { note: "b".repeat(1000) },
+      )}
+    />,
+  )
+  await fireEvent.press(screen.getByRole("button"))
+  const { action } = onAction.mock.calls[0]![0]
+  expect(action.userMessage).toHaveLength(MAX_USER_MESSAGE)
+  expect(action.context.note).toHaveLength(MAX_CONTEXT_TEXT)
 })

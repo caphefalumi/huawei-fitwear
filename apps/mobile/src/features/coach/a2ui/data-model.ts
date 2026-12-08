@@ -3,6 +3,10 @@ import type { A2uiDataModel, A2uiLiteral, A2uiPath, Dynamic } from "./types"
 export const isPath = (value: unknown): value is A2uiPath =>
   typeof value === "object" && value !== null && typeof (value as A2uiPath)["@path"] === "string"
 
+/** The coach API's limits on a tapped button's action, so a tap is never refused. */
+export const MAX_CONTEXT_TEXT = 200
+export const MAX_USER_MESSAGE = 500
+
 const segments = (path: string) => path.split("/").slice(1).filter(Boolean)
 
 /** Reads a JSON Pointer such as `/done/sleep` from the data model. */
@@ -48,9 +52,11 @@ export function resolveContext(
   for (const [key, value] of Object.entries(context ?? {})) {
     const current = resolveValue(value, model)
     resolved[key] =
-      typeof current === "string" || typeof current === "number" || typeof current === "boolean"
-        ? current
-        : null
+      typeof current === "string"
+        ? current.slice(0, MAX_CONTEXT_TEXT)
+        : typeof current === "number" || typeof current === "boolean"
+          ? current
+          : null
   }
   return resolved
 }
