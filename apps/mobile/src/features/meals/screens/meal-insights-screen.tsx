@@ -1,8 +1,10 @@
 import { useQueries } from "@tanstack/react-query"
+import { Image } from "expo-image"
 import { router } from "expo-router"
 import { useMemo, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 
+import { FetchErrorState, LoadingSkeleton } from "@/components/feedback/fetch-states"
 import { BackHeader, Button, Card, PageHeading, Screen } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { useAuth } from "@/features/auth"
@@ -21,6 +23,8 @@ import {
 } from "../utils/meal-insights"
 import { dayLabel, mealTitle, shiftDateKey } from "../utils/meal-journal"
 
+const chevron = require("@/assets/images/profile/chevron-right.svg")
+
 const MACROS = [
   { key: "protein", label: "Protein", color: C.accent },
   { key: "carbs", label: "Carbs", color: C.accentSoft },
@@ -32,7 +36,7 @@ const shortDate = (dateKey: string) =>
 
 export function MealInsightsScreen() {
   const { user } = useAuth()
-  const { history, historyState } = useMeals()
+  const { history, historyState, refresh } = useMeals()
   const { logAgain, dialog } = useLogAgain()
   const todayKey = localDate()
   const [weeksBack, setWeeksBack] = useState(0)
@@ -69,7 +73,13 @@ export function MealInsightsScreen() {
           accessibilityLabel="Previous week"
           onPress={() => setWeeksBack((value) => value + 1)}
         >
-          <Text style={styles.navArrow}>‹</Text>
+          <Image
+            accessible={false}
+            source={chevron}
+            style={[styles.navIcon, styles.flip]}
+            contentFit="contain"
+            tintColor={C.accent}
+          />
         </Pressable>
         <Text style={styles.range} accessibilityLiveRegion="polite">
           {weeksBack === 0 ? `Last 7 days · ${range}` : range}
@@ -81,18 +91,30 @@ export function MealInsightsScreen() {
           disabled={weeksBack === 0}
           onPress={() => setWeeksBack((value) => Math.max(0, value - 1))}
         >
-          <Text style={[styles.navArrow, weeksBack === 0 && styles.navDisabled]}>›</Text>
+          <Image
+            accessible={false}
+            source={chevron}
+            style={styles.navIcon}
+            contentFit="contain"
+            tintColor={weeksBack === 0 ? C.track : C.accent}
+          />
         </Pressable>
       </View>
 
-      {historyState !== "ready" && !history.length ? (
-        <Text style={styles.muted}>
-          {historyState === "offline"
-            ? "No meal history is saved on this device. Reconnect to load it."
-            : historyState === "error"
-              ? "Could not load your meals."
-              : "Loading meals…"}
-        </Text>
+      {historyState === "loading" && !history.length ? (
+        <LoadingSkeleton label="Loading meal insights" rows={4} />
+      ) : historyState === "offline" && !history.length ? (
+        <FetchErrorState
+          title="Insights unavailable offline"
+          message="No meal history is saved on this device. Reconnect to load it."
+        />
+      ) : historyState === "error" && !history.length ? (
+        <FetchErrorState
+          title="Could not load your meals"
+          message="Check your connection and try again."
+          retrySuccessMessage="Meals loaded."
+          onRetry={refresh}
+        />
       ) : empty ? (
         <Card>
           <Text style={styles.cardTitle}>No meals this week</Text>
@@ -278,14 +300,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  navArrow: { fontSize: 24, color: C.accent, paddingHorizontal: 8 },
-  navDisabled: { color: C.track },
+  navIcon: { width: 22, height: 22, margin: 11 },
+  flip: { transform: [{ scaleX: -1 }] },
   range: { fontSize: 13, fontWeight: "600", color: C.text },
   stats: { flexDirection: "row", gap: 10 },
   stat: {
     flex: 1,
     padding: 14,
-    borderRadius: 16,
+    // Same shape as Card.
+    borderRadius: 20,
+    borderCurve: "continuous",
     backgroundColor: C.surface,
     gap: 2,
   },
