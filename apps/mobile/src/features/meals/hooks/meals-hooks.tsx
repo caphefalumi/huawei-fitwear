@@ -228,6 +228,8 @@ type MealsContextValue = {
   updateItem: (id: string, item: MealItem, mealId?: string) => Promise<void>
   removeItem: (id: string, mealId?: string) => Promise<void>
   deleteMeal: () => void
+  /** Replaces the draft with a copy of a logged meal, to log it again. */
+  startFromMeal: (meal: MealLog) => void
   logMeal: () => Promise<MealLog>
   deleteLog: (id: string) => Promise<void>
   /** Hides the meal at once and deletes it after the Undo window closes. */
@@ -497,6 +499,11 @@ export function MealsProvider({ children }: { children: ReactNode }) {
   const deleteMeal = () => {
     clearDraft()
   }
+  const startFromMeal = (meal: MealLog) => {
+    clearDraft()
+    setItems(meal.items.map((item) => ({ ...item, id: Crypto.randomUUID() })))
+    setMealType(meal.mealType)
+  }
   const logMeal = async (): Promise<MealLog> => {
     if (!items.length) throw new Error("Add at least one item before logging.")
     items.forEach(validateItem)
@@ -623,6 +630,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         updateItem,
         removeItem,
         deleteMeal,
+        startFromMeal,
         logMeal,
         deleteLog,
         deleteLogWithUndo,

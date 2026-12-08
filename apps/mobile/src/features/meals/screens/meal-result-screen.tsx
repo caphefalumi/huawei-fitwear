@@ -21,6 +21,7 @@ import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
 import { Motion } from "@/theme/motion"
 
+import { useLogAgain } from "../components/log-again"
 import { MealPhoto } from "../components/meal-photo"
 import { MealRow } from "../components/meal-row"
 import { MealItemSheet, type MealItemEdit } from "../components/meal-sheets"
@@ -45,6 +46,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
   // Named like its card in the journal: the largest foods, not the meal type.
   const mealName = mealTitle({ items, mealType: log?.mealType ?? meals.mealType })
   const totals = log ? { kcal: log.kcal, ...log.macros } : meals.totals
+  const { logAgain, dialog: logAgainDialog } = useLogAgain()
   const [editing, setEditing] = useState<MealItem | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -336,7 +338,15 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
           Nutrition values are estimates. Review portions and label values as needed.
         </Text>
 
-        {log ? null : (
+        {log ? (
+          <Button
+            variant="secondary"
+            label="Log again"
+            accessibilityLabel="Log this meal again today"
+            disabled={pending || meals.busy}
+            onPress={() => logAgain(log)}
+          />
+        ) : (
           <Button
             label="Log meal"
             disabled={items.length === 0 || pending || meals.busy}
@@ -368,6 +378,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
         )}
       </ScrollView>
 
+      {logAgainDialog}
       {log ? (
         <MealTimeSheet
           visible={timeOpen}
