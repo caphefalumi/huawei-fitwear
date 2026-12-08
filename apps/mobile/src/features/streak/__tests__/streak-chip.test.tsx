@@ -10,6 +10,8 @@ jest.mock("../hooks/use-streak", () => ({ useStreak: jest.fn() }))
 
 const streak = (days: string[], loading = false, unavailable = false) => ({
   ...computeStreak(days, "2026-12-08"),
+  days: new Set(days),
+  today: "2026-12-08",
   loading,
   unavailable,
   refresh: jest.fn(),

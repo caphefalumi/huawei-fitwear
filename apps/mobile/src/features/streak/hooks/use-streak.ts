@@ -85,9 +85,9 @@ export function useActiveDays(): ActiveDays {
   return { days, loading, unavailable, refresh }
 }
 
-export function useStreak(): Streak & Omit<ActiveDays, "days"> {
-  const { days, ...state } = useActiveDays()
+export function useStreak(): Streak & ActiveDays & { today: string } {
+  const state = useActiveDays()
   const today = localDate()
-  const streak = useMemo(() => computeStreak(days, today), [days, today])
-  return { ...streak, ...state }
+  const streak = useMemo(() => computeStreak(state.days, today), [state.days, today])
+  return { ...streak, ...state, today }
 }

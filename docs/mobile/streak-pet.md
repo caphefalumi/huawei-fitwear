@@ -43,4 +43,7 @@ Motion follows the animate-expo skill from github.com/emilkowalski/skills.
 
 ## Widget pictures
 
+The widget itself is described in [streak-widget.md](streak-widget.md).
+
+
 The widget can't draw SVG, so `assets/images/pet-png/<mood>-<stage>.png` holds 32 still pictures: 192 px, transparent, 355 KB in all. `petSvg(mood, stage)` builds each one as an SVG document from the same art. To redraw them after an art change, render `petSvg` for every mood and stage at 192 × 192 on a transparent background, for example in headless Chrome, and save each tile under its name.

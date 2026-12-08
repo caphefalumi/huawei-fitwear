@@ -111,6 +111,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "expo-widgets@58.0.31": "patches/expo-widgets@58.0.31.patch",
+  },
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.0",
