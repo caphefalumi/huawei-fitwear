@@ -22,6 +22,7 @@ import { Palette as C } from "@/theme"
 import { Motion } from "@/theme/motion"
 
 import { useLogAgain } from "../components/log-again"
+import { MealFitNotice } from "../components/meal-fit-notice"
 import { MealPhoto } from "../components/meal-photo"
 import { MealRow } from "../components/meal-row"
 import { MealItemSheet, type MealItemEdit } from "../components/meal-sheets"
@@ -282,6 +283,13 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             ))}
           </View>
         </View>
+
+        {log ? null : (
+          // Arrives with the screen, so it only fades when an edit brings it in later.
+          <LayoutAnimationConfig skipEntering>
+            <MealFitNotice items={items} totals={totals} mealType={meals.mealType} />
+          </LayoutAnimationConfig>
+        )}
 
         <SectionHeading
           title="Meal details"
