@@ -98,9 +98,14 @@ export function MealsJournalScreen() {
                 <Text style={styles.link}>‹ Today</Text>
               </Pressable>
             )}
-            <Pressable hitSlop={8} onPress={() => router.push("/meals-history")}>
-              <Text style={styles.link}>Meals history ›</Text>
-            </Pressable>
+            <View style={styles.linkGroup}>
+              <Pressable hitSlop={8} onPress={() => router.push("/meal-insights")}>
+                <Text style={styles.link}>Insights ›</Text>
+              </Pressable>
+              <Pressable hitSlop={8} onPress={() => router.push("/meals-history")}>
+                <Text style={styles.link}>Meals history ›</Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.week}>
@@ -375,6 +380,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: -6,
+  },
+  linkGroup: {
+    flexDirection: "row",
+    gap: 16,
   },
   link: {
     fontSize: 13,

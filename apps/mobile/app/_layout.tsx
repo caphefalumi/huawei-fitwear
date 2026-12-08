@@ -112,6 +112,7 @@ function RootNavigator() {
           <Stack.Screen name="(details)/injuries" />
           <Stack.Screen name="(details)/meal" />
           <Stack.Screen name="(details)/meals-history" />
+          <Stack.Screen name="(details)/meal-insights" />
           <Stack.Screen name="(details)/streak" />
           <Stack.Screen name="(modals)/add-item" options={modalOptions} />
           <Stack.Screen name="(modals)/review-item" options={modalOptions} />
