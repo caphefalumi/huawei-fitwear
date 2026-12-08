@@ -8,7 +8,7 @@ export const CALORIE_TOLERANCE = 0.1
 
 export type DayTargets = NonNullable<NutritionSummary["targets"]>
 
-export type MealTiming = { mealType: MealType; count: number; averageMinutes: number }
+export type MealTiming = { mealType: MealType; count: number; usualMinutes: number }
 export type TopFood = { name: string; count: number; averageKcal: number }
 export type TargetHits = { days: number; calories: number; protein: number }
 
@@ -55,13 +55,17 @@ export function weekInsights(
     { kcal: 0, protein: 0, carbs: 0, fat: 0 },
   )
 
+  // The median, as the reminders use: one late dinner does not move the usual time.
   const timing = MEAL_TYPES.flatMap((mealType) => {
     const times = inWeek
       .filter((meal) => meal.mealType === mealType)
       .map((meal) => minutesOfDay(meal.loggedAt))
+      .sort((a, b) => a - b)
     if (!times.length) return []
-    const averageMinutes = Math.round(times.reduce((sum, value) => sum + value, 0) / times.length)
-    return [{ mealType, count: times.length, averageMinutes }]
+    const middle = Math.floor(times.length / 2)
+    const usualMinutes =
+      times.length % 2 ? times[middle] : Math.round((times[middle - 1] + times[middle]) / 2)
+    return [{ mealType, count: times.length, usualMinutes }]
   })
 
   const foods = new Map<string, { name: string; count: number; kcal: number }>()

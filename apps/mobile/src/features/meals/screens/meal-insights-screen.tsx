@@ -188,7 +188,7 @@ export function MealInsightsScreen() {
               <View key={entry.mealType} style={styles.row}>
                 <Text style={styles.body}>{mealTypeLabel(entry.mealType)}</Text>
                 <Text style={styles.value}>
-                  around {formatMinutes(entry.averageMinutes)}
+                  usually {formatMinutes(entry.usualMinutes)}
                   <Text style={styles.muted}> · {entry.count}×</Text>
                 </Text>
               </View>
@@ -310,6 +310,8 @@ const styles = StyleSheet.create({
     // Same shape as Card.
     borderRadius: 20,
     borderCurve: "continuous",
+    borderWidth: 1,
+    borderColor: C.border,
     backgroundColor: C.surface,
     gap: 2,
   },

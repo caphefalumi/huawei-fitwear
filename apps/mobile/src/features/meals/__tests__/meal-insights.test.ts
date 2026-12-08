@@ -65,9 +65,9 @@ describe("weekInsights", () => {
     expect(result.averageKcal).toBe(1325)
   })
 
-  it("averages the time of each meal type", () => {
+  it("takes the median time of each meal type", () => {
     expect(result.timing.map((entry) => entry.mealType)).toEqual(["breakfast", "lunch", "dinner"])
-    expect(result.timing[0]).toEqual({ mealType: "breakfast", count: 2, averageMinutes: 480 })
+    expect(result.timing[0]).toEqual({ mealType: "breakfast", count: 2, usualMinutes: 480 })
   })
 
   it("counts foods regardless of accents and case", () => {
