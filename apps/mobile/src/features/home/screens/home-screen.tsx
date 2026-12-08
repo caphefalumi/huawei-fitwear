@@ -10,6 +10,7 @@ import { useHealth } from "@/features/health"
 import { dateLabel } from "@/features/health/hooks/health-hooks"
 import { useMeals } from "@/features/meals"
 import { injuryEffect, injuryTitle, useActiveInjuries } from "@/features/recovery"
+import { StreakChip } from "@/features/streak"
 import { useWatchStatus } from "@/features/watch"
 import { useRoutines } from "@/features/workout"
 import { usePlanNow } from "@/lib/time/demo-clock"
@@ -65,7 +66,14 @@ export function HomeScreen() {
     <Screen>
       <View style={styles.topRow}>
         <Text style={styles.date}>{dateLine}</Text>
-        {user?.name?.trim() ? <Text style={styles.name}>{user.name.trim()}</Text> : null}
+        <View style={styles.topRight}>
+          {user?.name?.trim() ? (
+            <Text style={styles.name} numberOfLines={1}>
+              {user.name.trim()}
+            </Text>
+          ) : null}
+          <StreakChip />
+        </View>
       </View>
 
       <PageHeading title="Today" style={styles.heading} />
@@ -212,6 +220,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  topRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flexShrink: 1,
   },
   date: {
     fontSize: 12,

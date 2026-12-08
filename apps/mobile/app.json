@@ -15,6 +15,7 @@
       "permissions": [
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_STEPS",
         "android.permission.health.WRITE_EXERCISE"
       ],
       "package": "com.voochealth.mobile",
@@ -37,7 +38,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Read your weight and heart rate when you request them.",
+          "NSHealthShareUsageDescription": "Read your weight and heart rate when you request them, and your steps for your daily streak.",
           "NSHealthUpdateUsageDescription": "Save completed workouts you choose to share.",
           "background": false
         }
