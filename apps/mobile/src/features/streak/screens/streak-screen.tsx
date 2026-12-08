@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native"
 
 import { BackHeader, Button, Card, Screen } from "@/components/ui"
 import { localDate } from "@/features/meals"
+import { StreakReminderOffer } from "@/features/notifications"
 import { Palette as C } from "@/theme"
 
 import { Pet } from "../components/pet"
@@ -86,6 +87,8 @@ export function StreakScreen() {
           })}
         </View>
       </Card>
+
+      <StreakReminderOffer />
 
       <View style={styles.stats}>
         <Stat label="Best streak" value={`${streak.best}`} />
