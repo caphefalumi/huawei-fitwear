@@ -94,6 +94,7 @@ function RootNavigator() {
           <Stack.Screen name="(settings)/training" />
           <Stack.Screen name="(settings)/settings" />
           <Stack.Screen name="(settings)/notifications" />
+          <Stack.Screen name="(settings)/app-icon" />
           <Stack.Screen name="(settings)/third-party-services" />
           <Stack.Screen name="(settings)/developer-options" />
           <Stack.Screen name="(settings)/developer-logs" />

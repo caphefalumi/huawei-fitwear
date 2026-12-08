@@ -161,7 +161,10 @@ function StreakContent({
             </View>
           )
         })}
-        <Text style={styles.footnote}>Your voọc grows at 7, 30 and 100 days in a row.</Text>
+        <Text style={styles.footnote}>
+          Your voọc grows at 7, 30 and 100 days in a row, and each milestone unlocks an app icon in
+          Settings.
+        </Text>
       </Card>
 
       <Card>
