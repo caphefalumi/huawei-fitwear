@@ -75,6 +75,8 @@ export type MealWriteInput = {
 
 export type AnalyzeMealInput = {
   photoId: string
+  /** Up to two more photos of the same meal from other angles. */
+  morePhotoIds?: string[]
   description?: string
   portionVolumeMl?: number
   /** Take the meal detector's answer as it is, without the Gemma fallback. */

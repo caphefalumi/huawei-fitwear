@@ -106,6 +106,9 @@ function CameraAction({
   )
 }
 
+/** A meal and up to two more angles of it. More photos help the estimate see what one hides. */
+const MAX_PHOTOS = 3
+
 export function MealCaptureScreen() {
   const insets = useSafeAreaInsets()
   const focused = useIsFocused()
@@ -114,6 +117,9 @@ export function MealCaptureScreen() {
   const [tipsSeen, markTipsSeen] = useDeviceFlag("mealCaptureTipsSeen")
   const [description, setDescription] = useState("")
   const [image, setImage] = useState<PickedImage | null>(null)
+  /** More photos of the same meal from other angles. Only `image` is kept with the meal. */
+  const [angles, setAngles] = useState<PickedImage[]>([])
+  const [addingAngle, setAddingAngle] = useState(false)
   const [barcodePreview, setBarcodePreview] = useState<BarcodeResult | null>(null)
   const [barcodeOpen, setBarcodeOpen] = useState(false)
   const barcodeRequest = useRef<AbortController | null>(null)
@@ -121,12 +127,21 @@ export function MealCaptureScreen() {
   const pickingPhoto = useRef(false)
   const developerMode = useDeveloperMode((state) => state.enabled)
   const analyzeMutation = useMutation({
-    mutationFn: async ({ image, description }: { image: PickedImage; description?: string }) => {
-      const photoId = await uploadOnce(image)
+    mutationFn: async ({
+      image,
+      angles,
+      description,
+    }: {
+      image: PickedImage
+      angles: PickedImage[]
+      description?: string
+    }) => {
+      const [photoId, ...morePhotoIds] = await Promise.all([image, ...angles].map(uploadOnce))
       return {
         photoId,
         ...(await analyzeMeal({
           photoId,
+          ...(morePhotoIds.length ? { morePhotoIds } : {}),
           description,
           ...(developerMode ? { developerMode } : {}),
         })),
@@ -136,18 +151,14 @@ export function MealCaptureScreen() {
   const [error, setError] = useState<string | null>(null)
   const active = useRef(true)
   const request = useRef(0)
-  const upload = useRef<{
-    image: PickedImage
-    request: Promise<string>
-    photoId?: string
-  } | null>(null)
+  const uploads = useRef(new Map<PickedImage, { request: Promise<string>; photoId?: string }>())
   const [cameraFailed, setCameraFailed] = useState(false)
   const [torch, setTorch] = useState(false)
   const [tipsOpen, setTipsOpen] = useState(false)
   const [confirmReplace, setConfirmReplace] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
   const camera = useMealCamera({
-    active: focused && !image && !cameraFailed,
+    active: focused && (!image || addingAngle) && !cameraFailed,
     scan: focused && tipsSeen === true && !tipsOpen && !image && !barcodeOpen && !cameraFailed,
     torch,
     onBarcode: scanBarcode,
@@ -186,6 +197,8 @@ export function MealCaptureScreen() {
   function retakePhoto() {
     dismissBarcode()
     setImage(null)
+    setAngles([])
+    setAddingAngle(false)
     setError(null)
   }
 
@@ -264,26 +277,30 @@ export function MealCaptureScreen() {
 
   /** Uploads a photo once. A failed upload is forgotten, so the next call tries again. */
   function uploadOnce(photo: PickedImage) {
-    if (upload.current?.image === photo) return upload.current.request
-    const entry: NonNullable<typeof upload.current> = {
-      image: photo,
+    const existing = uploads.current.get(photo)
+    if (existing) return existing.request
+    const entry: { request: Promise<string>; photoId?: string } = {
       request: uploadMealPhoto(photo.uri).then(
         (photoId) => {
           entry.photoId = photoId
           return photoId
         },
         (cause) => {
-          if (upload.current === entry) upload.current = null
+          if (uploads.current.get(photo) === entry) uploads.current.delete(photo)
           throw cause
         },
       ),
     }
-    upload.current = entry
+    uploads.current.set(photo, entry)
     return entry.request
   }
 
-  function showPhoto(photo: PickedImage) {
-    setImage(photo)
+  /** Shows the chosen photo, or adds it as another angle of the meal. */
+  function showPhoto(photo: PickedImage, asAngle = false) {
+    if (asAngle) {
+      setAngles((current) => [...current, photo].slice(0, MAX_PHOTOS - 1))
+      setAddingAngle(false)
+    } else setImage(photo)
     // Quiet here: Analyze retries and reports a failure.
     void uploadOnce(photo).catch(() => {})
   }
@@ -295,11 +312,12 @@ export function MealCaptureScreen() {
     setError(null)
     // Set before the picker opens, so it is already showing when the picker closes.
     setPending("Loading photo…")
+    const asAngle = addingAngle
     try {
       const picked = await pickImage(false)
       if (!picked || !active.current) return
-      showPhoto(picked)
-      void scanPhotoBarcode(picked.uri)
+      showPhoto(picked, asAngle)
+      if (!asAngle) void scanPhotoBarcode(picked.uri)
     } catch (cause) {
       captureException(cause)
       if (active.current) {
@@ -321,10 +339,11 @@ export function MealCaptureScreen() {
     pickingPhoto.current = true
     setPending("Hold still…")
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+    const asAngle = addingAngle
     try {
       const uri = await camera.takePhoto()
       if (!uri) return
-      if (active.current) showPhoto({ uri })
+      if (active.current) showPhoto({ uri }, asAngle)
     } catch (cause) {
       captureException(cause)
       if (active.current) {
@@ -344,7 +363,7 @@ export function MealCaptureScreen() {
   function enterManually() {
     dismissBarcode()
     if (image) {
-      const photoId = upload.current?.image === image ? upload.current.photoId : undefined
+      const photoId = uploads.current.get(image)?.photoId
       setDraftPhoto(image.uri, { photoId })
     }
     router.push("/meal")
@@ -366,6 +385,7 @@ export function MealCaptureScreen() {
         source,
       } = await analyzeMutation.mutateAsync({
         image,
+        angles,
         ...(description.trim() ? { description: description.trim() } : {}),
       })
       if (!active.current || current !== request.current) return
@@ -376,6 +396,7 @@ export function MealCaptureScreen() {
         item_count: result.length,
         ...(source ? { source } : {}),
         description_provided: Boolean(description.trim()),
+        photo_count: 1 + angles.length,
       })
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
       router.push("/meal")
@@ -395,7 +416,8 @@ export function MealCaptureScreen() {
   }
 
   const cameraGranted = camera.cameraGranted && camera.cameraAvailable && !cameraFailed
-  const live = !image && cameraGranted && Platform.OS !== "web"
+  const capturing = !image || addingAngle
+  const live = capturing && cameraGranted && Platform.OS !== "web"
   const waiting = busy ? "Analyzing your meal…" : pending
 
   return (
@@ -443,14 +465,47 @@ export function MealCaptureScreen() {
           ) : null}
 
           <View style={styles.preview}>
-            {image ? (
-              <Image
-                accessible
-                accessibilityLabel="Selected meal photo"
-                source={{ uri: image.uri }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-              />
+            {image && !addingAngle ? (
+              <>
+                <Image
+                  accessible
+                  accessibilityLabel="Selected meal photo"
+                  source={{ uri: image.uri }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                />
+                {angles.length ? (
+                  <View style={styles.angles}>
+                    {angles.map((angle, index) => (
+                      <Pressable
+                        key={angle.uri}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove photo ${index + 2}`}
+                        disabled={busy}
+                        hitSlop={6}
+                        onPress={() =>
+                          setAngles((current) => current.filter((entry) => entry !== angle))
+                        }
+                        style={styles.angle}
+                      >
+                        <Image
+                          accessible={false}
+                          source={{ uri: angle.uri }}
+                          style={StyleSheet.absoluteFill}
+                          contentFit="cover"
+                        />
+                        <View style={styles.angleRemove}>
+                          <SymbolView
+                            name={{ ios: "xmark", android: "close", web: "close" }}
+                            size={10}
+                            tintColor={ON_DARK}
+                          />
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </>
             ) : live ? (
               <>
                 {camera.preview}
@@ -461,7 +516,11 @@ export function MealCaptureScreen() {
                     <View style={[styles.corner, styles.cornerBL]} />
                     <View style={[styles.corner, styles.cornerBR]} />
                   </View>
-                  <Text style={styles.hint}>Frame your meal or a barcode</Text>
+                  <Text style={styles.hint}>
+                    {addingAngle
+                      ? "Frame the same meal from another side"
+                      : "Frame your meal or a barcode"}
+                  </Text>
                 </View>
                 <CameraAction
                   icon={
@@ -529,7 +588,7 @@ export function MealCaptureScreen() {
             ) : null}
           </View>
 
-          {image ? (
+          {image && !addingAngle ? (
             <View style={styles.review}>
               <TextInput
                 accessibilityLabel="Optional meal description"
@@ -557,6 +616,19 @@ export function MealCaptureScreen() {
                 >
                   <Text style={styles.linkLabel}>Retake</Text>
                 </Pressable>
+                {1 + angles.length < MAX_PHOTOS ? (
+                  <Pressable
+                    accessibilityLabel="Add a photo from another angle"
+                    disabled={busy}
+                    onPress={() => {
+                      setError(null)
+                      setAddingAngle(true)
+                    }}
+                    style={[styles.link, busy && styles.inactive]}
+                  >
+                    <Text style={styles.linkLabel}>Add angle</Text>
+                  </Pressable>
+                ) : null}
                 <Pressable
                   accessibilityLabel="Enter meal manually"
                   onPress={enterManually}
@@ -595,17 +667,27 @@ export function MealCaptureScreen() {
               >
                 <View style={styles.shutter} />
               </Pressable>
-              <CameraAction
-                icon={{
-                  ios: "square.and.pencil",
-                  android: "edit_square",
-                  web: "edit_square",
-                }}
-                label="Enter meal manually"
-                caption="Manual"
-                disabled={Boolean(pending)}
-                onPress={enterManually}
-              />
+              {addingAngle ? (
+                <CameraAction
+                  icon={{ ios: "xmark", android: "close", web: "close" }}
+                  label="Stop adding a photo"
+                  caption="Cancel"
+                  disabled={Boolean(pending)}
+                  onPress={() => setAddingAngle(false)}
+                />
+              ) : (
+                <CameraAction
+                  icon={{
+                    ios: "square.and.pencil",
+                    android: "edit_square",
+                    web: "edit_square",
+                  }}
+                  label="Enter meal manually"
+                  caption="Manual"
+                  disabled={Boolean(pending)}
+                  onPress={enterManually}
+                />
+              )}
             </View>
           )}
         </View>
@@ -750,6 +832,27 @@ const styles = StyleSheet.create({
     color: ON_DARK,
   },
   torch: { position: "absolute", top: 8, right: 8 },
+  angles: { position: "absolute", left: 12, bottom: 12, flexDirection: "row", gap: 8 },
+  angle: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: ON_DARK,
+  },
+  angleRemove: {
+    position: "absolute",
+    top: 3,
+    right: 3,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+  },
   empty: { alignItems: "center", gap: 10, paddingHorizontal: 32 },
   emptyTitle: {
     fontSize: 17,
