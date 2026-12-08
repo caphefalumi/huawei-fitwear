@@ -478,3 +478,61 @@ test("a background upload that fails is retried by Analyze", async () => {
   expect(mockUpload).toHaveBeenCalledTimes(2)
   expect(router.push).toHaveBeenCalledWith("/meal")
 })
+
+test("more angles of the meal are added, removed, capped at three and sent together", async () => {
+  mockMeals(true)
+  mockUpload.mockImplementation(async (uri: string) => `id-${uri.split("/").pop()}`)
+  mockTakePicture
+    .mockResolvedValueOnce("file://top.jpg")
+    .mockResolvedValueOnce("file://side.jpg")
+    .mockResolvedValueOnce("file://front.jpg")
+    .mockResolvedValueOnce("file://back.jpg")
+  jest.mocked(apiRequest).mockResolvedValueOnce({ items: [{ foodName: "Phở" }] })
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  await act(async () => fireEvent.press(screen.getByLabelText("Take meal photo")))
+
+  // Adding an angle opens the camera again and keeps the first photo.
+  await fireEvent.press(screen.getByLabelText("Add a photo from another angle"))
+  expect(screen.getByTestId("meal-capture-camera")).toBeTruthy()
+  expect(screen.getByText("Frame the same meal from another side")).toBeTruthy()
+  await fireEvent.press(screen.getByLabelText("Stop adding a photo"))
+  expect(screen.getByLabelText("Selected meal photo")).toBeTruthy()
+  expect(screen.queryByLabelText("Remove photo 2")).toBeNull()
+
+  for (let added = 0; added < 2; added++) {
+    await fireEvent.press(screen.getByLabelText("Add a photo from another angle"))
+    await act(async () => fireEvent.press(screen.getByLabelText("Take meal photo")))
+  }
+  expect(screen.getByLabelText("Remove photo 3")).toBeTruthy()
+  // Three photos is the most: the link goes away.
+  expect(screen.queryByLabelText("Add a photo from another angle")).toBeNull()
+
+  await fireEvent.press(screen.getByLabelText("Remove photo 2"))
+  expect(screen.queryByLabelText("Remove photo 3")).toBeNull()
+  await fireEvent.press(screen.getByLabelText("Add a photo from another angle"))
+  await act(async () => fireEvent.press(screen.getByLabelText("Take meal photo")))
+
+  await fireEvent.press(screen.getByText("Analyze photo"))
+  await act(async () => {})
+  expect(apiRequest).toHaveBeenCalledWith("/meals/analyze", {
+    method: "POST",
+    body: expect.objectContaining({
+      photoId: "id-top.jpg",
+      morePhotoIds: ["id-front.jpg", "id-back.jpg"],
+    }),
+  })
+  expect(router.push).toHaveBeenCalledWith("/meal")
+})
+
+test("retake clears the extra angles too", async () => {
+  mockMeals(true)
+  mockTakePicture.mockResolvedValueOnce("file://top.jpg").mockResolvedValueOnce("file://side.jpg")
+  const screen = await render(<MealCaptureScreen />, { wrapper: createQueryWrapper() })
+  await act(async () => fireEvent.press(screen.getByLabelText("Take meal photo")))
+  await fireEvent.press(screen.getByLabelText("Add a photo from another angle"))
+  await act(async () => fireEvent.press(screen.getByLabelText("Take meal photo")))
+  expect(screen.getByLabelText("Remove photo 2")).toBeTruthy()
+  await fireEvent.press(screen.getByLabelText("Retake photo"))
+  expect(screen.queryByLabelText("Remove photo 2")).toBeNull()
+  expect(screen.getByTestId("meal-capture-camera")).toBeTruthy()
+})

@@ -28,6 +28,8 @@ const analysisBody = t.Union([
   }),
   t.Object({
     photoId: t.String({ pattern: MEAL_PHOTO_ID }),
+    /** Up to two more photos of the same meal from other angles. */
+    morePhotoIds: t.Optional(t.Array(t.String({ pattern: MEAL_PHOTO_ID }), { maxItems: 2 })),
     description,
     portionVolumeMl: t.Optional(t.Integer({ minimum: 10, maximum: 2000 })),
     developerMode: t.Optional(t.Boolean()),
@@ -202,7 +204,8 @@ async function readDetector(imageUrl: string, portionVolumeMl: number | undefine
 
 /**
  * The detector answers when it is sure of everything it found, otherwise Gemma does.
- * Developer mode shows what the detector said and never asks Gemma.
+ * Developer mode shows what the detector said and never asks Gemma. The detector reads one
+ * photo, so a meal photographed from several angles goes to Gemma, which compares them.
  */
 async function analyzeMealImage(
   imageUrl: string,
@@ -210,14 +213,23 @@ async function analyzeMealImage(
     description,
     portionVolumeMl,
     developerMode,
-  }: { description?: string; portionVolumeMl?: number; developerMode?: boolean },
+    moreImageUrls = [],
+  }: {
+    description?: string
+    portionVolumeMl?: number
+    developerMode?: boolean
+    moreImageUrls?: string[]
+  },
 ) {
   const ai = getAi()
   const detector = getFoodDetector()
   if (developerMode ? !detector : !detector && !ai) throw notConfigured()
 
   try {
-    const result = await readDetector(imageUrl, portionVolumeMl)
+    const result =
+      developerMode || !moreImageUrls.length
+        ? await readDetector(imageUrl, portionVolumeMl)
+        : undefined
     if (result && (developerMode || (result.complete && isConfident(result.detections))))
       return {
         items: result.items,
@@ -233,12 +245,15 @@ async function analyzeMealImage(
   }
 
   if (!ai) throw notConfigured()
-  const message = `Estimate the pictured meal. Food context: ${description ?? "(none)"}${
+  const views = moreImageUrls.length
+    ? `These ${moreImageUrls.length + 1} photos show the same meal from different angles. List each food once, and use every photo to judge what is there and how much.\n`
+    : ""
+  const message = `${views}Estimate the pictured meal. Food context: ${description ?? "(none)"}${
     portionVolumeMl !== undefined
       ? `\nEstimated volume from LiDAR for one central portion: ${portionVolumeMl} mL. Use it as an approximate volume, not a weight. Apply it only if you can identify a single central food matching the portion; ignore it for mixed dishes, multiple plausible foods, or ambiguous scenes. Estimate weight using a density appropriate to the identified food, then estimate its nutrition for that weight.`
       : ""
   }`
-  const text = await readImageWithAi(ai, [imageUrl], mealInstructions, message)
+  const text = await readImageWithAi(ai, [imageUrl, ...moreImageUrls], mealInstructions, message)
   return { ...parseMealAnalysis(text), source: "gemma" as const }
 }
 
@@ -325,13 +340,19 @@ export const mealAnalysis = new Elysia({ prefix: "/meals", detail: { tags: ["Mea
     "/analyze",
     async ({ user, body }) => {
       let imageUrl: string
+      let moreImageUrls: string[] = []
       if ("photoId" in body) {
         imageUrl = await draftMealPhotoDataUrl(user.id, body.photoId)
+        moreImageUrls = await Promise.all(
+          (body.morePhotoIds ?? []).map((photoId: string) =>
+            draftMealPhotoDataUrl(user.id, photoId),
+          ),
+        )
       } else {
         decodeMealImage({ data: body.image, mimeType: body.mimeType })
         imageUrl = `data:${body.mimeType};base64,${body.image}`
       }
-      return analyzeMealImage(imageUrl, body)
+      return analyzeMealImage(imageUrl, { ...body, moreImageUrls })
     },
     {
       auth: true,

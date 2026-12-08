@@ -220,13 +220,13 @@ describe("Persistent feature APIs", () => {
     })
     const owner = (await account()).session.token
     const stranger = (await account("other@fitwear.dev")).session.token
-    const upload = (bytes: string, type: string) => {
+    const upload = (bytes: string, type: string, token = owner) => {
       const form = new FormData()
       form.append("image", new Blob([bytes], { type }), "meal.webp")
       return app.handle(
         new Request("http://localhost/meals/photos", {
           method: "POST",
-          headers: { Authorization: `Bearer ${owner}` },
+          headers: { Authorization: `Bearer ${token}` },
           body: form,
         }),
       )
@@ -306,6 +306,21 @@ describe("Persistent feature APIs", () => {
     const changed = await (await request(`/meals/${bare.id}`, owner, "PATCH", change)).json()
     expect(changed.imageUrl).toBe(`/meals/${bare.id}/photo`)
     expect((await request(changed.imageUrl, owner)).status).toBe(200)
+
+    // More angles of the same meal go to Gemma together.
+    aiOutput = '{"items":[]}'
+    const angle = (await (await upload("another angle", "image/jpeg")).json()).photoId
+    const views = { photoId, morePhotoIds: [angle] }
+    expect((await request("/meals/analyze", owner, "POST", views)).status).toBe(200)
+    const sent = JSON.stringify(aiInputs.at(-1))
+    expect(sent.match(/"type":"image_url"/g)).toHaveLength(2)
+    expect(sent).toContain("These 2 photos show the same meal from different angles")
+    // Another user's photo cannot be added as an angle.
+    const theirs2 = (await (await upload("their photo", "image/jpeg", stranger)).json()).photoId
+    const borrowed = { photoId: theirs2, morePhotoIds: [angle] }
+    expect((await request("/meals/analyze", stranger, "POST", borrowed)).status).toBe(404)
+    const tooMany = { photoId, morePhotoIds: [angle, angle, angle] }
+    expect((await request("/meals/analyze", owner, "POST", tooMany)).status).toBe(422)
   })
 
   it("estimates leftovers from photos and takes them off a meal once", async () => {
