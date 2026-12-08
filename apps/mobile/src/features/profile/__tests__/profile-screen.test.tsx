@@ -88,7 +88,7 @@ const health = {
 beforeEach(() => {
   jest.clearAllMocks()
   useInjuries.setState({ injuries: [] })
-  useDeveloperMode.setState({ enabled: false, features: { testError: false } })
+  useDeveloperMode.setState({ enabled: false, features: { testError: false, coach: false } })
   usePairing.setState({ enabled: false, name: "" })
   useWatchStore.setState({ status: "off", error: null })
   mockUseAuth.mockReturnValue({
