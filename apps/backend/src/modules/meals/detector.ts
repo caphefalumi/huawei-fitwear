@@ -7,6 +7,7 @@ import detectorLabels from "../../../data/detector-labels.json"
 import { foods, getDb } from "../../db"
 import { scalePer100 } from "../../lib/nutrition"
 import type { getFoodDetector } from "../../worker/bindings"
+import { regionalServings } from "../foods/service"
 
 export const MIN_DETECTOR_CONFIDENCE = 0.8
 const TIMEOUT_MS = 5000
@@ -52,7 +53,11 @@ export function isConfident(detections: Detection[]) {
  * One meal item per detection, with one usual portion of the matching food.
  * `complete` is false when a detection has no food in the knowledge base.
  */
-export async function detectedMealItems(detections: Detection[], portionVolumeMl?: number) {
+export async function detectedMealItems(
+  detections: Detection[],
+  portionVolumeMl?: number,
+  region?: string,
+) {
   const ids = [...new Set(detections.flatMap(({ label }) => slugs[label] ?? []))].map(
     (slug) => `kb-${slug}`,
   )
@@ -60,6 +65,7 @@ export async function detectedMealItems(detections: Detection[], portionVolumeMl
     ? await getDb().select().from(foods).where(inArray(foods.id, ids)).all()
     : []
   const byId = new Map(rows.map((food) => [food.id, food]))
+  const servings = await regionalServings(region)
   // A measured volume only says something when there is one thing it can belong to.
   const volume = detections.length === 1 ? portionVolumeMl : undefined
 
@@ -77,7 +83,9 @@ export async function detectedMealItems(detections: Detection[], portionVolumeMl
           : Math.round(volume * (food.densityGMl ?? 1))
     const amount =
       measured ??
-      (servingUnit === "ml" && container ? Number(container) : (food.servingSize ?? 100))
+      (servingUnit === "ml" && container
+        ? Number(container)
+        : (servings.get(food.id) ?? food.servingSize ?? 100))
     return [
       {
         foodName: food.name,

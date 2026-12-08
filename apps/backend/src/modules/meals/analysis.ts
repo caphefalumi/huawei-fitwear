@@ -6,6 +6,7 @@ import { Elysia, status, t, type Static } from "elysia"
 import { consumeTokenBucket } from "../../lib/token-bucket"
 import { getAi, getFoodDetector, getKv } from "../../worker/bindings"
 import { authGuard } from "../auth/service"
+import { REGION } from "../foods/service"
 import { detectedMealItems, detectFoods, isConfident } from "./detector"
 import { leftoversInstructions, leftoversMessage, parseLeftovers } from "./leftovers"
 import {
@@ -19,11 +20,14 @@ import {
 import { Meals } from "./service"
 
 const description = t.Optional(t.String({ maxLength: 2000 }))
+/** The phone's country: portions differ between countries, as does a plate of cơm tấm. */
+const region = t.Optional(t.String({ pattern: REGION }))
 const analysisBody = t.Union([
   t.Object({
     image: t.String({ minLength: 16, maxLength: 8_000_000, pattern: "^[A-Za-z0-9+/]+={0,2}$" }),
     mimeType: t.Literal("image/webp"),
     description,
+    region,
     developerMode: t.Optional(t.Boolean()),
   }),
   t.Object({
@@ -31,6 +35,7 @@ const analysisBody = t.Union([
     /** Up to two more photos of the same meal from other angles. */
     morePhotoIds: t.Optional(t.Array(t.String({ pattern: MEAL_PHOTO_ID }), { maxItems: 2 })),
     description,
+    region,
     portionVolumeMl: t.Optional(t.Integer({ minimum: 10, maximum: 2000 })),
     developerMode: t.Optional(t.Boolean()),
   }),
@@ -194,12 +199,25 @@ const notConfigured = () =>
     message: "Cloud image analysis is not configured. Manual food entry is available.",
   })
 
-async function readDetector(imageUrl: string, portionVolumeMl: number | undefined) {
+async function readDetector(
+  imageUrl: string,
+  portionVolumeMl: number | undefined,
+  region: string | undefined,
+) {
   const detector = getFoodDetector()
   if (!detector) return undefined
   const image = Buffer.from(imageUrl.slice(imageUrl.indexOf(",") + 1), "base64")
   const detections = await detectFoods(detector, new Uint8Array(image))
-  return { detections, ...(await detectedMealItems(detections, portionVolumeMl)) }
+  return { detections, ...(await detectedMealItems(detections, portionVolumeMl, region)) }
+}
+
+/** "the United States" style names help Gemma more than a code; the code is the fallback. */
+function countryName(code: string) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code
+  } catch {
+    return code
+  }
 }
 
 /**
@@ -214,11 +232,13 @@ async function analyzeMealImage(
     portionVolumeMl,
     developerMode,
     moreImageUrls = [],
+    region,
   }: {
     description?: string
     portionVolumeMl?: number
     developerMode?: boolean
     moreImageUrls?: string[]
+    region?: string
   },
 ) {
   const ai = getAi()
@@ -228,7 +248,7 @@ async function analyzeMealImage(
   try {
     const result =
       developerMode || !moreImageUrls.length
-        ? await readDetector(imageUrl, portionVolumeMl)
+        ? await readDetector(imageUrl, portionVolumeMl, region)
         : undefined
     if (result && (developerMode || (result.complete && isConfident(result.detections))))
       return {
@@ -251,6 +271,10 @@ async function analyzeMealImage(
   const message = `${views}Estimate the pictured meal. Food context: ${description ?? "(none)"}${
     portionVolumeMl !== undefined
       ? `\nEstimated volume from LiDAR for one central portion: ${portionVolumeMl} mL. Use it as an approximate volume, not a weight. Apply it only if you can identify a single central food matching the portion; ignore it for mixed dishes, multiple plausible foods, or ambiguous scenes. Estimate weight using a density appropriate to the identified food, then estimate its nutrition for that weight.`
+      : ""
+  }${
+    region
+      ? `\nThe meal was photographed in ${countryName(region)}. Where the photo leaves a portion unclear, assume the size it is usually served there.`
       : ""
   }`
   const text = await readImageWithAi(ai, [imageUrl, ...moreImageUrls], mealInstructions, message)

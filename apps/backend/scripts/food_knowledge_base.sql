@@ -611,3 +611,9 @@ INSERT INTO `foods` (`id`,`name`,`servingUnit`,`glyph`,`caloriesPer100`,`protein
 ('kb-pepsi','Pepsi','ml','droplet',44.72,0,11.44,0,'pepsi|pepsi',389,1.04,'https://food-media.tm-project.id.vn/pepsi-26ec71e5f8.webp','Photo: osde8info, CC BY-SA 2.0'),
 ('kb-fanta','Fanta','ml','droplet',46.8,0,11.44,0,'fanta|fanta orange soda',375,1.04,'https://food-media.tm-project.id.vn/fanta-c5f101421b.webp','Photo: alvazer, CC BY 2.0')
 ON CONFLICT(`id`) DO UPDATE SET `name`=excluded.`name`,`servingUnit`=excluded.`servingUnit`,`glyph`=excluded.`glyph`,`caloriesPer100`=excluded.`caloriesPer100`,`proteinPer100G`=excluded.`proteinPer100G`,`carbsPer100G`=excluded.`carbsPer100G`,`fatPer100G`=excluded.`fatPer100G`,`searchName`=excluded.`searchName`,`servingSize`=excluded.`servingSize`,`densityGMl`=excluded.`densityGMl`,`imageUrl`=excluded.`imageUrl`,`imageCredit`=excluded.`imageCredit`;
+DELETE FROM `food_servings` WHERE `foodId` LIKE 'kb-%';
+INSERT INTO `food_servings` (`foodId`,`region`,`servingSize`) VALUES
+('kb-com_tam','US',600),
+('kb-com_tam','AU',550),
+('kb-com_tam_suon_bi_cha','US',650),
+('kb-com_tam_suon_bi_cha','AU',600);

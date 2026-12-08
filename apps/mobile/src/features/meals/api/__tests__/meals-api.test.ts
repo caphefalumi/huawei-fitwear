@@ -15,6 +15,9 @@ import {
 import { apiRequest } from "@/lib/api/client"
 
 jest.mock("@/lib/api/client", () => ({ apiRequest: jest.fn() }))
+// The phone's country is left out unless a test sets one.
+const mockRegion = jest.fn((): string | undefined => undefined)
+jest.mock("@/lib/locale/region", () => ({ deviceRegion: () => mockRegion() }))
 
 const request = jest.mocked(apiRequest)
 
@@ -82,6 +85,16 @@ test("analyzing a meal posts the photo and returns the detected items", async ()
   expect(request).toHaveBeenCalledWith("/meals/analyze", {
     method: "POST",
     body: { photoId: "photo-1", description: "half portion", portionVolumeMl: 250 },
+  })
+})
+
+test("analysis tells the server the phone's country", async () => {
+  mockRegion.mockReturnValueOnce("AU")
+  request.mockResolvedValueOnce({ items: [] } as never)
+  await analyzeMeal({ photoId: "photo-1" })
+  expect(request).toHaveBeenCalledWith("/meals/analyze", {
+    method: "POST",
+    body: { photoId: "photo-1", region: "AU" },
   })
 })
 

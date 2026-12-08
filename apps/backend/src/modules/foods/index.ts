@@ -2,13 +2,17 @@ import { Elysia, t, type Static } from "elysia"
 
 import { authGuard } from "../auth/service"
 import { lookupPackagedFood } from "./barcode"
-import { Foods } from "./service"
+import { Foods, REGION } from "./service"
 
 const FoodModel = {
   searchQuery: t.Object({
     q: t.Optional(t.String()),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+    /** The phone's country, for servings that differ there. */
+    region: t.Optional(t.String({ pattern: REGION })),
   }),
+
+  regionQuery: t.Object({ region: t.Optional(t.String({ pattern: REGION })) }),
 
   portionQuery: t.Object({
     weightG: t.Numeric({ minimum: 0 }),
@@ -36,8 +40,9 @@ export const foods = new Elysia({
     params: t.Object({ barcode: t.String({ pattern: "^(?:[0-9]{8}|[0-9]{12,14})$" }) }),
     detail: { summary: "Look up packaged food nutrition by barcode in Open Food Facts" },
   })
-  .get("/:foodId", ({ params }) => Foods.byId(params.foodId), {
+  .get("/:foodId", ({ params, query }) => Foods.byId(params.foodId, undefined, query.region), {
     auth: true,
+    query: FoodModel.regionQuery,
     detail: { summary: "Get a single food entry" },
   })
   .get(

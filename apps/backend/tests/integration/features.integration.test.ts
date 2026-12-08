@@ -321,6 +321,12 @@ describe("Persistent feature APIs", () => {
     expect((await request("/meals/analyze", stranger, "POST", borrowed)).status).toBe(404)
     const tooMany = { photoId, morePhotoIds: [angle, angle, angle] }
     expect((await request("/meals/analyze", owner, "POST", tooMany)).status).toBe(422)
+
+    // Gemma is told the country, for portions the photo leaves unclear.
+    expect((await request("/meals/analyze", owner, "POST", { photoId, region: "US" })).status).toBe(
+      200,
+    )
+    expect(JSON.stringify(aiInputs.at(-1))).toContain("The meal was photographed in United States")
   })
 
   it("estimates leftovers from photos and takes them off a meal once", async () => {

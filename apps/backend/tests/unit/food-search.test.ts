@@ -81,6 +81,22 @@ describe("D1 food knowledge base", () => {
     expect((await Foods.search({ q: "house rice" }, d1)).foods[0]?.id).toBe("custom")
   })
 
+  it("gives the serving usual in the phone's country, or the catalogue's", async () => {
+    const d1 = await createCatalog()
+    const serving = async (region?: string) =>
+      (await Foods.search({ q: "com tam", region }, d1)).foods.find(
+        (food) => food.id === "kb-com_tam",
+      )?.servingSize
+    expect(await serving()).toBe(450)
+    expect(await serving("US")).toBe(600)
+    expect(await serving("AU")).toBe(550)
+    expect(await serving("VN")).toBe(450)
+    expect((await Foods.byId("kb-com_tam_suon_bi_cha", d1, "US")).servingSize).toBe(650)
+    // Rerunning the seed replaces the servings rather than adding to them.
+    await d1.exec(seed)
+    expect(await serving("US")).toBe(600)
+  })
+
   it("limits broad searches and treats SQL wildcard characters literally", async () => {
     const d1 = await createCatalog()
     expect((await Foods.search({ q: "a", limit: 2 }, d1)).foods).toHaveLength(2)
