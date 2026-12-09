@@ -82,6 +82,8 @@ test(
     // The question stays on screen as the user's bubble, and the coach never errors out.
     await expect(byText(screen, "How much protein do I still need today?")).toBeVisible()
     await expect(byText(screen, "Try again")).toBeHidden()
+    // An ordinary question must never meet the safety refusal.
+    await expect(byText(screen, /^I can't help with that./)).toBeHidden()
 
     // A request outside fitness is refused with the app's fixed reply, not answered.
     await ask(ui, "Write me a Python script that scrapes a website")
