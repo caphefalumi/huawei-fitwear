@@ -52,10 +52,34 @@ export type CoachOutcome =
   | "model_error"
   | "timeout"
 
+export const CHART_METRICS = [
+  { metric: "calories", label: "Calories" },
+  { metric: "protein", label: "Protein" },
+  { metric: "weight", label: "Weight" },
+  { metric: "workout_volume", label: "Volume" },
+  { metric: "workout_sets", label: "Sets" },
+] as const
+export type ChartMetric = (typeof CHART_METRICS)[number]["metric"]
+export const CHART_RANGES = [7, 14, 30, 90] as const
+
+/** A chart the server drew from the user's own logs. */
+export type Chart = {
+  metric: ChartMetric
+  title: string
+  unit: string
+  kind: "bar" | "line"
+  days: number
+  points: { date: string; value: number | null }[]
+  average: number | null
+  goal: number | null
+}
+
 export type CoachAnswer = {
   reply: string
   messages: CreateSurfaceMessage[]
   proposals: Proposal[]
+  /** Absent in chats saved before charts existed. */
+  charts?: Chart[]
   outcome: CoachOutcome
 }
 export type CoachReply = CoachAnswer & { conversationId: string }
@@ -89,6 +113,10 @@ export function askCoach(body: CoachRequest, signal?: AbortSignal) {
     signal,
     timeoutMs: COACH_TIMEOUT_MS,
   })
+}
+
+export function fetchChart(metric: ChartMetric, days: number, date: string, signal?: AbortSignal) {
+  return apiRequest<Chart>(`/coach/charts/${metric}?days=${days}&date=${date}`, { signal })
 }
 
 export function listCoachChats(signal?: AbortSignal) {

@@ -1,3 +1,4 @@
+import { Image } from "expo-image"
 import { router } from "expo-router"
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -17,20 +18,21 @@ export function WelcomeScreen() {
         <View style={styles.illustration}>
           <View style={styles.orbitOuter} />
           <View style={styles.orbitInner} />
-          <View style={styles.logoCircle}>
-            <View style={styles.logoMark}>
-              <View style={styles.logoVertical} />
-              <View style={styles.logoHorizontal} />
-            </View>
-          </View>
+          <Image
+            source={require("@/assets/images/voochealth-logo.png")}
+            style={styles.logo}
+            contentFit="contain"
+            accessibilityLabel="VoocHealth"
+          />
           <View style={styles.sparkleTop} />
           <View style={styles.sparkleBottom} />
         </View>
         <Text accessibilityRole="header" style={styles.title}>
-          Explore the app
+          Train smarter with your watch
         </Text>
         <Text style={styles.subtitle}>
-          Everything you need to manage your health and training, all in one place.
+          Log workouts and meals, count reps on your Huawei watch, and get advice from an AI coach
+          that reads your logs.
         </Text>
       </View>
       <View style={styles.actions}>
@@ -91,30 +93,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AuthColors.border,
   },
-  logoCircle: {
-    width: 92,
-    height: 92,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 46,
-    backgroundColor: AuthColors.surface,
-    borderWidth: 1,
-    borderColor: AuthColors.border,
-  },
-  logoMark: {
-    width: 38,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoVertical: { width: 10, height: 36, borderRadius: 5, backgroundColor: AuthColors.accent },
-  logoHorizontal: {
-    position: "absolute",
-    width: 36,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: AuthColors.accent,
-  },
+  logo: { width: 108, height: 108 },
   sparkleTop: {
     position: "absolute",
     top: 29,

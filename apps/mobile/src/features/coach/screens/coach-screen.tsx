@@ -33,10 +33,12 @@ import {
   deleteCoachChat,
   fetchCoachChat,
   listCoachChats,
+  type Chart,
   type CoachAnswer,
   type CoachChat,
   type Proposal,
 } from "../api/coach-api"
+import { ChartCard } from "../components/chart-card"
 import { ProposalCard } from "../components/proposal-card"
 import { TypingIndicator } from "../components/typing-indicator"
 
@@ -46,6 +48,7 @@ type Turn = {
   text: string
   surface?: CreateSurfaceMessage
   proposals?: Proposal[]
+  charts?: Chart[]
   /** Added by the chat just now, so it slides in; turns loaded from history appear at once. */
   fresh?: boolean
 }
@@ -91,6 +94,7 @@ const answerTurn = (id: string, answer: CoachAnswer, fresh = false): Turn => ({
   text: answer.reply,
   surface: answer.messages.find((message) => message.createSurface),
   proposals: answer.proposals ?? [],
+  charts: answer.charts ?? [],
 })
 
 function chatTurns(chat: CoachChat): Turn[] {
@@ -363,6 +367,9 @@ export function CoachScreen() {
                   onAction={(action) => void send({ action }, actionBubble(action))}
                 />
               ) : null}
+              {turn.charts?.map((chart) => (
+                <ChartCard key={chart.metric} chart={chart} />
+              ))}
               {turn.proposals?.map((proposal) => (
                 <ProposalCard
                   key={proposal.id}
