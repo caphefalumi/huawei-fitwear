@@ -839,7 +839,7 @@ function ActiveSession({
     if (saving) return
     if (loggedCount) {
       if (!user?.id) {
-        setSaveError("Sign in to save your workout.")
+        setSaveError("Log in to save your workout.")
         return
       }
       setSaving(true)

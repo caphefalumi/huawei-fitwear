@@ -45,7 +45,7 @@ export function apiErrorMessage(
       ? `Could not connect to save ${saveSubject}. Check your connection and try again. Your entries are still here.`
       : `Could not connect to load ${subject}. Check your connection and try again.`
   }
-  if (error.status === 401) return "Your session expired. Sign in again."
+  if (error.status === 401) return "Your session expired. Log in again."
   if (error.status === 403) return "You don't have access to this information."
   if (error.status === 404) return "This item no longer exists."
   if (error.status === 429) return "Too many requests. Wait a moment, then try again."
@@ -74,7 +74,7 @@ const AUTH_ERRORS_BY_STATUS: Record<number, string> = {
   401: "We could not sign you in. Check your email and password and try again.",
   403: "You don't have access to this account.",
   404: "We could not find an account with that information.",
-  409: "This email is already linked to an account. Sign in or use a different email.",
+  409: "This email is already linked to an account. Log in or use a different email.",
   410: "Account deletion has completed. Create a new account to continue.",
   422: "Some information needs attention. Check the fields and try again.",
   429: "Too many requests. Wait a moment, then try again.",
@@ -97,18 +97,18 @@ export function userFacingAuthError(error: unknown): string {
 
 export function userFacingSessionError(error: unknown): string {
   if (!(error instanceof ApiError)) {
-    return "Could not restore your session. Sign in again."
+    return "Could not restore your session. Log in again."
   }
   if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") {
-    return "Could not restore your session. Sign in again when you're back online."
+    return "Could not restore your session. Log in again when you're back online."
   }
   if (error.status === 401) {
-    return "Your session expired. Sign in again."
+    return "Your session expired. Log in again."
   }
   if (error.status >= 500) {
-    return "Something went wrong on our end. Sign in again."
+    return "Something went wrong on our end. Log in again."
   }
-  return "Could not restore your session. Sign in again."
+  return "Could not restore your session. Log in again."
 }
 
 export type PasswordResetPhase = "request" | "verify" | "complete"

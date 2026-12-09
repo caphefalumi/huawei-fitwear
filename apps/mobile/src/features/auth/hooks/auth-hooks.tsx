@@ -321,7 +321,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
             return
           }
           if (previous) {
-            setError("Your session expired. Please sign in again.")
+            setError("Your session expired. Please log in again.")
             await clearSession().catch(() => {
               setError("Session expired, but saved account data could not be removed.")
             })
@@ -334,7 +334,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           cause instanceof ApiError &&
           (cause.status === 401 || cause.status === 403 || cause.code === "INVALID_SESSION")
         ) {
-          setError("Your session expired. Please sign in again.")
+          setError("Your session expired. Please log in again.")
           await clearSession().catch(() => {
             setError("Session expired, but saved account data could not be removed.")
           })
@@ -366,7 +366,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         credential.current = { token, identity }
         if (native && reachable.current === false) {
           if (!showSavedSession()) {
-            setError("Could not restore your session. Sign in again when you're back online.")
+            setError("Could not restore your session. Log in again when you're back online.")
             await clearSavedOfflineData()
           }
           return
@@ -384,7 +384,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const unsubscribe = onSessionExpired(() => {
       if (!active) return
-      setError("Your session expired. Please sign in again.")
+      setError("Your session expired. Please log in again.")
       void clearSession().catch(() => {
         setError("Session expired, but saved account data could not be removed.")
       })
@@ -399,7 +399,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setCloudAvailable(false)
         if (credential.current) {
           if (!showSavedSession()) {
-            setError("Could not restore your session. Sign in again when you're back online.")
+            setError("Could not restore your session. Log in again when you're back online.")
           }
           setLoading(false)
         }
@@ -453,10 +453,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const checkExpiration = () => {
       const remaining = Date.parse(session.expiresAt) - Date.now()
       if (remaining <= 0) {
-        setError("Your session expired. Please sign in again.")
+        setError("Your session expired. Please log in again.")
         void clearSession().catch((cause) => {
           captureException(cause)
-          setError("Could not remove expired saved credentials. Sign in again.")
+          setError("Could not remove expired saved credentials. Log in again.")
         })
       } else {
         clearTimeout(timer)
