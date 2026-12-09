@@ -7,11 +7,13 @@ import ReanimatedSwipeable, {
   SwipeDirection,
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable"
+import Animated, { cubicBezier } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BackHeader, PageHeading, Screen, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { Motion } from "@/theme/motion"
 
 import { CrossIcon, HeartButton, HeartIcon } from "../components/heart-button"
 import { usePlanPreferences } from "../store/plan-preferences.store"
@@ -62,11 +64,7 @@ function ExerciseRow({ exercise, status }: { exercise: CatalogExercise; status: 
       }}
     >
       <Pressable
-        style={[
-          styles.row,
-          status === "liked" && styles.rowLiked,
-          status === "disliked" && styles.rowDisliked,
-        ]}
+        style={styles.rowPress}
         accessibilityLabel={`${exercise.name}${label ? `, ${label}` : ""}`}
         accessibilityHint="Opens the exercise guide"
         accessibilityActions={[
@@ -78,16 +76,39 @@ function ExerciseRow({ exercise, status }: { exercise: CatalogExercise; status: 
         }
         onPress={() => router.push(`/exercise-guide?name=${exercise.key}`)}
       >
-        <View style={styles.rowCopy}>
-          <Text
-            style={[styles.rowTitle, status === "disliked" && styles.rowTitleDisliked]}
-            numberOfLines={1}
-          >
-            {exercise.name}
-          </Text>
-          <Text style={styles.rowSub}>{label ?? exercise.equipment}</Text>
-        </View>
-        <HeartButton liked={status === "liked"} onPress={() => toggleLike(exercise.key)} />
+        <Animated.View
+          style={[
+            styles.row,
+            status === "liked" && styles.rowLiked,
+            status === "disliked" && styles.rowDisliked,
+            // The row's tint follows the heart instead of snapping.
+            {
+              transitionProperty: ["backgroundColor", "borderLeftColor"],
+              transitionDuration: Motion.duration.fast,
+              transitionTimingFunction: cubicBezier(...Motion.curve.out),
+            },
+          ]}
+        >
+          <View style={styles.rowCopy}>
+            <Text
+              style={[styles.rowTitle, status === "disliked" && styles.rowTitleDisliked]}
+              numberOfLines={1}
+            >
+              {exercise.name}
+            </Text>
+            {/* The equipment stays; the choice sits beside it. */}
+            <Text style={styles.rowSub} numberOfLines={1}>
+              {exercise.equipment}
+              {label ? (
+                <Text style={status === "liked" ? styles.rowStatusLiked : styles.rowStatus}>
+                  {"   "}
+                  {label}
+                </Text>
+              ) : null}
+            </Text>
+          </View>
+          <HeartButton liked={status === "liked"} onPress={() => toggleLike(exercise.key)} />
+        </Animated.View>
       </Pressable>
     </ReanimatedSwipeable>
   )
@@ -293,6 +314,17 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 5,
   },
+  rowPress: {
+    borderRadius: 14,
+  },
+  rowStatus: {
+    color: C.textMuted,
+    fontWeight: "600",
+  },
+  rowStatusLiked: {
+    color: C.accent,
+    fontWeight: "600",
+  },
   rowLiked: {
     backgroundColor: C.accentTint,
     borderLeftColor: C.accent,
@@ -314,7 +346,7 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
   rowSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: C.textMuted,
   },
   action: {

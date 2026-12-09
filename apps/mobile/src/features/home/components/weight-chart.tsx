@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   goalPinned: {
     position: "absolute",
     right: 2,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     color: C.accent,
   },
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     paddingVertical: GRID_INSET - 6,
   },
   axisLabel: {
-    fontSize: 9,
+    fontSize: 11,
     color: C.textMuted,
   },
 })

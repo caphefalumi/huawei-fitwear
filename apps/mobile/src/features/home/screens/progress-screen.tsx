@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   dateLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   cardNote: {

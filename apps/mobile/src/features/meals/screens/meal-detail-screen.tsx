@@ -66,18 +66,20 @@ export function MealDetailScreen({ logId, onBack }: { logId?: string; onBack: ()
   }
 
   return (
-    <>
-      {loaded && error ? (
-        <View style={{ padding: 12, backgroundColor: C.background }}>
-          <Text accessibilityRole="alert" style={{ color: C.text }}>
-            Could not refresh this meal. Showing saved data. {error}
-          </Text>
-          <Pressable onPress={() => void detailQuery.refetch()}>
-            <Text style={{ color: C.accent }}>Retry</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      <MealResultScreen log={saved ?? loaded ?? undefined} />
-    </>
+    <MealResultScreen
+      log={saved ?? loaded ?? undefined}
+      notice={
+        loaded && error ? (
+          <View style={{ paddingVertical: 8 }}>
+            <Text accessibilityRole="alert" style={{ color: C.text }}>
+              Could not refresh this meal. Showing saved data. {error}
+            </Text>
+            <Pressable onPress={() => void detailQuery.refetch()}>
+              <Text style={{ color: C.accent }}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null
+      }
+    />
   )
 }

@@ -68,7 +68,7 @@ export function BodyProfileScreen() {
         />
         <MenuRow
           label="Daily activity"
-          value={plan.activity || "Not set"}
+          value={plan.activity ? plan.activity.split(" (")[0] : "Not set"}
           onPress={() => setOpenSheet("activity")}
         />
         <MenuRow label="Goal" value={plan.goal || "Not set"} onPress={() => setOpenSheet("goal")} />

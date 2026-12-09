@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.accent,
   },
   macroNote: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
 })

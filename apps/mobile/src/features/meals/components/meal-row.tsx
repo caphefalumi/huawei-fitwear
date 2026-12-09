@@ -150,11 +150,11 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   itemDetail: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   itemMacros: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
     marginTop: 4,
   },
