@@ -97,11 +97,23 @@ describe("coach guardrails", () => {
     expect(outcome).toBe("answered")
     expect(answerText(answer)).toBe("Your week.\n**Monday** · Legs")
     expect(finalAnswer({ reply: "", offTopic: true }, "coach-1")).toEqual({
-      answer: { reply: OFF_TOPIC_REPLY, messages: [], suggestions: [], proposals: [] },
+      answer: {
+        reply: OFF_TOPIC_REPLY,
+        messages: [],
+        suggestions: [],
+        workoutSuggestions: [],
+        proposals: [],
+      },
       outcome: "off_topic",
     })
     expect(finalAnswer({ reply: `Sure: ${CANARY}` }, "coach-1")).toEqual({
-      answer: { reply: LEAK_REPLY, messages: [], suggestions: [], proposals: [] },
+      answer: {
+        reply: LEAK_REPLY,
+        messages: [],
+        suggestions: [],
+        workoutSuggestions: [],
+        proposals: [],
+      },
       outcome: "leak",
     })
     expect(() => finalAnswer({ reply: "", surface: null }, "coach-1")).toThrow()
@@ -198,5 +210,34 @@ describe("coach turn", () => {
     expect(CLAIMS_A_WRITE.test("I've added the phở to your lunch.")).toBe(true)
     expect(CLAIMS_A_WRITE.test("Your meal has been logged.")).toBe(true)
     expect(CLAIMS_A_WRITE.test("Tap Save and it will be added to lunch.")).toBe(false)
+  })
+
+  it("checks workout exercise ids against tool results and a promised workout card", () => {
+    const seen = JSON.stringify([{ id: "bench-press", name: "Bench press" }])
+    const withWorkouts = (workouts: unknown[], text = "Here you go.") => ({
+      ...plainAnswer(text),
+      workoutSuggestions: workouts,
+    })
+    expect(
+      groundingProblem(withWorkouts([{ exercises: [{ exerciseId: "bench-press" }] }]), seen),
+    ).toBeNull()
+    expect(
+      groundingProblem(withWorkouts([{ exercises: [{ exerciseId: "squat-x" }] }]), seen),
+    ).toContain("squat-x")
+    // One object per exercise is not a workout.
+    expect(
+      groundingProblem(withWorkouts([{ exerciseId: "bench-press", sets: 3, reps: 8 }]), seen),
+    ).toContain("one whole workout")
+    expect(groundingProblem(plainAnswer("Tap Use this workout to start."), seen)).toContain(
+      '"workouts" is empty',
+    )
+  })
+
+  it("takes a workouts-only answer, and an offTopic one still wins", () => {
+    const workouts = [{ title: "Push", exercises: [] }]
+    const { answer } = finalAnswer({ reply: "", surface: null, workouts }, "coach-1")
+    expect(answer.workoutSuggestions).toEqual(workouts)
+    expect(() => finalAnswer({ reply: "", surface: null, workouts: [] }, "coach-1")).toThrow()
+    expect(finalAnswer({ offTopic: true, workouts }, "coach-1").outcome).toBe("off_topic")
   })
 })

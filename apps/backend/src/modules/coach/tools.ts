@@ -160,9 +160,13 @@ export const TOOLS: Record<string, Tool> = {
         limit: 12,
       })
       return exercises.map((exercise) => ({
+        id: exercise.id,
         name: exercise.name,
         muscleGroup: exercise.muscleGroup,
         equipment: exercise.equipment,
+        defaultSets: exercise.defaultSets,
+        defaultReps: exercise.defaultReps,
+        repetitionUnit: exercise.repetitionUnit,
       }))
     },
   },
