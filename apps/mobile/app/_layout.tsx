@@ -13,7 +13,7 @@ import { AnimatedSplashOverlay } from "@/components/animated-icon"
 import { NetworkStatusBanner } from "@/components/feedback/network-status"
 import { ToastHost } from "@/components/feedback/toast"
 import { APP_ROUTES, AuthProvider, useAuth } from "@/features/auth"
-import { HealthProvider } from "@/features/health"
+import { HealthProvider, keepHealthPrefs } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
 import {
@@ -71,6 +71,8 @@ function AppRoot() {
 function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string }>) {
   // Reminder choices belong to the account, like its other settings.
   useEffect(() => keepReminderPrefs(owner), [owner])
+  // As are the heart rate warning and syncing workouts to the phone's health app.
+  useEffect(() => keepHealthPrefs(owner), [owner])
   return (
     <HealthProvider>
       <MealsProvider>

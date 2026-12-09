@@ -409,6 +409,8 @@ export class WatchLink {
       useWatchStore.getState().receive(message.session)
     } else if (message.t === "reps") {
       useWatchStore.setState({ live: message.live })
+    } else if (message.t === "hr") {
+      useWatchStore.getState().receiveHeartRate(message.hr)
     } else if (message.t === "food") {
       this.ack()
       this.saveFood(message.logs)
@@ -531,9 +533,9 @@ export class WatchLink {
   }
 
   private sendPlan() {
-    const { routine, status } = useWatchStore.getState()
+    const { routine, status, hrLimit } = useWatchStore.getState()
     if (!routine || status !== "connected") return
-    const plan = toWirePlan(routine)
+    const plan = toWirePlan(routine, hrLimit)
     const key = planKey(plan)
     if (key === this.sentPlan) return
     this.sentPlan = key

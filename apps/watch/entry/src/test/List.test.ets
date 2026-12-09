@@ -1,4 +1,5 @@
 import crownPagerTest from './CrownPager.test';
+import heartRateTest from './HeartRate.test';
 import localUnitTest from './LocalUnit.test';
 import repCounterTest from './RepCounter.test';
 import secureLinkTest from './SecureLink.test';
@@ -10,4 +11,5 @@ export default function testsuite() {
   repCounterTest();
   secureLinkTest();
   crownPagerTest();
+  heartRateTest();
 }

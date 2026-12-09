@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router"
 import { usePreventRemove } from "expo-router/react-navigation"
 
 import { useAuth } from "@/features/auth"
-import { dateKey, useHealth } from "@/features/health"
+import { dateKey, useHealth, useHealthPrefs, writeWorkoutToDeviceHealth } from "@/features/health"
 import { useInjuries } from "@/features/recovery"
 import { SOURCE, useWatchStore, type SetEntry } from "@/features/watch"
 import { usePairing } from "@/features/watch/pairing.store"
@@ -39,6 +39,7 @@ jest.mock("@/lib/api/client", () => ({
 jest.mock("@/features/health", () => ({
   ...jest.requireActual("@/features/health"),
   useHealth: jest.fn(),
+  writeWorkoutToDeviceHealth: jest.fn(),
 }))
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
@@ -69,6 +70,8 @@ beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(useAuth).mockReturnValue({ user: { id: "user-1" } } as never)
   jest.mocked(writeWorkout).mockResolvedValue({} as never)
+  jest.mocked(writeWorkoutToDeviceHealth).mockResolvedValue()
+  useHealthPrefs.setState({ syncWorkouts: false })
   jest.mocked(useHealth).mockReturnValue({
     sex: "Male",
     weightKg: 70,
@@ -842,4 +845,74 @@ test("asks whether to save a workout the watch brings back", async () => {
   await fireEvent.press(screen.getByText("Save workout"))
   expect(writeWorkout).toHaveBeenCalledTimes(1)
   await close()
+})
+
+test("a saved workout goes to the health app with the watch's heart rate, when sync is on", async () => {
+  const routine = routineOn(planNow(), input)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const screen = await render(
+    <QueryClientProvider client={queryClient}>
+      <SessionScreen />
+    </QueryClientProvider>,
+  )
+  await screen.findByRole("header", { name: routine.exercises[0]!.name })
+  await fireEvent.press(screen.getByLabelText("More reps"))
+  await fireEvent.press(screen.getByText("Done set"))
+  await fireEvent.press(screen.getByText("Finish"))
+  await fireEvent.press(screen.getAllByText("Finish").at(-1)!)
+
+  // Readings for this workout, and some for another, arrive before the save.
+  const saveId = jest.mocked(writeSessionDraft).mock.calls.at(-1)![0].saveId!
+  const at = Date.now()
+  const { receiveHeartRate } = useWatchStore.getState()
+  receiveHeartRate({ id: "other", bpm: [99], at: [at], high: false, limit: 180 })
+  receiveHeartRate({ id: saveId, bpm: [140, 150], at: [at, at + 1000], high: false, limit: 180 })
+  useHealthPrefs.setState({ syncWorkouts: true })
+
+  await fireEvent.press(screen.getByText("Save workout"))
+  // The record keeps the watch's average and highest heart rate, not the other workout's.
+  expect(writeWorkout).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.objectContaining({ avgHeartRateBpm: 145, maxHeartRateBpm: 150 }),
+    }),
+  )
+  expect(writeWorkoutToDeviceHealth).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: saveId,
+      userId: "user-1",
+      title: routine.name,
+      heartRate: [
+        [at, 140],
+        [at + 1000, 150],
+      ],
+    }),
+  )
+  await screen.unmount()
+  queryClient.clear()
+})
+
+test("a workout is not sent to the health app with sync off, nor when the save fails", async () => {
+  const routine = routineOn(planNow(), input)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const screen = await render(
+    <QueryClientProvider client={queryClient}>
+      <SessionScreen />
+    </QueryClientProvider>,
+  )
+  await screen.findByRole("header", { name: routine.exercises[0]!.name })
+  await fireEvent.press(screen.getByText("Done set"))
+  await fireEvent.press(screen.getByText("Finish"))
+  await fireEvent.press(screen.getAllByText("Finish").at(-1)!)
+
+  useHealthPrefs.setState({ syncWorkouts: true })
+  jest.mocked(writeWorkout).mockRejectedValueOnce(new Error("Server error"))
+  await fireEvent.press(screen.getByText("Save workout"))
+  expect(writeWorkoutToDeviceHealth).not.toHaveBeenCalled()
+
+  useHealthPrefs.setState({ syncWorkouts: false })
+  await fireEvent.press(screen.getByText("Save workout"))
+  expect(writeWorkout).toHaveBeenCalledTimes(2)
+  expect(writeWorkoutToDeviceHealth).not.toHaveBeenCalled()
+  await screen.unmount()
+  queryClient.clear()
 })

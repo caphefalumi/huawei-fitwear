@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from "expo-router"
 import { usePreventRemove } from "expo-router/react-navigation"
 import { SymbolView } from "expo-symbols"
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react"
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native"
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 import Animated, {
   Easing,
   FadeIn,
@@ -27,7 +27,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pressable } from "@/components/ui/pressable"
 import { Toggle } from "@/components/ui/toggle"
 import { useAuth } from "@/features/auth"
-import { dateKey } from "@/features/health"
+import {
+  dateKey,
+  heartRateSummary,
+  useHealthPrefs,
+  writeWorkoutToDeviceHealth,
+} from "@/features/health"
 import {
   mergeLogs,
   SOURCE,
@@ -45,6 +50,7 @@ import { EASE_IN_OUT, EASE_OUT } from "@/theme/easing"
 import { Motion } from "@/theme/motion"
 
 import { writeWorkout } from "../api/workout-api"
+import { HeartRateBanner } from "../components/heart-rate-banner"
 import {
   ExerciseProgress,
   ExerciseThumb,
@@ -784,6 +790,35 @@ function ActiveSession({
     return reps > 0 && reps !== item.reps
   })
 
+  /** The watch's readings for this workout, oldest first. */
+  const watchHeartRate = () => {
+    const heartRate = useWatchStore.getState().heartRate
+    return heartRate?.id === saveId ? heartRate.samples : []
+  }
+
+  /**
+   * With "Sync workouts" on, the saved workout and the watch's heart rate during it go to Apple
+   * Health or Health Connect. It runs after the save, so a failure here never loses the workout.
+   */
+  const syncToDeviceHealth = (userId: string) => {
+    if (!useHealthPrefs.getState().syncWorkouts) return
+    void writeWorkoutToDeviceHealth({
+      id: saveId,
+      userId,
+      title: routine.name,
+      startedAt,
+      completedAt: finishedAt ?? Date.now(),
+      heartRate: watchHeartRate(),
+    }).catch((error: unknown) =>
+      showToast({
+        message:
+          error instanceof Error
+            ? `Not synced to ${HEALTH_APP}: ${error.message}`
+            : `Not synced to ${HEALTH_APP}.`,
+      }),
+    )
+  }
+
   const close = async () => {
     if (saving) return
     if (loggedCount) {
@@ -812,12 +847,14 @@ function ActiveSession({
               : []
           })
           .map((entry, index) => ({ ...entry, setIndex: index + 1 }))
+        const pulse = heartRateSummary(watchHeartRate())
         const body = {
           id: saveId,
           sessionTitle: routine.name,
           workoutSplit: routine.name,
           startedAt: new Date(startedAt).toISOString(),
           completedAt: new Date(finishedAt ?? Date.now()).toISOString(),
+          ...(pulse && { avgHeartRateBpm: pulse.average, maxHeartRateBpm: pulse.max }),
           sets,
         }
         const input = { path: "/workouts/completed", method: "POST", body } as const
@@ -835,6 +872,7 @@ function ActiveSession({
       }
       await clearSessionDraft(user.id)
       setSaving(false)
+      syncToDeviceHealth(user.id)
     }
     if (keepReps && changed.length)
       saveRepTargets(
@@ -1295,6 +1333,7 @@ function ActiveSession({
       >
         <ExerciseProgress fills={fills} current={slot.index} />
       </View>
+      <HeartRateBanner sessionId={saveId} now={now} />
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
         {}
         {/* No fade on the first set: it can leave the screen blank while it mounts. */}
@@ -1325,6 +1364,8 @@ function ActiveSession({
     </View>
   )
 }
+
+const HEALTH_APP = Platform.OS === "ios" ? "Apple Health" : "Health Connect"
 
 /** Shape rule: icon buttons and chips are round, text buttons 16, cards 20. */
 const styles = StyleSheet.create({

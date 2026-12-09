@@ -28,6 +28,8 @@ jest.mock("@kingstinct/react-native-healthkit", () => ({
   getMostRecentQuantitySample: jest.fn(),
   queryStatisticsForQuantity: jest.fn(),
   saveWorkoutSample: jest.fn(),
+  authorizationStatusFor: jest.fn(),
+  AuthorizationStatus: { sharingDenied: 1, sharingAuthorized: 2 },
   WorkoutActivityType: { traditionalStrengthTraining: 50 },
 }))
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(healthConnect.initialize).mockResolvedValue(true)
   jest.mocked(healthKit.isHealthDataAvailable).mockReturnValue(true)
+  jest.mocked(healthKit.authorizationStatusFor).mockReturnValue(2 as never)
 })
 
 afterAll(() => {

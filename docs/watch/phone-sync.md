@@ -38,14 +38,16 @@ unchanged.
 | `hello`   | phone | Every second after connecting until the watch answers, then as a heartbeat. |
 | `welcome` | watch | In reply to `hello`: its public key, then accepted, waiting for the wearer or refused. Also on unpairing. |
 | `key`     | phone | Once, after the watch's first welcome: the phone's public key. |
-| `plan`    | phone | When the routine changes. Skipped if the watch holds it.  |
+| `plan`    | phone | When the routine or the heart rate limit changes. Skipped if the watch holds it. |
 | `session` | both  | On every change to the workout.                           |
 | `reps`    | both  | Watch: on every counted or edited rep during a set. Phone: on each hand edit of the count. |
 | `day`     | phone | When today's meals or targets change.                     |
 | `food`    | watch | Quick logs past their 2 s undo window.                    |
+| `hr`      | watch | During a workout: heart rate readings every 5 s, and at once when the high heart rate warning starts or ends. Not acked. |
 | `ack`     | both  | For each plan, session, day and food message.             |
 
-How the two apps agree on a set's count is in [Rep counts](#rep-counts).
+How the two apps agree on a set's count is in [Rep counts](#rep-counts). The heart rate and its
+warning are in [Workouts in Apple Health and Health Connect](../mobile/health-sync.md).
 
 Every message is a protobuf `Envelope` with one field set, `hello` and `welcome` included. Both
 apps encode and decode it with protobuf.js and code generated from the schema: `protobufjs` 7 on

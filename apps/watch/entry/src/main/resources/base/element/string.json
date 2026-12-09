@@ -23,6 +23,10 @@
     {
       "name": "gyroscope_permission_reason",
       "value": "Used to read gyroscope samples on the watch"
+    },
+    {
+      "name": "heart_rate_permission_reason",
+      "value": "Used to warn you when your heart rate stays too high in a workout, and to save it with the workout"
     }
   ]
 }

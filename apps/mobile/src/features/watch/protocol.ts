@@ -34,7 +34,29 @@ export type PlanExercise = {
   superset: string
 }
 
-export type WirePlan = { name: string; minutes: number; exercises: PlanExercise[] }
+export type WirePlan = {
+  name: string
+  minutes: number
+  exercises: PlanExercise[]
+  /** The heart rate the watch warns at, in bpm; left out for no warning. */
+  hrLimit?: number
+}
+
+/** Heart rates a wrist sensor can really read; anything else is a bad reading. */
+export const MIN_BPM = 25
+export const MAX_BPM = 250
+/** Readings in one heart rate message: the watch sends about every five seconds. */
+export const MAX_HR_READINGS = 120
+
+/** The wearer's heart rate from the watch: readings since the last message, oldest first. */
+export type WireHeartRate = {
+  id: string
+  bpm: number[]
+  at: number[]
+  /** The watch is warning the wearer that their heart rate has stayed above `limit`. */
+  high: boolean
+  limit: number
+}
 
 /**
  * Where a finished set's count came from; the higher one wins a merge. `SHOWN` is a count nobody
@@ -131,6 +153,8 @@ export type SyncMessage =
   /** Favorites are left out while they are unchanged. */
   | { t: "day"; day: WireDay | Omit<WireDay, "favorites"> }
   | { t: "food"; logs: WireFoodLog[] }
+  /** The watch's heart rate readings during a workout, and whether it is warning the wearer. */
+  | { t: "hr"; hr: WireHeartRate }
   /** The message with this frame ID arrived and was valid. */
   | { t: "ack"; id: number }
 
@@ -194,7 +218,7 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
         },
       }
     case "plan": {
-      const { name, minutes, exercises } = message.plan
+      const { name, minutes, exercises, hrLimit } = message.plan
       const rows = exercises.map(({ reps, unit, rest, ...item }) => ({
         ...item,
         target: reps,
@@ -202,7 +226,9 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
           unit === "seconds" ? ExerciseUnit.EXERCISE_UNIT_SECONDS : ExerciseUnit.EXERCISE_UNIT_REPS,
         restSeconds: rest,
       }))
-      return { plan: { key: message.key, name, minutes, exercises: rows } }
+      return {
+        plan: { key: message.key, name, minutes, exercises: rows, heartRateLimitBpm: hrLimit },
+      }
     }
     case "session": {
       const session = message.session
@@ -265,6 +291,10 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope {
         loggedAtMs: at,
       }))
       return { foodLogBatch: { logs } }
+    }
+    case "hr": {
+      const { id, bpm, at, high, limit } = message.hr
+      return { heartRate: { sessionId: id, bpm, atMs: at, high, limitBpm: limit } }
     }
     case "ack":
       return { ack: { frameId: message.id } }
@@ -332,6 +362,12 @@ function fromProto(bytes: string): SyncMessage | undefined {
       at: log.loggedAtMs as number,
     }))
     return { t: "food", logs }
+  }
+  const heart = envelope.heartRate as voochealth.watch.v1.HeartRate | null
+  if (heart) {
+    const { sessionId, bpm, atMs, high, limitBpm } = heart
+    const hr = { id: sessionId, bpm: [...bpm], at: atMs.map(Number), high, limit: limitBpm }
+    return { t: "hr", hr }
   }
   const ack = envelope.ack as voochealth.watch.v1.Ack | null
   return ack ? { t: "ack", id: ack.frameId } : undefined
@@ -449,6 +485,19 @@ const isLive = (live: LiveReps | undefined) =>
   isCount(live.edits, 1_000_000) &&
   typeof live.manual === "boolean"
 
+const isHeartRate = (hr: WireHeartRate | undefined) =>
+  !!hr &&
+  isText(hr.id, 64) &&
+  hr.id !== "" &&
+  Array.isArray(hr.bpm) &&
+  Array.isArray(hr.at) &&
+  hr.bpm.length === hr.at.length &&
+  hr.bpm.length <= MAX_HR_READINGS &&
+  hr.bpm.every((bpm) => Number.isInteger(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM) &&
+  hr.at.every((at) => Number.isFinite(at) && at > 0) &&
+  typeof hr.high === "boolean" &&
+  isCount(hr.limit, MAX_BPM)
+
 const isFoodLog = (log: WireFoodLog | undefined) =>
   !!log &&
   isText(log.id, 64) &&
@@ -483,6 +532,7 @@ function readMessage(bytes: string): SyncMessage | undefined {
   if (message?.t === "session") return isSession(message.session) ? message : undefined
   if (message?.t === "reps") return isLive(message.live) ? message : undefined
   if (message?.t === "ack") return isCount(message.id, 999) ? message : undefined
+  if (message?.t === "hr") return isHeartRate(message.hr) ? message : undefined
   if (message?.t === "food") {
     return message.logs.length <= MAX_FOOD_LOGS && message.logs.every(isFoodLog)
       ? message
