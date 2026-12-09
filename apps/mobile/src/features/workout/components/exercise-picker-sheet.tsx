@@ -7,6 +7,7 @@ import { Sheet } from "@/components/ui/sheet"
 import { Palette as C } from "@/theme"
 
 import { CATALOG, type CatalogExercise, type MuscleGroup } from "../utils/catalog"
+import { searchExercises } from "../utils/exercise-search"
 import { EQUIPMENT_LABELS, MUSCLE_GROUPS } from "../utils/muscle-groups"
 
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
@@ -32,11 +33,8 @@ export function ExercisePickerSheet({
     setPicked([])
   }, [visible])
 
-  const search = fold(query.trim())
-  const results = CATALOG.filter(
-    (exercise) =>
-      (group === null || exercise.group === group) &&
-      (!search || fold(exercise.name).includes(search)),
+  const results = searchExercises(query).filter(
+    (exercise) => group === null || exercise.group === group,
   )
   const toggle = (key: string) =>
     setPicked((current) =>
