@@ -99,6 +99,14 @@ beforeEach(() => {
   jest.mocked(readSessionDraft).mockResolvedValue(null)
 })
 
+/** Done set needs at least one rep, so a set still at 0 gets one first. */
+async function logSet(view: Awaited<ReturnType<typeof render>>) {
+  const button = await view.findByRole("button", { name: "Done set" })
+  if (button.props.accessibilityState?.disabled)
+    await fireEvent.press(view.queryByLabelText("More reps") ?? view.getByLabelText("More seconds"))
+  await fireEvent.press(view.getByText("Done set"))
+}
+
 afterEach(() => jest.useRealTimers())
 
 test("native removal prompts before discarding logged sets", async () => {
@@ -108,7 +116,7 @@ test("native removal prompts before discarding logged sets", async () => {
       <SessionScreen />
     </QueryClientProvider>,
   )
-  await fireEvent.press(await screen.findByText("Done set"))
+  await logSet(screen)
   const [blocked, onRemove] = jest.mocked(usePreventRemove).mock.lastCall!
   expect(blocked).toBe(true)
   const repeat = jest.fn()
@@ -174,7 +182,7 @@ test("runs set by set with rest, then sums up and keeps the new reps", async () 
   expect(screen.getByText(new RegExp(`^Set 1 of ${first.sets}`))).toBeTruthy()
   for (let rep = 0; rep < first.reps + 1; rep++)
     await fireEvent.press(screen.getByLabelText("More reps"))
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
 
   expect(screen.getByLabelText("Rest, 1:45 left")).toBeTruthy()
   await fireEvent.press(screen.getByLabelText("Add 15 seconds"))
@@ -187,7 +195,7 @@ test("runs set by set with rest, then sums up and keeps the new reps", async () 
 
   for (let guard = 0; guard < 40 && !screen.queryByText("Great work!"); guard++) {
     if (screen.queryByText("Skip rest")) await fireEvent.press(screen.getByText("Skip rest"))
-    else await fireEvent.press(screen.getByText("Done set"))
+    else await logSet(screen)
   }
 
   expect(screen.getByText("Great work!")).toBeTruthy()
@@ -216,9 +224,12 @@ test("runs set by set with rest, then sums up and keeps the new reps", async () 
       }),
     }),
   )
-  expect(usePlanPreferences.getState().repTargets).toEqual({
-    [repTargetKey(routine.name, first.key)]: first.reps + 1,
-  })
+  // Later sets logged 1 rep, so the target drops, but by no more than 2 in one workout.
+  expect(usePlanPreferences.getState().repTargets).toEqual(
+    expect.objectContaining({
+      [repTargetKey(routine.name, first.key)]: first.reps - 2,
+    }),
+  )
   expect(useWorkoutLog.getState().finished).toEqual([
     { date: dateKey(planNow()), routine: routine.name },
   ])
@@ -234,17 +245,17 @@ test("asks before finishing with sets left, and sums up only what was trained", 
     </QueryClientProvider>,
   )
   await screen.findByRole("header", { name: routine.exercises[0]!.name })
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
 
   await fireEvent.press(screen.getByText("Finish"))
   expect(screen.getByText("Finish workout?")).toBeTruthy()
   await fireEvent.press(screen.getByText("Keep going"))
   expect(screen.queryByText("Finish workout?")).toBeNull()
-  expect(screen.queryByText("Great work!")).toBeNull()
+  expect(screen.queryByText("Workout saved")).toBeNull()
 
   await fireEvent.press(screen.getByText("Finish"))
   await fireEvent.press(screen.getAllByText("Finish").at(-1)!)
-  expect(screen.getByText("Great work!")).toBeTruthy()
+  expect(screen.getByText("Workout saved")).toBeTruthy()
   expect(
     screen.getByText(`You trained 1 of ${routine.exercises.length} exercises in ${routine.name}.`),
   ).toBeTruthy()
@@ -263,7 +274,7 @@ test("autosaves progress after each set without leaving", async () => {
   await screen.findByRole("header", { name: routine.exercises[0]!.name })
   expect(writeSessionDraft).toHaveBeenLastCalledWith(expect.objectContaining({ position: 0 }))
 
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   expect(writeSessionDraft).toHaveBeenLastCalledWith(
     expect.objectContaining({
       position: 1,
@@ -310,7 +321,7 @@ test("restores the in-progress set after an exit", async () => {
     </QueryClientProvider>,
   )
   await screen.findByRole("header", { name: first.name })
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   await fireEvent.press(screen.getByText("Skip rest"))
   await fireEvent.press(screen.getByLabelText("More reps"))
   // Whatever the last autosave wrote is what a relaunch would read back.
@@ -450,13 +461,13 @@ test("logs only the reps done, and starts a new cycle at 0", async () => {
   const screen = await render(view())
   await screen.findByRole("header", { name: routine.exercises[0]!.name })
   expect(screen.getByLabelText("0 reps")).toBeTruthy()
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   await fireEvent.press(screen.getByText("Skip rest"))
   expect(screen.getByLabelText("0 reps")).toBeTruthy()
   for (let rep = 0; rep < 12; rep++) await fireEvent.press(screen.getByLabelText("More reps"))
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   const saved = jest.mocked(writeSessionDraft).mock.calls.at(-1)![0]
-  expect(saved.logged[0]!.slice(0, 2).map((set) => set?.reps)).toEqual([0, 12])
+  expect(saved.logged[0]!.slice(0, 2).map((set) => set?.reps)).toEqual([1, 12])
   await screen.unmount()
 
   jest.mocked(readSessionDraft).mockResolvedValue(saved)
@@ -481,7 +492,7 @@ test("resumes an unsaved summary with the same save ID, then clears the draft", 
 
   for (let guard = 0; guard < 40 && !screen.queryByText("Great work!"); guard++) {
     if (screen.queryByText("Skip rest")) await fireEvent.press(screen.getByText("Skip rest"))
-    else await fireEvent.press(screen.getByText("Done set"))
+    else await logSet(screen)
   }
   expect(screen.getByText("Great work!")).toBeTruthy()
   const saved = jest.mocked(writeSessionDraft).mock.calls.at(-1)![0]
@@ -758,7 +769,7 @@ test("follows the reps the watch counts, and keeps a count changed here", async 
   await act(async () => useWatchStore.setState({ live: { ...live, pos: 3, reps: 9, counted: 9 } }))
   expect(screen.getByLabelText("7 reps")).toBeTruthy()
 
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   expect(useWatchStore.getState().session!.log).toEqual([
     [0, 0, 7, SOURCE.SHOWN, expect.any(Number)],
   ])
@@ -794,7 +805,7 @@ test("takes a count changed on the watch, and the latest edit on either device w
   )
   expect(screen.getByLabelText("10 reps")).toBeTruthy()
 
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   expect(useWatchStore.getState().session!.log).toEqual([
     [0, 0, 10, SOURCE.HAND, expect.any(Number)],
   ])
@@ -832,7 +843,7 @@ test("warns when the watch drops during a workout", async () => {
 
 test("asks whether to save a workout the watch brings back", async () => {
   const { screen, close } = await openWatchWorkout()
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   expect(screen.queryByText("Save watch workout?")).toBeNull()
 
   await act(async () => useWatchStore.setState({ recovered: "from-watch" }))
@@ -860,7 +871,7 @@ test("a saved workout goes to the health app with the watch's heart rate, when s
   )
   await screen.findByRole("header", { name: routine.exercises[0]!.name })
   await fireEvent.press(screen.getByLabelText("More reps"))
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   await fireEvent.press(screen.getByText("Finish"))
   await fireEvent.press(screen.getAllByText("Finish").at(-1)!)
 
@@ -905,7 +916,7 @@ test("a workout is not sent to the health app with sync off, nor when the save f
     </QueryClientProvider>,
   )
   await screen.findByRole("header", { name: routine.exercises[0]!.name })
-  await fireEvent.press(screen.getByText("Done set"))
+  await logSet(screen)
   await fireEvent.press(screen.getByText("Finish"))
   await fireEvent.press(screen.getAllByText("Finish").at(-1)!)
 

@@ -58,6 +58,29 @@ export type PlanInput = {
 
 export const repTargetKey = (routine: string, exercise: string) => `${routine}|${exercise}`
 
+/** How far one workout may move a target, and how far below the catalog default it may go. */
+const TARGET_STEP = { reps: 2, seconds: 10 }
+const TARGET_FLOOR = { reps: 4, seconds: 15 }
+
+/**
+ * The next target for an exercise from the reps logged at it: their average, moved at most one
+ * step from the current target and never far below the catalog default, so one bad set cannot
+ * turn a 3x10 into a 3x1.
+ */
+export function nextRepTarget(
+  current: number,
+  logged: number[],
+  catalogReps: number,
+  unit: "reps" | "seconds" = "reps",
+) {
+  const reps = logged.filter((value) => value > 0)
+  if (!reps.length) return current
+  const average = Math.round(reps.reduce((sum, value) => sum + value, 0) / reps.length)
+  const step = TARGET_STEP[unit]
+  const floor = Math.max(1, catalogReps - TARGET_FLOOR[unit])
+  return Math.max(floor, Math.min(current + step, Math.max(current - step, average)))
+}
+
 /** One template slot: the first liked option wins, else the first; beginners get `beginner`. */
 type Slot = { options: string[]; beginner?: string }
 const slot = (options: string | string[], beginner?: string): Slot => ({
