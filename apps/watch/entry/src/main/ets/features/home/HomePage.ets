@@ -528,8 +528,7 @@ struct HomePage {
 
   /** Reads the heart rate only while a workout is under way in the app. */
   private syncHeartRate(now: number): void {
-    const wanted =
-      this.consented && this.session.status === WorkoutStatus.ACTIVE && !this.exited;
+    const wanted = this.consented && this.session.status === WorkoutStatus.ACTIVE && !this.exited;
     if (!wanted) {
       if (this.heartRate.isRunning()) {
         this.heartRate.stop();
@@ -728,11 +727,11 @@ struct HomePage {
       Text('Heart rate high')
         .fontSize(Type.CAPTION)
         .fontWeight(FontWeight.Bold)
-        .fontColor(Palette.ON_ACCENT);
+        .fontColor(Palette.ON_ACCENT)
       Text(`${this.hrBpm} bpm · slow down`)
         .fontSize(Type.CAPTION)
         .fontColor(Palette.ON_ACCENT)
-        .fontFeature(TABULAR);
+        .fontFeature(TABULAR)
     }
     .padding({ left: 14, right: 14, top: 6, bottom: 6 })
     .margin({ top: 18 })
