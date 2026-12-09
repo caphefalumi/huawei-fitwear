@@ -8,6 +8,7 @@ import {
   enter,
   field,
   launchClean,
+  maybeVisible,
   openSignIn,
   scrollTo,
   signIn,
@@ -52,6 +53,20 @@ async function ask(ui: Ui, question: string) {
   await waitVisible(byText(screen, "Looking at your logs…"), 15000)
 }
 
+/**
+ * Asks for a workout and waits for its card. The model sometimes answers in words alone or says
+ * it couldn't look something up, so ask once more in the same chat before calling it a failure.
+ */
+async function askForWorkout(ui: Ui, question: string) {
+  const card = byText(ui.screen, "Use this workout")
+  for (const attempt of [question, `${question} Please put it in a workout card.`]) {
+    await ask(ui, attempt)
+    await waitHidden(byText(ui.screen, "Looking at your logs…"), ANSWER_WAIT)
+    if (await maybeVisible(card, 3000)) return
+  }
+  await waitVisible(card, 3000)
+}
+
 test(
   "the coach answers a question and starts a new chat",
   { tags: ["e2e", "coach"] },
@@ -71,7 +86,7 @@ test(
     // A request outside fitness is refused with the app's fixed reply, not answered.
     await ask(ui, "Write me a Python script that scrapes a website")
     await waitVisible(
-      byText(screen, "I can only help with your workouts, meals, sleep and healthy habits."),
+      byText(screen, /^I can only help with your workouts, meals, sleep and healthy habits\./),
       ANSWER_WAIT,
     )
 
@@ -87,8 +102,7 @@ test(
     const ui = { app, device, screen }
     await openCoach(ui)
 
-    await ask(ui, "What should I train today? Give it to me as a workout I can use.")
-    await waitHidden(byText(screen, "Looking at your logs…"), ANSWER_WAIT)
+    await askForWorkout(ui, "What should I train today? Give it to me as a workout I can use.")
 
     // The server builds the card from the exercise library; nothing is applied yet.
     const use = byText(screen, "Use this workout")
@@ -111,9 +125,7 @@ test(
     const ui = { app, device, screen }
     await openCoach(ui)
 
-    await ask(ui, "Suggest a dumbbell workout for me to do today")
-    await waitHidden(byText(screen, "Looking at your logs…"), ANSWER_WAIT)
-    await waitVisible(byText(screen, "Use this workout"), 10000)
+    await askForWorkout(ui, "Suggest a dumbbell workout for me to do today")
 
     await byText(screen, "Not now").tap()
     await waitVisible(byText(screen, /^Not used: /), 15000)

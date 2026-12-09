@@ -36,17 +36,24 @@ async function openThirdPartyServices(ui: Ui) {
 const toggle = (screen: Screen, name: string) => screen.getByRole("switch", name, { visible: true })
 
 /**
- * Turns a sync switch on and, if Android shows its permission screen, leaves it without allowing.
- * Returns whether the screen appeared; some emulator images have no Health Connect to ask.
+ * Leaves Android's Health Connect screens without allowing anything. A fresh emulator shows its
+ * onboarding ("Get Started", with Go back) before the permission screen (with Don't allow), so
+ * keep backing out of whichever shows until neither does. Returns whether any screen appeared;
+ * some emulator images have no Health Connect to ask.
  */
+async function refuseHealthConnect({ screen }: Pick<Ui, "screen">) {
+  const refuse = screen.getByRole("button", /^(Go back|Don't allow)$/, { visible: true }).first()
+  let appeared = false
+  while (await maybeVisible(refuse, appeared ? 4000 : 10000)) {
+    appeared = true
+    await tapAcrossModal(refuse)
+  }
+  return appeared
+}
+
 async function tryTurningOn(ui: Ui, name: string) {
   await toggle(ui.screen, name).tap()
-  const asked = await maybeVisible(
-    ui.screen.getByText(/Allow|Don't allow|Health Connect permissions/i, { visible: true }).first(),
-    8000,
-  )
-  if (asked) await ui.device.back()
-  return asked
+  return refuseHealthConnect(ui)
 }
 
 test(
@@ -107,8 +114,7 @@ test(
 
     await byText(screen, "Read latest weight").tap()
     // Either Android asks first (leave it without allowing), or there is nothing to read.
-    if (await maybeVisible(screen.getByText(/Don't allow|Allow/, { visible: true }).first(), 8000))
-      await device.back()
+    await refuseHealthConnect({ screen })
     await waitVisible(byText(screen, /No data available or access was not granted|kg ·/), 20000)
   },
 )
