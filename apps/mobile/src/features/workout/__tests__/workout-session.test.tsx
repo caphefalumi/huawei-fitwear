@@ -848,6 +848,9 @@ test("asks whether to save a workout the watch brings back", async () => {
 })
 
 test("a saved workout goes to the health app with the watch's heart rate, when sync is on", async () => {
+  jest.mocked(useAuth).mockReturnValue({
+    user: { id: "user-1", currentWeightKg: 80, birthDate: "1996-01-01", gender: "male" },
+  } as never)
   const routine = routineOn(planNow(), input)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const screen = await render(
@@ -881,6 +884,8 @@ test("a saved workout goes to the health app with the watch's heart rate, when s
       id: saveId,
       userId: "user-1",
       title: routine.name,
+      // Worked out from the weight, age and sex in the profile, and the readings.
+      activeKcal: expect.any(Number),
       heartRate: [
         [at, 140],
         [at + 1000, 150],

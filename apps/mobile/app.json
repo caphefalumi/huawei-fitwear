@@ -17,7 +17,9 @@
         "android.permission.health.READ_HEART_RATE",
         "android.permission.health.READ_STEPS",
         "android.permission.health.WRITE_EXERCISE",
-        "android.permission.health.WRITE_HEART_RATE"
+        "android.permission.health.WRITE_HEART_RATE",
+        "android.permission.health.WRITE_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.WRITE_NUTRITION"
       ],
       "package": "com.voochealth.mobile",
       "adaptiveIcon": {
@@ -40,7 +42,7 @@
         "@kingstinct/react-native-healthkit",
         {
           "NSHealthShareUsageDescription": "Read your weight and heart rate when you request them, and your steps for your daily streak.",
-          "NSHealthUpdateUsageDescription": "Save your finished workouts, and your watch's heart rate during them, when you turn on workout sync or share a workout.",
+          "NSHealthUpdateUsageDescription": "Save your finished workouts, with your watch's heart rate and the energy they used, and the calories and macros of meals you log, when you turn on workout or meal sync or share a workout.",
           "background": false
         }
       ],

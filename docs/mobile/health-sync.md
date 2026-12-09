@@ -14,8 +14,8 @@ default, and turning it on asks for write access once:
 
 | Platform | Asks to write | Written |
 | --- | --- | --- |
-| Android | `ExerciseSession`, `HeartRate` | One `ExerciseSession` (strength training) and `HeartRate` records of up to 1000 samples each. |
-| iOS | Workouts, heart rate | One `HKWorkout` (traditional strength training), with the heart rate samples attached when heart rate sharing is allowed. |
+| Android | `ExerciseSession`, `HeartRate`, `ActiveCaloriesBurned` | One `ExerciseSession` (strength training), `HeartRate` records of up to 1000 samples each, and one `ActiveCaloriesBurned` record. |
+| iOS | Workouts, heart rate, active energy | One `HKWorkout` (traditional strength training), with the heart rate samples attached and the energy as its total, each when sharing it is allowed. |
 
 - The workout is written after it is saved to VoocHealth, or queued offline, and never holds up
   the save. A failure shows a toast, `Not synced to <app>: <reason>`.
@@ -24,7 +24,62 @@ default, and turning it on asks for write access once:
 - Each workout carries its VoocHealth id (`clientRecordId` on Android, `HKSyncIdentifier` on
   iOS), so writing one twice replaces it instead of adding a copy.
 - Only readings inside the workout's start and end, between 25 and 250 bpm, are written.
+- Someone who turned on workout sync before energy was added keeps their old permissions: turning
+  the setting off and on again asks for the new one. Without it the workout is written as before,
+  with no energy.
 - The setting is kept per account on the device (`health` in saved settings).
+
+## Active energy
+
+The energy is an **estimate**, worked out on the phone from the profile (weight, birth date, sex)
+and the watch's readings:
+
+- Where the readings cover the workout, each second uses the Keytel et al. (2005) equation from
+  heart rate, age, weight and sex (the average of the two for an unknown sex), less the energy
+  the body spends at rest.
+- The rest of the time, and with no readings, it uses the typical rate for strength training, 3.5
+  METs (2024 Compendium of Physical Activities), less rest.
+- With no weight in the profile there is no estimate, and nothing is written for it.
+
+A wrist sensor misreads under load, so the app calls it an estimate wherever it shows it.
+
+## Heart rate summary
+
+When the watch sent at least 30 readings, the workout summary shows a **Heart rate** card:
+average, peak, the estimated active energy, the best recovery, and the time in each of five zones
+(easy, warm-up, aerobic, hard, peak; below 60%, 60, 70, 80 and 90% of the estimated maximum).
+
+- **Best recovery** is the largest fall in heart rate over one minute during the workout, on
+  readings smoothed with a median of five so one bad reading is not a peak. It is shown only
+  when the fall is 5 bpm or more. A fitter heart recovers more between sets.
+- The card is shown here only. It is not saved on the server or written to Health.
+
+## Meals
+
+**Settings › Health › Sync meals** writes the calories, protein, carbs and fat of each logged
+meal to Apple Health or Health Connect. It is off by default, and turning it on asks for write
+access once.
+
+| Platform | Asks to write | Written |
+| --- | --- | --- |
+| Android | `Nutrition` | One record per meal: energy, protein, total carbohydrate, total fat, meal type. |
+| iOS | Dietary energy, protein, carbohydrates, total fat | One sample of each per meal. |
+
+One component, `MealHealthSync`, keeps Health in step with the meal list instead of hooking every
+screen that changes a meal. Each time the list changes, and each time the app comes back to the
+foreground, it compares the list with what it wrote before:
+
+- A new meal, or one whose time, type or nutrition changed, is written again, and replaces the
+  earlier write (the meal's id is the record id on Android and the `HKSyncIdentifier` on iOS).
+- A meal that is gone from the list is taken out of Health. Meals deleted while offline leave once
+  the delete reaches the server and the list updates.
+- Only meals from the last 7 days are written, so turning it on does not copy a whole history
+  into Health. Older ones stay where they are and are forgotten, never deleted, as they age out.
+- Nothing is changed until the meal list has loaded, so a list that failed to load is not taken
+  for an empty one.
+- A write that fails is tried again at the next change and shows one toast, `Not synced to <app>:
+  <reason>`, per launch. Writing never asks for access.
+- The record of what was written is kept per account on the device, with the settings.
 
 ## Heart rate from the watch
 
@@ -75,4 +130,7 @@ from the same commit.
 | 5 | Set the limit 10 bpm above your resting heart rate, then do a hard set. | After about 10 s above it, the watch buzzes and shows the warning, and so does the phone. |
 | 6 | Rest. | Both warnings clear about 10 s after the heart rate is 5 bpm under the limit. |
 | 7 | Repeat 5 with the phone app in the background. | The phone posts a "Heart rate high" notification. |
-| 8 | Turn the warning off on the phone, then repeat 5. | Neither device warns; the heart rate still shows. |
+| 8 | Finish a workout with the watch connected and profile weight set. | The summary shows the Heart rate card; the workout in Health has its energy. |
+| 9 | Turn on **Sync meals**, log a meal, edit its calories, then delete it. | It appears in Health, changes there with the edit, and is gone after the delete. |
+| 10 | Log a meal with no connection, then go online. | It reaches Health once the app has uploaded it. |
+| 11 | Turn the warning off on the phone, then repeat 5. | Neither device warns; the heart rate still shows. |
