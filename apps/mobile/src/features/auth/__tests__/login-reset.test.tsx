@@ -150,6 +150,13 @@ test.each([
   expect(screen.queryByText(expected)).toBeNull()
 })
 
+test("log in stays disabled until a field has a value", async () => {
+  const screen = await render(<LoginScreen />)
+  expect(screen.getByLabelText("Log in").props.accessibilityState.disabled).toBe(true)
+  await fireEvent.changeText(screen.getByLabelText("Email address"), "member@example.com")
+  expect(screen.getByLabelText("Log in").props.accessibilityState.disabled).toBe(false)
+})
+
 test("empty password is inline and stale store errors never appear", async () => {
   auth.error = "A stale login failure"
   const screen = await render(<LoginScreen />)

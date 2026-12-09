@@ -167,7 +167,7 @@ async function bannerGone(banner: Locator, timeout: number) {
 export async function launchClean({ app, device, screen }: Ui) {
   await goOnline(device)
   await clearState(app)
-  await waitVisible(byText(screen, "Explore the app"), 30000)
+  await waitVisible(byText(screen, "Train smarter with your watch"), 30000)
 }
 
 // The engine words the hung open either way, depending on where it was waiting.

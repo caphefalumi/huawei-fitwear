@@ -1,7 +1,5 @@
 import { isCancel } from "axios"
 import { router } from "expo-router"
-import { useIsFocused } from "expo-router/react-navigation"
-import { StatusBar } from "expo-status-bar"
 import { SymbolView } from "expo-symbols"
 import { useEffect, useRef, useState } from "react"
 import {
@@ -38,7 +36,6 @@ import { usePasswordReset } from "../hooks/use-password-reset"
 
 export function LoginScreen({ onCreateAccount }: { onCreateAccount?: () => void } = {}) {
   const insets = useSafeAreaInsets()
-  const isFocused = useIsFocused()
   const reducedMotion = useReducedMotion()
   const { signIn, pending, error: authError } = useAuth()
   const handleCreateAccount = onCreateAccount ?? (() => router.replace("/(auth)/sign-up"))
@@ -71,6 +68,9 @@ export function LoginScreen({ onCreateAccount }: { onCreateAccount?: () => void 
   })
   const loginPending = pending || submitting
   const loginDisabled = loginPending || lockoutKind !== null
+  // Dim the button only while both fields are untouched; a half-filled form still submits so the
+  // inline errors can say what is missing.
+  const submitDisabled = loginDisabled || (!email.trim() && !password)
 
   useEffect(() => {
     mounted.current = true
@@ -162,7 +162,6 @@ export function LoginScreen({ onCreateAccount }: { onCreateAccount?: () => void 
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
       >
-        {isFocused ? <StatusBar style="auto" /> : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -311,10 +310,10 @@ export function LoginScreen({ onCreateAccount }: { onCreateAccount?: () => void 
               testID="login-submit"
               accessibilityRole="button"
               accessibilityLabel="Log in"
-              accessibilityState={{ disabled: loginDisabled, busy: loginPending }}
+              accessibilityState={{ disabled: submitDisabled, busy: loginPending }}
               accessibilityHint={lockoutMessage ?? undefined}
-              disabled={loginDisabled}
-              style={[styles.primaryButton, loginDisabled && styles.disabled]}
+              disabled={submitDisabled}
+              style={[styles.primaryButton, submitDisabled && styles.disabled]}
               onPress={() => {
                 void submit()
               }}

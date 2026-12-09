@@ -2,7 +2,7 @@ import { Image } from "expo-image"
 import { router, Tabs } from "expo-router"
 import type { ComponentProps } from "react"
 import { useEffect, useState } from "react"
-import { StyleSheet, View, type LayoutChangeEvent } from "react-native"
+import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native"
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -12,7 +12,8 @@ import Animated, {
 
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
-import { EASE_IN_OUT, EASE_OUT } from "@/theme/easing"
+import { EASE_IN_OUT } from "@/theme/easing"
+import { Motion } from "@/theme/motion"
 
 type TabBarRenderer = NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 type TabBarProps = Parameters<TabBarRenderer>[0]
@@ -29,8 +30,6 @@ const RIGHT_TABS = [
 
 type TabDef = (typeof LEFT_TABS)[number]
 
-const BUBBLE_DURATION = 250
-const CONTENT_DURATION = 200
 const LABEL_HEIGHT = 15
 const LABEL_GAP = 4
 const CAPTURE_PRESS_SCALE = 0.94
@@ -49,30 +48,6 @@ function TabButton({
   onLayout: (e: LayoutChangeEvent) => void
 }) {
   const color = active ? C.accent : C.textMuted
-  const reduced = useReducedMotion()
-  const progress = useSharedValue(active ? 1 : 0)
-
-  useEffect(() => {
-    const target = active ? 1 : 0
-    progress.set(
-      reduced ? target : withTiming(target, { duration: CONTENT_DURATION, easing: EASE_OUT }),
-    )
-  }, [active, progress, reduced])
-
-  // The label keeps its space and the icon slides down into it, so switching tabs moves only
-  // transforms and opacity, never the layout.
-  const contentStyle = useAnimatedStyle(() => ({
-    opacity: 0.55 + 0.45 * progress.get(),
-    transform: [
-      { translateY: ((1 - progress.get()) * (LABEL_HEIGHT + LABEL_GAP)) / 2 },
-      { scale: 0.96 + 0.04 * progress.get() },
-    ],
-  }))
-
-  const labelStyle = useAnimatedStyle(() => ({
-    opacity: progress.get(),
-    transform: [{ scale: 0.9 + 0.1 * progress.get() }],
-  }))
 
   return (
     <Pressable
@@ -84,10 +59,10 @@ function TabButton({
       accessibilityState={{ selected: active }}
       testID={`tab-${tab.name}`}
     >
-      <Animated.View style={[styles.tabInner, contentStyle]}>
+      <View style={styles.tabInner}>
         <Image source={tab.icon} style={styles.icon} contentFit="contain" tintColor={color} />
-        <Animated.Text style={[styles.label, { color }, labelStyle]}>{tab.label}</Animated.Text>
-      </Animated.View>
+        <Text style={[styles.label, { color }, active && styles.labelActive]}>{tab.label}</Text>
+      </View>
     </Pressable>
   )
 }
@@ -114,7 +89,7 @@ function AppTabBar({ state, emitter, navigateToTab, insets }: TabBarProps) {
       placed.set(true)
       return
     }
-    const timing = { duration: BUBBLE_DURATION, easing: EASE_IN_OUT }
+    const timing = { duration: Motion.duration.base, easing: EASE_IN_OUT }
     bubbleX.set(withTiming(targetX, timing))
     bubbleW.set(withTiming(targetW, timing))
   }, [targetX, targetW, bubbleX, bubbleW, placed, reduced])
@@ -218,13 +193,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "500",
   },
+  labelActive: {
+    fontWeight: "600",
+  },
   bubble: {
     position: "absolute",
     top: (58 - BUBBLE_HEIGHT) / 2,
     left: 0,
     height: BUBBLE_HEIGHT,
     borderRadius: 100,
-    backgroundColor: "rgba(157,35,50,0.12)",
+    backgroundColor: C.accentTint,
   },
   centerSlot: {
     width: 72,
