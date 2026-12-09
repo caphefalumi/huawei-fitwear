@@ -159,22 +159,29 @@ export function BirthdateSheet({ visible, onClose, onDismiss, onSaved }: SheetPr
   const saved = user?.birthDate ?? null
   const [draft, setDraft] = useState(() => birthdateParts(saved))
   const iso = birthdateToIso(draft)
-  const action = useSave(onClose, onSaved, iso !== birthdateToIso(birthdateParts(saved)))
+  const dirty = iso !== birthdateToIso(birthdateParts(saved))
+  const action = useSave(onClose, onSaved, dirty)
   const validation = validateBirthDate(iso)
+  // With nothing saved the wheel starts on a placeholder date, which is not an answer yet.
+  const unpicked = saved === null && !dirty
   useEffect(() => {
     if (visible) setDraft(birthdateParts(saved))
   }, [visible, saved])
   return (
     <Sheet visible={visible} title="Birthdate" onClose={action.close} onDismiss={onDismiss}>
       <BirthdatePicker value={draft} onChange={setDraft} />
-      <Text style={styles.body}>Your age is used to estimate your daily energy needs.</Text>
+      <Text style={styles.body}>
+        {unpicked
+          ? "Scroll to your birthdate."
+          : "Your age is used to estimate your daily energy needs."}
+      </Text>
       {validation ? <Text accessibilityRole="alert">{validation}</Text> : null}
       {action.error ? <Text accessibilityRole="alert">{action.error}</Text> : null}
       <SheetActions
-        primaryDisabled={action.pending || Boolean(validation)}
+        primaryDisabled={action.pending || Boolean(validation) || unpicked}
         secondaryDisabled={action.pending}
         busy={action.pending}
-        primaryLabel="OK"
+        primaryLabel="Save"
         secondaryLabel="Cancel"
         onPrimary={() => {
           void action.save(() => updateUser({ birthDate: iso }))
@@ -188,7 +195,9 @@ export function BirthdateSheet({ visible, onClose, onDismiss, onSaved }: SheetPr
 export function HeightSheet({ visible, onClose, onDismiss, onSaved }: SheetProps) {
   const { heightCm, saveHeight } = useHealth()
   const [draft, setDraft] = useState(heightCm ?? 170)
-  const action = useSave(onClose, onSaved, draft !== (heightCm ?? 170))
+  const dirty = draft !== (heightCm ?? 170)
+  const action = useSave(onClose, onSaved, dirty)
+  const unpicked = heightCm === null && !dirty
   return (
     <Sheet visible={visible} title="Height" onClose={action.close} onDismiss={onDismiss}>
       <View style={styles.heightPicker}>
@@ -201,13 +210,17 @@ export function HeightSheet({ visible, onClose, onDismiss, onSaved }: SheetProps
           showActions={false}
         />
       </View>
-      <Text style={styles.body}>Height contributes to your initial energy estimate.</Text>
+      <Text style={styles.body}>
+        {unpicked
+          ? "Scroll to your height."
+          : "Height contributes to your initial energy estimate."}
+      </Text>
       {action.error ? <Text accessibilityRole="alert">{action.error}</Text> : null}
       <SheetActions
-        primaryDisabled={action.pending}
+        primaryDisabled={action.pending || unpicked}
         secondaryDisabled={action.pending}
         busy={action.pending}
-        primaryLabel="OK"
+        primaryLabel="Save"
         secondaryLabel="Cancel"
         onPrimary={() => {
           void action.save(async () => saveHeight(draft))
@@ -243,7 +256,7 @@ export function WeightSheet({ visible, onClose, onDismiss, onSaved }: SheetProps
         primaryDisabled={action.pending}
         secondaryDisabled={action.pending}
         busy={action.pending}
-        primaryLabel="Save update"
+        primaryLabel="Save"
         secondaryLabel="Cancel"
         onPrimary={() => {
           void action.save(async () => saveWeight(positiveNumber(draft, 500, 20)))
@@ -345,6 +358,7 @@ export function FrequencySheet({ visible, onClose, onDismiss, onSaved }: SheetPr
   const current = Math.min(plan.sessions ?? SESSION_VALUES[0], SESSION_VALUES.length)
   const [draft, setDraft] = useState(current)
   const action = useSave(onClose, onSaved, draft !== current)
+  const unpicked = plan.sessions == null && draft === current
   return (
     <Sheet visible={visible} title="Workout frequency" onClose={action.close} onDismiss={onDismiss}>
       <WheelPicker
@@ -355,12 +369,13 @@ export function FrequencySheet({ visible, onClose, onDismiss, onSaved }: SheetPr
         format={(value) => `${value} ${value === 1 ? "session" : "sessions"}/week`}
         showActions={false}
       />
+      {unpicked ? <Text style={styles.body}>Scroll to how often you train.</Text> : null}
       {action.error ? <Text accessibilityRole="alert">{action.error}</Text> : null}
       <SheetActions
-        primaryDisabled={action.pending}
+        primaryDisabled={action.pending || unpicked}
         secondaryDisabled={action.pending}
         busy={action.pending}
-        primaryLabel="OK"
+        primaryLabel="Save"
         secondaryLabel="Cancel"
         onPrimary={() => {
           void action.save(() => savePlan({ ...plan, sessions: draft }))
@@ -389,7 +404,7 @@ export function SessionLengthSheet({ visible, onClose, onDismiss, onSaved }: She
         primaryDisabled={action.pending}
         secondaryDisabled={action.pending}
         busy={action.pending}
-        primaryLabel="OK"
+        primaryLabel="Save"
         secondaryLabel="Cancel"
         onPrimary={() => {
           void action.save(async () => setMinutes(draft))

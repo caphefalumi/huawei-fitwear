@@ -68,16 +68,18 @@ test("saves the date picked on the wheels and closes", async () => {
   const screen = await render(<BirthdateSheet visible onClose={onClose} />)
   await adjust(screen, "Year", "decrement", 4)
   await adjust(screen, "Day", "increment")
-  await fireEvent.press(screen.getByText("OK"))
+  await fireEvent.press(screen.getByText("Save"))
   expect(updateUser).toHaveBeenCalledWith({ birthDate: "1990-04-13" })
   expect(onClose).toHaveBeenCalled()
 })
 
-test("starts from a neutral date when none is saved", async () => {
+test("does not save the starting date until the user picks one", async () => {
   signedInWith(null)
   const screen = await render(<BirthdateSheet visible onClose={onClose} />)
-  await fireEvent.press(screen.getByText("OK"))
-  expect(updateUser).toHaveBeenCalledWith({ birthDate: "2000-01-01" })
+  expect(screen.getByText("Scroll to your birthdate.")).toBeTruthy()
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+  await fireEvent.press(screen.getByText("Save"))
+  expect(updateUser).not.toHaveBeenCalled()
 })
 
 test("blocks saving a future date and says why", async () => {
@@ -100,7 +102,7 @@ test("blocks saving a future date and says why", async () => {
   signedInWith("2026-12-31")
   const screen = await render(<BirthdateSheet visible onClose={onClose} />)
   expect(screen.getByText("Date of birth can't be in the future.")).toBeTruthy()
-  await fireEvent.press(screen.getByText("OK"))
+  await fireEvent.press(screen.getByText("Save"))
   expect(updateUser).not.toHaveBeenCalled()
 })
 
@@ -108,7 +110,7 @@ test("keeps the sheet open and shows an alert when saving fails", async () => {
   updateUser.mockRejectedValue(new Error("offline"))
   const screen = await render(<BirthdateSheet visible onClose={onClose} />)
   await adjust(screen, "Year", "decrement")
-  await fireEvent.press(screen.getByText("OK"))
+  await fireEvent.press(screen.getByText("Save"))
   expect(await screen.findByRole("alert")).toBeTruthy()
   expect(onClose).not.toHaveBeenCalled()
 })

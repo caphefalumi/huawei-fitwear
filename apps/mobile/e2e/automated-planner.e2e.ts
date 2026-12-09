@@ -125,11 +125,14 @@ test("2 does a workout", tags, async ({ app, device, screen }) => {
   if (await maybeVisible(backToBack, 3000)) await tapAcrossModal(backToBack)
   await waitVisible(byText(screen, "Done set"), 30000)
   await shot(ui, "2b-set")
+  // A set starts at 0 and Done set waits for a rep.
+  await byText(screen, "More reps").tap()
   await byText(screen, "Done set").tap()
   await waitVisible(byText(screen, "Skip rest"), 10000)
   await shot(ui, "2c-rest")
   await byText(screen, "Skip rest").tap()
   await waitVisible(byText(screen, "Done set"), 10000)
+  await byText(screen, "More reps").tap()
   await byText(screen, "Done set").tap()
   await waitVisible(byText(screen, "Skip rest"), 10000)
   await tapAcrossModal(byText(screen, /^Finish$/))
@@ -156,7 +159,7 @@ test("3 views progress", tags, async ({ app, device, screen }) => {
   // Prerequisite: the progress screen needs a current and a target weight.
   await byId(screen, "tab-profile").tap()
   await press(ui, "Body & goals")
-  await saveWeight(ui, /^Weight$/, "Update weight", "72.4", /^Save update$/)
+  await saveWeight(ui, /^Weight$/, "Update weight", "72.4", /^Save$/)
   await saveWeight(ui, /^Target weight$/, "Target weight", "68", /^Save$/)
   await scrollTo(screen, byText(screen, "Back to Profile"), "up")
   await byText(screen, "Back to Profile").tap()
