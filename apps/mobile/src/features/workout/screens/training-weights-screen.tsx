@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   groupCount: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.accent,
   },
   list: {
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   loadTag: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     letterSpacing: 0.4,
     color: C.textMuted,

@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     height: 19,
   },
   credit: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   resultCard: {
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     color: C.textMuted,
   },
   resultMacros: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   hintCard: {

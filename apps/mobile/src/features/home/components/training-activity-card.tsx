@@ -202,11 +202,11 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   column: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 3, minWidth: 0 },
-  value: { fontSize: 10, fontWeight: "600", color: C.text, fontVariant: ["tabular-nums"] },
+  value: { fontSize: 11, fontWeight: "600", color: C.text, fontVariant: ["tabular-nums"] },
   valueEmpty: { fontWeight: "400", color: C.textMuted },
   bar: { width: "100%", borderRadius: 5, backgroundColor: C.track },
   barCurrent: { backgroundColor: C.accent },
-  label: { fontSize: 9, color: C.textMuted, height: 13 },
+  label: { fontSize: 11, color: C.textMuted, height: 14 },
   legendRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -224,5 +224,5 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   statValue: { fontSize: 15, fontWeight: "600", color: C.text },
-  statLabel: { fontSize: 10, color: C.textMuted },
+  statLabel: { fontSize: 11, color: C.textMuted },
 })

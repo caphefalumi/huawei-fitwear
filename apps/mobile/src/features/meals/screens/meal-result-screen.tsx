@@ -1,6 +1,6 @@
 import { Image } from "expo-image"
 import { router } from "expo-router"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ScrollView, StyleSheet, Text, View } from "react-native"
 import Animated, {
   FadeIn,
@@ -39,7 +39,7 @@ import {
 } from "../hooks/meals-hooks"
 import { mealTitle } from "../utils/meal-journal"
 
-export function MealResultScreen({ log }: { log?: MealLog }) {
+export function MealResultScreen({ log, notice }: { log?: MealLog; notice?: ReactNode }) {
   const insets = useSafeAreaInsets()
   const meals = useMeals()
   const developerMode = useDeveloperMode((state) => state.enabled)
@@ -55,6 +55,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
     !log.leftoversImageUrl &&
     Date.now() - new Date(log.loggedAt).getTime() < LEFTOVERS_WINDOW_MS
   const [editing, setEditing] = useState<MealItem | null>(null)
+  const [fullTitle, setFullTitle] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [timeOpen, setTimeOpen] = useState(false)
@@ -136,15 +137,9 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
   }
 
   return (
-    <>
-      <ScrollView
-        style={styles.screen}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: 12 + insets.top, paddingBottom: 26 + insets.bottom },
-        ]}
-      >
+    <View style={styles.screen}>
+      {/* The bar stays put and opaque, so the scrolled title never runs under it. */}
+      <View style={[styles.bar, { paddingTop: 12 + insets.top }]}>
         <BackHeader
           label="Meals"
           onPress={() => router.back()}
@@ -161,9 +156,20 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
             }
           }}
         />
-
+        {notice}
+      </View>
+      <ScrollView
+        style={styles.screen}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingBottom: 26 + insets.bottom }]}
+      >
         <View style={styles.heading}>
-          <Text accessibilityRole="header" style={styles.title}>
+          <Text
+            accessibilityRole="header"
+            style={styles.title}
+            numberOfLines={fullTitle ? undefined : 2}
+            onPress={() => setFullTitle((open) => !open)}
+          >
             {mealName}
           </Text>
           {log ? (
@@ -470,7 +476,7 @@ export function MealResultScreen({ log }: { log?: MealLog }) {
           )
         }}
       />
-    </>
+    </View>
   )
 }
 
@@ -479,7 +485,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
+  bar: {
+    paddingHorizontal: 24,
+    paddingBottom: 4,
+    backgroundColor: C.background,
+  },
   content: {
+    paddingTop: 8,
     paddingHorizontal: 24,
     gap: 16,
   },

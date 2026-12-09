@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     borderColor: C.accent,
   },
   dayLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   dayLabelActive: {
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
     color: C.onAccent,
   },
   dayName: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: "600",
     color: C.accent,
   },
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.accentTint,
   },
   badgeLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     color: C.accent,
   },
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   footnote: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0.5,
     color: C.textMuted,
     paddingTop: 10,

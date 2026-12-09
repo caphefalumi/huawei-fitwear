@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   label: {
-    fontSize: 9,
+    fontSize: 10,
     color: C.textMuted,
   },
 })

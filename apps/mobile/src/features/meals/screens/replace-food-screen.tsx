@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     color: C.textMuted,
   },
   resultMacros: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   footnote: {

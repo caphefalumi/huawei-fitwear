@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   label: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   labelActive: {

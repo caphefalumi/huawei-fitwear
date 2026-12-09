@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     height: 17,
   },
   footnote: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
     textAlign: "center",
   },

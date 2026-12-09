@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   dismissed: { padding: 12, backgroundColor: C.background },
   photo: { width: "100%", height: 150, backgroundColor: C.card },
-  credit: { fontSize: 10, color: C.textMuted, paddingHorizontal: 12, paddingTop: 4 },
+  credit: { fontSize: 11, color: C.textMuted, paddingHorizontal: 12, paddingTop: 4 },
   body: { padding: 12, gap: 4 },
   slot: { fontSize: 12, fontWeight: "600", color: C.accent, textTransform: "uppercase" },
   title: { fontSize: 16, fontWeight: "600", color: C.text },
