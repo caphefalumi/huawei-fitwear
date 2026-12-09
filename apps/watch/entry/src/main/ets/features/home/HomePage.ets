@@ -16,7 +16,9 @@ import {
 import { prefetchAnimations } from '../media/ExerciseMedia';
 import { CrownPager } from '../common/CrownPager';
 import { crownTick, HAPTIC_ALERT_MS, HAPTIC_SIGNAL_MS, vibrate } from '../common/Haptics';
-import { pageDots, Palette } from '../common/Ui';
+import { pageDots, Palette, TABULAR, Type } from '../common/Ui';
+import { DEFAULT_HR_LIMIT } from '../health/HeartRateAlarm';
+import { HeartRateMonitor } from '../health/HeartRateMonitor';
 import { PrivacyView } from '../privacy/PrivacyView';
 import { FoodDay, isoDay } from '../quicklog/FoodDay';
 import { QuickLogView } from '../quicklog/QuickLogView';
@@ -37,6 +39,19 @@ const SET_PAGE: number = 0;
 const CONTROLS_PAGE: number = 1;
 const TICK_MS: number = 500;
 const FOOD_RETRY_MS: number = 60000;
+/** How often the heart rate goes to the phone; a warning starting or ending goes at once. */
+const HR_SEND_MS: number = 5000;
+/** While the warning lasts the wrist buzzes again this often, as Garmin's alerts do. */
+const HR_REMIND_MS: number = 30000;
+
+/** Whether the watch may read the heart rate sensor. */
+enum HeartRateAccess {
+  UNKNOWN,
+  ASKING,
+  GRANTED,
+  /** Refused by the wearer, or the watch has no sensor: not asked again until the app restarts. */
+  DENIED,
+}
 
 function initialPlan(): WorkoutPlan {
   return BuildProfile.DEBUG ? SAMPLE_PLAN : NO_PLAN;
@@ -77,6 +92,20 @@ struct HomePage {
   private workoutCrown: CrownPager = new CrownPager();
   private crownTurning: boolean = false;
   private today: string = dayKey(Date.now());
+  @Local hrBpm: number = 0;
+  @Local hrHigh: boolean = false;
+  private hrAccess: HeartRateAccess = HeartRateAccess.UNKNOWN;
+  private hrSentAt: number = 0;
+  private hrAlertAt: number = 0;
+  private readonly heartRate: HeartRateMonitor = new HeartRateMonitor({
+    onReading: (bpm: number) => {
+      this.hrBpm = bpm;
+    },
+    onAlarm: (high: boolean) => this.onHeartRateAlarm(high),
+    onUnavailable: () => {
+      this.hrAccess = HeartRateAccess.DENIED;
+    },
+  });
 
   /** Sends a change as it happens instead of at the next tick, which stays as the fallback. */
   @Monitor('session.rev')
@@ -117,6 +146,7 @@ struct HomePage {
     this.stopTicker();
     this.link.stop();
     this.autoReps.stop();
+    this.heartRate.stop();
   }
 
   onPageShow(): void {
@@ -479,6 +509,7 @@ struct HomePage {
       vibrate(HAPTIC_ALERT_MS);
     }
     this.countReps();
+    this.syncHeartRate(this.now);
     // One place to save and send: any change is on disk and on the phone within a tick.
     this.save();
     this.publish();
@@ -486,6 +517,79 @@ struct HomePage {
     this.publishFood(this.now);
     if (this.idleInBackground()) {
       this.stopTicker();
+    }
+  }
+
+  /** The limit the phone last sent, or the default before one arrives; 0: the wearer turned it off. */
+  private hrLimit(): number {
+    const plan = this.phonePlan ?? this.session.plan;
+    return plan.hrLimit ?? DEFAULT_HR_LIMIT;
+  }
+
+  /** Reads the heart rate only while a workout is under way in the app. */
+  private syncHeartRate(now: number): void {
+    const wanted =
+      this.consented && this.session.status === WorkoutStatus.ACTIVE && !this.exited;
+    if (!wanted) {
+      if (this.heartRate.isRunning()) {
+        this.heartRate.stop();
+        this.hrBpm = 0;
+        // The last readings, and that any warning is over.
+        this.publishHeartRate(now, true);
+      }
+      return;
+    }
+    if (this.hrAccess === HeartRateAccess.UNKNOWN && this.visible) {
+      this.askHeartRate();
+    }
+    if (this.hrAccess !== HeartRateAccess.GRANTED) {
+      return;
+    }
+    this.heartRate.start(this.session.id, this.hrLimit());
+    if (this.hrHigh && now - this.hrAlertAt >= HR_REMIND_MS) {
+      this.hrAlertAt = now;
+      vibrate(HAPTIC_ALERT_MS);
+    }
+    this.publishHeartRate(now, false);
+  }
+
+  /** Asked when the first workout starts, where the wearer sees why, not when the app opens. */
+  private askHeartRate(): void {
+    this.hrAccess = HeartRateAccess.ASKING;
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    abilityAccessCtrl
+      .createAtManager()
+      .requestPermissionsFromUser(context, ['ohos.permission.READ_HEALTH_DATA'])
+      .then((result) => {
+        this.hrAccess =
+          result.authResults[0] === 0 ? HeartRateAccess.GRANTED : HeartRateAccess.DENIED;
+      })
+      .catch((err: BusinessError) => {
+        this.hrAccess = HeartRateAccess.DENIED;
+        hilog.warn(0x0000, 'HomePage', 'Heart rate permission failed: %{public}d', err.code);
+      });
+  }
+
+  private onHeartRateAlarm(high: boolean): void {
+    const now = Date.now();
+    this.hrHigh = high;
+    if (high) {
+      this.hrAlertAt = now;
+      vibrate(HAPTIC_ALERT_MS);
+    }
+    // The phone shows the warning as soon as the watch does.
+    this.publishHeartRate(now, true);
+  }
+
+  /** Readings not sent stay on the watch, the newest minute of them, until the phone is back. */
+  private publishHeartRate(now: number, force: boolean): void {
+    if (this.link.state !== LinkState.CONNECTED || (!force && now - this.hrSentAt < HR_SEND_MS)) {
+      return;
+    }
+    const batch = this.heartRate.take(force);
+    if (batch) {
+      this.hrSentAt = now;
+      this.link.sendHeartRate(batch);
     }
   }
 
@@ -617,6 +721,28 @@ struct HomePage {
     });
   }
 
+  /** Over the set and rest screens, so it is seen without a swipe; touches pass through it. */
+  @Builder
+  heartRateWarning() {
+    Column({ space: 2 }) {
+      Text('Heart rate high')
+        .fontSize(Type.CAPTION)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(Palette.ON_ACCENT);
+      Text(`${this.hrBpm} bpm · slow down`)
+        .fontSize(Type.CAPTION)
+        .fontColor(Palette.ON_ACCENT)
+        .fontFeature(TABULAR);
+    }
+    .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+    .margin({ top: 18 })
+    .borderRadius(18)
+    .backgroundColor(Palette.ACCENT_FILL)
+    .accessibilityGroup(true)
+    .accessibilityText(`Heart rate high, ${this.hrBpm} beats per minute. Slow down and rest.`)
+    .hitTestBehavior(HitTestMode.Transparent);
+  }
+
   @Builder
   workout() {
     if (this.session.askingStillTraining) {
@@ -653,7 +779,7 @@ struct HomePage {
       });
     } else {
       Swiper(this.workoutPager) {
-        Column() {
+        Stack({ alignContent: Alignment.Top }) {
           if (this.session.phase === WorkoutPhase.REST) {
             RestView({ session: this.session });
           } else {
@@ -662,6 +788,9 @@ struct HomePage {
               onViewForm: () => this.openForm(),
               onDoneSet: () => this.doneSet(),
             });
+          }
+          if (this.hrHigh) {
+            this.heartRateWarning();
           }
         }
         .width('100%')

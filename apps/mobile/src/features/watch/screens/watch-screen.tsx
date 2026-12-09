@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated"
 
 import { BackHeader, Button, Card, PageHeading, Screen } from "@/components/ui"
+import { HeartRateAlertCard } from "@/features/health"
 import { Palette as C } from "@/theme"
 
 import { usePairing } from "../pairing.store"
@@ -104,6 +105,8 @@ export function WatchScreen() {
             : "After the first connection the phone connects by itself."}
         </Text>
       </Card>
+
+      <HeartRateAlertCard />
 
       {blocked ? (
         <Button label="Open settings" onPress={() => void Linking.openSettings()} />

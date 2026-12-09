@@ -17,6 +17,8 @@ export type QueuedWorkout = {
   workoutSplit: string
   startedAt: string
   completedAt: string
+  avgHeartRateBpm?: number
+  maxHeartRateBpm?: number
   sets: {
     exerciseId: string
     weightKg: number
@@ -56,8 +58,8 @@ export function addQueuedWorkout(client: QueryClient, userId: string, body: Queu
     workoutSplit: body.workoutSplit,
     startedAt: body.startedAt,
     completedAt: body.completedAt,
-    avgHeartRateBpm: null,
-    maxHeartRateBpm: null,
+    avgHeartRateBpm: body.avgHeartRateBpm ?? null,
+    maxHeartRateBpm: body.maxHeartRateBpm ?? null,
     totalSets: working.length,
     totalReps: working.reduce((sum, set) => sum + set.userConfirmedReps, 0),
     totalVolumeKg: working.reduce((sum, set) => sum + set.weightKg * set.userConfirmedReps, 0),

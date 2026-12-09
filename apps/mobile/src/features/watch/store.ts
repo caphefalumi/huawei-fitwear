@@ -7,6 +7,7 @@ import {
   sameLog,
   type LiveReps,
   type SharedSession,
+  type WireHeartRate,
   type WirePlan,
 } from "./protocol"
 
@@ -40,10 +41,33 @@ type WatchState = {
   lost: string
   /** ID of a workout the watch brought back after that, until the wearer says what to do. */
   recovered: string
+  /** The heart rate the watch warns at, sent with the plan; 0 for no warning. */
+  hrLimit: number
+  /** The watch's heart rate readings for the workout under way. */
+  heartRate: WatchHeartRate | null
+  receiveHeartRate: (hr: WireHeartRate) => void
   publish: (session: LocalSession, routine: Routine) => void
   close: (id: string) => void
   receive: (remote: SharedSession) => void
 }
+
+export type WatchHeartRate = {
+  /** The workout these readings belong to. */
+  id: string
+  /** [time in ms, bpm], oldest first. */
+  samples: [number, number][]
+  /** The latest reading and when it came. */
+  bpm: number
+  at: number
+  /** The watch is warning the wearer that their heart rate has stayed above `limit`. */
+  high: boolean
+  limit: number
+  /** When the phone last heard from the watch, by the phone's clock, which may differ from its. */
+  receivedAt: number
+}
+
+/** Four hours of one reading a second. */
+const MAX_HR_SAMPLES = 14_400
 
 const closedIds = new Set<string>()
 
@@ -62,6 +86,31 @@ export const useWatchStore = create<WatchState>((set, get) => ({
   edit: null,
   lost: "",
   recovered: "",
+  hrLimit: 0,
+  heartRate: null,
+
+  receiveHeartRate: (hr) => {
+    const current = get().heartRate
+    const kept = current?.id === hr.id ? current.samples : []
+    const last = kept.at(-1)?.[0] ?? 0
+    // A message sent again, or out of order, adds nothing already held.
+    const fresh = hr.at.flatMap((at, index): [number, number][] =>
+      at > last ? [[at, hr.bpm[index]!]] : [],
+    )
+    const samples = [...kept, ...fresh].slice(-MAX_HR_SAMPLES)
+    const latest = samples.at(-1)
+    set({
+      heartRate: {
+        id: hr.id,
+        samples,
+        bpm: latest?.[1] ?? current?.bpm ?? 0,
+        at: latest?.[0] ?? current?.at ?? 0,
+        high: hr.high,
+        limit: hr.limit,
+        receivedAt: Date.now(),
+      },
+    })
+  },
 
   publish: (local, routine) => {
     const { session, restEndsAt, outbox } = get()
@@ -147,11 +196,13 @@ export function resetWatchSession() {
     edit: null,
     lost: "",
     recovered: "",
+    heartRate: null,
   })
 }
 
-export function toWirePlan(routine: Routine): WirePlan {
+export function toWirePlan(routine: Routine, hrLimit = 0): WirePlan {
   return {
+    ...(hrLimit > 0 ? { hrLimit } : {}),
     name: routine.name.slice(0, 60),
     minutes: Math.round(routine.minutes),
     exercises: routine.exercises.map((item) => ({

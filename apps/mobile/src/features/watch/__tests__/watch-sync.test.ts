@@ -41,6 +41,10 @@ const FOOD_HEX = "3a180a160a056c6f672d3112026d311a0275312080f0aacdac33"
 const REPS_HEX = "2a110a036f6e65100118042001280530013801"
 const EDIT_HEX = "2a0d0a036f6e651001180630023801"
 const ACK_HEX = "4202082a"
+// Two heart rate readings with the warning on, and the plan of PLAN_HEX with a 180 bpm limit.
+const HR_HEX = "521e0a036f6e6512049601b6011a0c80f0aacdac33e8f7aacdac33200128b401"
+const PLAN_LIMIT_HEX =
+  "1a330a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c28b401"
 
 const frame = (hex: string, id = 1) =>
   `#${id}.0.1#` + String.fromCharCode(...(hex.match(/../g) ?? []).map((pair) => parseInt(pair, 16)))
@@ -321,6 +325,29 @@ describe("protobuf", () => {
     expect(proto({ t: "ack", id: 42 }, 13)).toEqual([frame(ACK_HEX, 13)])
     const edit = { id: "one", pos: 1, reps: 6, auto: false, counted: 0, edits: 2, manual: true }
     expect(proto({ t: "reps", live: edit }, 14)).toEqual([frame(EDIT_HEX, 14)])
+    const limited = toWirePlan(routine, 180)
+    expect(proto({ t: "plan", plan: limited, key: "k1" }, 15)).toEqual([frame(PLAN_LIMIT_HEX, 15)])
+  })
+
+  test("reads the watch's heart rate and rejects readings no sensor gives", () => {
+    const hr = { id: "one", bpm: [150, 182], at: [AT, AT + 1000], high: true, limit: 180 }
+    expect(read(frame(HR_HEX))).toEqual({ t: "hr", hr })
+    // The phone writes the same bytes, so a round trip keeps every field.
+    expect(read(proto({ t: "hr", hr }, 1)[0]!)).toEqual({ t: "hr", hr })
+    const bad = [
+      { ...hr, bpm: [150, 400] },
+      { ...hr, bpm: [150, 10] },
+      { ...hr, at: [AT] },
+      { ...hr, id: "" },
+      { ...hr, limit: 300 },
+      { ...hr, bpm: Array(121).fill(150), at: Array(121).fill(AT) },
+    ]
+    for (const wrong of bad) expect(read(proto({ t: "hr", hr: wrong }, 1)[0]!)).toBeUndefined()
+  })
+
+  test("a new heart rate limit changes the plan key, so the watch is sent it", () => {
+    expect(planKey(toWirePlan(routine, 180))).not.toBe(planKey(toWirePlan(routine)))
+    expect(toWirePlan(routine, 0)).toEqual(toWirePlan(routine))
   })
 
   test("reads what the watch writes", () => {

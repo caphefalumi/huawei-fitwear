@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { AppState, Platform } from "react-native"
 
 import { useAuth } from "@/features/auth"
+import { heartRateLimit, useHealthPrefs } from "@/features/health"
 import {
   fetchMealSummary,
   mealsQueryKeys,
@@ -40,7 +41,11 @@ export function WatchBridge() {
   const link = useRef<WatchLink | null>(null)
   const [ready, setReady] = useState(false)
   const today = useRoutines().today
-  const owner = useAuth().user?.id
+  const { user } = useAuth()
+  const owner = user?.id
+  const birthDate = user?.birthDate
+  const alerts = useHealthPrefs((state) => state.heartRateAlerts)
+  const ownLimit = useHealthPrefs((state) => state.heartRateLimit)
   const queryClient = useQueryClient()
   const { history, summary } = useMeals()
   const meals = useRef(history)
@@ -105,6 +110,11 @@ export function WatchBridge() {
       cancelled = true
     }
   }, [enabled, owner, queryClient])
+
+  // The watch warns at this heart rate; it goes with the plan, so a change reaches it there.
+  useEffect(() => {
+    useWatchStore.setState({ hrLimit: alerts ? heartRateLimit(birthDate, ownLimit) : 0 })
+  }, [alerts, birthDate, ownLimit])
 
   const inBackground = useBackgroundLink(enabled, foreground, () => link.current?.tick())
   useEffect(() => {

@@ -3,15 +3,23 @@ import { useState } from "react"
 import { Platform, StyleSheet, Text, View } from "react-native"
 
 import { Pressable } from "@/components/ui/pressable"
+import { Toggle } from "@/components/ui/toggle"
 import { fetchWorkoutHistory } from "@/features/workout/api/workout-api"
 import type { WorkoutSession } from "@/features/workout/hooks/workout-hooks"
 import { Palette as C } from "@/theme"
 
-import { readDeviceHealth, shareWorkoutWithDeviceHealth } from "../api/device-health"
+import {
+  allowWorkoutSync,
+  readDeviceHealth,
+  shareWorkoutWithDeviceHealth,
+} from "../api/device-health"
+import { useHealthPrefs } from "../store/health-prefs.store"
 
 export function DeviceHealthSettings() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const syncWorkouts = useHealthPrefs((state) => state.syncWorkouts)
+  const update = useHealthPrefs((state) => state.update)
   if (Platform.OS !== "ios" && Platform.OS !== "android") return null
   const provider = Platform.OS === "ios" ? "Apple Health" : "Health Connect"
   if (isRunningInExpoGo()) {
@@ -66,9 +74,35 @@ export function DeviceHealthSettings() {
   return (
     <View>
       <Text style={styles.title}>{provider}</Text>
+      <View style={styles.toggleRow}>
+        <View style={styles.toggleCopy}>
+          <Text style={styles.label}>Sync workouts</Text>
+          <Text style={styles.description}>
+            Each finished workout, with your watch's heart rate, is saved to {provider}.
+          </Text>
+        </View>
+        <Toggle
+          accessibilityLabel={`Sync workouts to ${provider}`}
+          value={syncWorkouts}
+          disabled={busy}
+          onValueChange={(on) => {
+            if (!on) {
+              update({ syncWorkouts: false })
+              setMessage(null)
+              return
+            }
+            void run(async () => {
+              if (!(await allowWorkoutSync()))
+                return `${provider} did not allow VoocHealth to save workouts. Allow it in ${provider} to sync.`
+              update({ syncWorkouts: true })
+              return `Finished workouts will be saved to ${provider}.`
+            })
+          }}
+        />
+      </View>
       <Text style={styles.description}>
-        Only accesses health data when you choose an action. Readings are displayed here, not saved
-        to your profile.
+        Reads health data only when you choose an action below. Readings are displayed here, not
+        saved to your profile.
       </Text>
       {(
         [
@@ -107,4 +141,13 @@ const styles = StyleSheet.create({
     borderBottomColor: C.border,
   },
   label: { fontSize: 13, fontWeight: "600", color: C.text },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  toggleCopy: { flex: 1 },
 })

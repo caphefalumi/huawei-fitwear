@@ -1,13 +1,21 @@
-import { fireEvent, render } from "@testing-library/react-native"
+import { act, fireEvent, render } from "@testing-library/react-native"
 import { isRunningInExpoGo } from "expo"
 import { Platform } from "react-native"
 
-import { readDeviceHealth, shareWorkoutWithDeviceHealth } from "@/features/health/api/device-health"
+import {
+  allowWorkoutSync,
+  readDeviceHealth,
+  shareWorkoutWithDeviceHealth,
+} from "@/features/health/api/device-health"
 import { DeviceHealthSettings } from "@/features/health/components/device-health-settings"
+import { useHealthPrefs } from "@/features/health/store/health-prefs.store"
 import { fetchWorkoutHistory } from "@/features/workout/api/workout-api"
 
 jest.mock("expo", () => ({ isRunningInExpoGo: jest.fn(() => false) }))
+// The mock of expo above leaves out what expo-haptics loads.
+jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(() => Promise.resolve()) }))
 jest.mock("@/features/health/api/device-health", () => ({
+  allowWorkoutSync: jest.fn(),
   readDeviceHealth: jest.fn(),
   shareWorkoutWithDeviceHealth: jest.fn(),
 }))
@@ -15,6 +23,7 @@ jest.mock("@/features/workout/api/workout-api", () => ({ fetchWorkoutHistory: je
 
 beforeEach(() => {
   jest.mocked(isRunningInExpoGo).mockReturnValue(false)
+  useHealthPrefs.setState({ syncWorkouts: false })
 })
 
 afterEach(() => jest.clearAllMocks())
@@ -88,4 +97,22 @@ test("with no completed workout nothing is shared", async () => {
   await fireEvent.press(screen.getByText("Share latest completed workout"))
   expect(await screen.findByText("No completed workout to share.")).toBeTruthy()
   expect(shareWorkoutWithDeviceHealth).not.toHaveBeenCalled()
+})
+
+test("sync turns on only once the health app allows writing workouts", async () => {
+  jest.replaceProperty(Platform, "OS", "android")
+  jest.mocked(allowWorkoutSync).mockResolvedValueOnce(false)
+  const screen = await render(<DeviceHealthSettings />)
+  const toggle = screen.getByLabelText("Sync workouts to Health Connect")
+  await act(async () => fireEvent(toggle, "valueChange", true))
+  expect(useHealthPrefs.getState().syncWorkouts).toBe(false)
+  expect(screen.getByText(/did not allow VoocHealth to save workouts/)).toBeTruthy()
+
+  jest.mocked(allowWorkoutSync).mockResolvedValueOnce(true)
+  await act(async () => fireEvent(toggle, "valueChange", true))
+  expect(useHealthPrefs.getState().syncWorkouts).toBe(true)
+  expect(screen.getByText("Finished workouts will be saved to Health Connect.")).toBeTruthy()
+
+  await act(async () => fireEvent(toggle, "valueChange", false))
+  expect(useHealthPrefs.getState().syncWorkouts).toBe(false)
 })

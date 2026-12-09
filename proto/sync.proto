@@ -18,6 +18,7 @@ message Envelope {
     FoodLogBatch food_log_batch = 7;
     Ack ack = 8;
     Key key = 9;
+    HeartRate heart_rate = 10;
   }
 }
 
@@ -60,6 +61,9 @@ message Plan {
   string name = 2;
   uint32 minutes = 3;
   repeated Exercise exercises = 4;
+  // The heart rate the watch warns at during this workout, worked out on the phone from the
+  // wearer's age or their own setting. 0: no warning.
+  uint32 heart_rate_limit_bpm = 5;
 }
 
 message Session {
@@ -136,6 +140,18 @@ message FoodLogBatch {
 
 message Ack {
   uint32 frame_id = 1;
+}
+
+// The wearer's heart rate during a workout, from the watch: about every five seconds, and at once
+// when a warning starts or ends. Readings in a lost message are not sent again.
+message HeartRate {
+  string session_id = 1;
+  // The readings since the last message, oldest first: beats per minute, and when each was read.
+  repeated uint32 bpm = 2;
+  repeated int64 at_ms = 3;
+  // The watch is warning the wearer that their heart rate has stayed above the limit.
+  bool high = 4;
+  uint32 limit_bpm = 5;
 }
 
 // The phone's X25519 public key, which opens the handshake after the watch's welcome.

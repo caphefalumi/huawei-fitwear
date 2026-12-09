@@ -16,6 +16,7 @@ import {
   encodeBody,
   FoodLog,
   FrameAssembler,
+  HeartRateBatch,
   LiveReps,
   SharedSession,
   SyncMessage,
@@ -201,6 +202,13 @@ export class PhoneLink {
   sendReps(live: LiveReps): Promise<boolean> {
     return this.state === LinkState.CONNECTED
       ? this.send({ t: 'reps', live: live })
+      : Promise.resolve(false);
+  }
+
+  /** Heart rate is sent only while linked: readings taken while apart are not kept for later. */
+  sendHeartRate(hr: HeartRateBatch): Promise<boolean> {
+    return this.state === LinkState.CONNECTED
+      ? this.send({ t: 'hr', hr: hr })
       : Promise.resolve(false);
   }
 
