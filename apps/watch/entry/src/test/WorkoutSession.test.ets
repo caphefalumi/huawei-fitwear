@@ -6,6 +6,7 @@ import {
   FavoriteMeal,
   FoodLog,
   FrameAssembler,
+  HeartRateBatch,
   LiveReps,
   MAX_HELLO_CHARS,
   mergeLogs,
@@ -90,6 +91,10 @@ const FOOD_HEX: string = '3a180a160a056c6f672d3112026d311a0275312080f0aacdac33';
 const REPS_HEX: string = '2a110a036f6e65100118042001280530013801';
 const EDIT_HEX: string = '2a0d0a036f6e651001180630023801';
 const ACK_HEX: string = '4202082a';
+// Two heart rate readings with the warning on, and the plan of PLAN_HEX with a 180 bpm limit.
+const HR_HEX: string = '521e0a036f6e6512049601b6011a0c80f0aacdac33e8f7aacdac33200128b401';
+const PLAN_LIMIT_HEX: string =
+  '1a330a026b31120450757368180a22220a0b62656e63682d7072657373120b42656e6368207072657373180220082801303c28b401';
 
 function frame(hex: string, id: number = 1): string {
   let out = `#${id}.0.1#`;
@@ -384,6 +389,14 @@ export default function workoutSessionTest() {
       expect(proto({ t: 'food', logs: [log] }, 11)).assertEqual(frame(FOOD_HEX, 11));
       expect(proto({ t: 'reps', live: live }, 12)).assertEqual(frame(REPS_HEX, 12));
       expect(proto({ t: 'ack', id: 42 }, 13)).assertEqual(frame(ACK_HEX, 13));
+      const hr: HeartRateBatch = {
+        id: 'one',
+        bpm: [150, 182],
+        at: [AT, AT + 1000],
+        high: true,
+        limit: 180,
+      };
+      expect(proto({ t: 'hr', hr: hr }, 14)).assertEqual(frame(HR_HEX, 14));
     });
 
     it('reads the protobuf the phone writes, and rejects broken bytes', 0, () => {
@@ -410,6 +423,11 @@ export default function workoutSessionTest() {
       expect(exercise.unit).assertEqual('reps');
       expect(exercise.rest).assertEqual(60);
       expect(plan?.key).assertEqual('k1');
+      // No limit: the wearer turned the warning off on the phone.
+      expect((plan?.plan as WorkoutPlan).hrLimit).assertEqual(0);
+      const limited = new FrameAssembler().push(frame(PLAN_LIMIT_HEX))?.plan as WorkoutPlan;
+      expect(limited.hrLimit).assertEqual(180);
+      expect(limited.exercises[0].name).assertEqual('Bench press');
       const whole = frame(SESSION_HEX);
       const session = new FrameAssembler().push(whole)?.session as SharedSession;
       expect(session.at).assertEqual(AT);

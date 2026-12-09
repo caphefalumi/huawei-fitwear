@@ -4,6 +4,8 @@ import type * as HealthConnect from "react-native-health-connect"
 
 import type { WorkoutSession } from "@/features/workout/hooks/workout-hooks"
 
+import type { HeartRateSample } from "../utils/heart-rate"
+
 type Metric = "weight" | "heartRate"
 export type HealthMeasurement = { value: number; time: Date }
 
@@ -194,59 +196,154 @@ export async function requestStepsAccess(): Promise<boolean> {
   return false
 }
 
-/** Call only in response to an explicit request to share this completed workout. */
-export async function shareWorkoutWithDeviceHealth(session: WorkoutSession): Promise<void> {
-  const start = new Date(session.startedAt)
-  const end = session.completedAt ? new Date(session.completedAt) : null
-  if (
-    !end ||
-    !Number.isFinite(start.getTime()) ||
-    !Number.isFinite(end.getTime()) ||
-    end <= start
-  ) {
-    throw new Error("Only completed workouts with valid start and end times can be shared.")
-  }
-  const syncId = `voochealth:${session.userId}:${session.id}`
+/** A finished workout as Apple Health and Health Connect store it. */
+export type HealthWorkout = {
+  id: string
+  userId: string
+  title: string
+  startedAt: string | number
+  completedAt: string | number
+  /** The watch's readings during it: [time in ms, bpm]. */
+  heartRate?: HeartRateSample[]
+}
+
+/** Health Connect takes a heart rate record of at most a few thousand samples; this stays well under. */
+const HR_SAMPLES_PER_RECORD = 1000
+
+/**
+ * Asks to write workouts and heart rate, for the "Sync workouts" setting. Returns whether
+ * workouts may be written. Call only when the user turns the setting on.
+ */
+export async function allowWorkoutSync(): Promise<boolean> {
   if (Platform.OS === "android") {
     const health = await androidHealth()
     const granted = await health.requestPermission([
       { accessType: "write", recordType: "ExerciseSession" },
+      { accessType: "write", recordType: "HeartRate" },
     ])
-    if (
-      !granted.some(
+    return granted.some(
+      (permission) =>
+        permission.accessType === "write" && permission.recordType === "ExerciseSession",
+    )
+  }
+  if (Platform.OS === "ios") {
+    const health = await appleHealth()
+    await health.requestAuthorization({
+      toShare: ["HKWorkoutTypeIdentifier", "HKQuantityTypeIdentifierHeartRate"],
+    })
+    return (
+      health.authorizationStatusFor("HKWorkoutTypeIdentifier") ===
+      health.AuthorizationStatus.sharingAuthorized
+    )
+  }
+  return false
+}
+
+/**
+ * Writes a finished workout, and the watch's heart rate during it, to Apple Health or Health
+ * Connect. Never asks for access: it writes only what the user already allowed, so it can run
+ * on its own after a workout. Writing the same workout again replaces it.
+ */
+function workoutTimes(startedAt: string | number, completedAt: string | number) {
+  const start = new Date(startedAt)
+  const end = new Date(completedAt)
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+    throw new Error("Only completed workouts with valid start and end times can be shared.")
+  }
+  return { start, end }
+}
+
+export async function writeWorkoutToDeviceHealth(workout: HealthWorkout): Promise<void> {
+  const { start, end } = workoutTimes(workout.startedAt, workout.completedAt)
+  const syncId = `voochealth:${workout.userId}:${workout.id}`
+  // Readings outside the workout, or that a sensor could not really read, are left out.
+  const readings = (workout.heartRate ?? []).filter(
+    ([at, bpm]) => at >= start.getTime() && at <= end.getTime() && bpm >= 25 && bpm <= 250,
+  )
+  if (Platform.OS === "android") {
+    const health = await androidHealth()
+    const granted = await health.getGrantedPermissions()
+    const may = (recordType: string) =>
+      granted.some(
         (permission) =>
-          permission.accessType === "write" && permission.recordType === "ExerciseSession",
+          "recordType" in permission &&
+          permission.accessType === "write" &&
+          permission.recordType === recordType,
       )
-    ) {
-      throw new Error("Health Connect workout permission was not granted.")
-    }
-    await health.insertRecords([
+    if (!may("ExerciseSession"))
+      throw new Error("Allow VoocHealth to write workouts in Health Connect.")
+    const records: Parameters<typeof health.insertRecords>[0] = [
       {
         recordType: "ExerciseSession",
         exerciseType: health.ExerciseType.STRENGTH_TRAINING,
-        title: session.sessionTitle,
+        title: workout.title,
         startTime: start.toISOString(),
         endTime: end.toISOString(),
         metadata: { clientRecordId: syncId, clientRecordVersion: 1 },
       },
-    ])
+    ]
+    if (may("HeartRate")) {
+      for (let first = 0; first < readings.length; first += HR_SAMPLES_PER_RECORD) {
+        const part = readings.slice(first, first + HR_SAMPLES_PER_RECORD)
+        records.push({
+          recordType: "HeartRate",
+          startTime: new Date(part[0]![0]).toISOString(),
+          // A record must end after it starts, even with one reading.
+          endTime: new Date(part.at(-1)![0] + 1000).toISOString(),
+          samples: part.map(([at, bpm]) => ({
+            time: new Date(at).toISOString(),
+            beatsPerMinute: bpm,
+          })),
+          metadata: { clientRecordId: `${syncId}:hr:${first}`, clientRecordVersion: 1 },
+        })
+      }
+    }
+    await health.insertRecords(records)
     return
   }
   if (Platform.OS === "ios") {
     const health = await appleHealth()
-    await health.requestAuthorization({ toShare: ["HKWorkoutTypeIdentifier"] })
+    const shareHeartRate =
+      health.authorizationStatusFor("HKQuantityTypeIdentifierHeartRate") ===
+      health.AuthorizationStatus.sharingAuthorized
     await health.saveWorkoutSample(
       health.WorkoutActivityType.traditionalStrengthTraining,
-      [],
+      // Saved with the workout, so Health shows the heart rate on it.
+      shareHeartRate
+        ? readings.map(([at, bpm]) => ({
+            quantityType: "HKQuantityTypeIdentifierHeartRate" as const,
+            unit: "count/min",
+            quantity: bpm,
+            startDate: new Date(at),
+            endDate: new Date(at),
+          }))
+        : [],
       start,
       end,
       undefined,
-      {
-        HKSyncIdentifier: syncId,
-        HKSyncVersion: 1,
-      },
+      { HKSyncIdentifier: syncId, HKSyncVersion: 1 },
     )
     return
   }
   throw new Error("Sharing workouts requires a supported Android or iOS device.")
+}
+
+/** Call only in response to an explicit request to share this completed workout. */
+export async function shareWorkoutWithDeviceHealth(session: WorkoutSession): Promise<void> {
+  if (!session.completedAt)
+    throw new Error("Only completed workouts with valid start and end times can be shared.")
+  workoutTimes(session.startedAt, session.completedAt)
+  if (Platform.OS !== "android" && Platform.OS !== "ios")
+    throw new Error("Sharing workouts requires a supported Android or iOS device.")
+  if (!(await allowWorkoutSync()))
+    throw new Error(
+      `${Platform.OS === "ios" ? "Apple Health" : "Health Connect"} permission was not granted.`,
+    )
+  await writeWorkoutToDeviceHealth({
+    id: session.id,
+    userId: session.userId,
+    title: session.sessionTitle,
+    startedAt: session.startedAt,
+    completedAt: session.completedAt,
+  })
 }

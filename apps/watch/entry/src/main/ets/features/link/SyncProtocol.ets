@@ -46,6 +46,18 @@ export interface WorkoutPlan {
   name: string;
   minutes: number;
   exercises: PlanExercise[];
+  /** The heart rate to warn at, in bpm, from the wearer's age or setting; 0 or absent for none. */
+  hrLimit?: number;
+}
+
+/** The wearer's heart rate readings since the last batch, oldest first, for the phone. */
+export interface HeartRateBatch {
+  id: string;
+  bpm: number[];
+  at: number[];
+  /** The watch is warning the wearer that their heart rate has stayed above `limit`. */
+  high: boolean;
+  limit: number;
 }
 
 export interface SharedSession {
@@ -118,7 +130,10 @@ export interface FoodLog {
 }
 
 export interface SyncMessage {
-  /** 'hello', 'key', 'plan', 'day' (phone), 'welcome', 'food' (watch), 'reps' or 'session' (both). */
+  /**
+   * 'hello', 'key', 'plan', 'day' (phone), 'welcome', 'food', 'hr' (watch), 'reps' or 'session'
+   * (both).
+   */
   t: string;
   v?: number;
   phone?: string;
@@ -143,6 +158,7 @@ export interface SyncMessage {
   live?: LiveReps;
   day?: DayInfo;
   logs?: FoodLog[];
+  hr?: HeartRateBatch;
 }
 
 export interface Slot {
@@ -269,6 +285,18 @@ function toEnvelope(message: SyncMessage): voochealth.watch.v1.IEnvelope | undef
     const envelope: voochealth.watch.v1.IEnvelope = { foodLogBatch: batch };
     return envelope;
   }
+  if (message.t === 'hr') {
+    const hr = message.hr as HeartRateBatch;
+    const out: voochealth.watch.v1.IHeartRate = {
+      sessionId: text(hr.id),
+      bpm: hr.bpm,
+      atMs: hr.at,
+      high: hr.high ? true : undefined,
+      limitBpm: count(hr.limit),
+    };
+    const envelope: voochealth.watch.v1.IEnvelope = { heartRate: out };
+    return envelope;
+  }
   if (message.t === 'ack') {
     const ack: voochealth.watch.v1.IAck = { frameId: count(message.id as number) };
     const envelope: voochealth.watch.v1.IEnvelope = { ack: ack };
@@ -358,6 +386,7 @@ function fromProto(bytes: string): SyncMessage | undefined {
       name: plan.name ?? '',
       minutes: plan.minutes ?? 0,
       exercises: exercises,
+      hrLimit: plan.heartRateLimitBpm ?? 0,
     };
     const message: SyncMessage = { t: 'plan', plan: read, key: plan.key ?? '' };
     return message;
@@ -535,6 +564,7 @@ export function isPlan(plan: WorkoutPlan): boolean {
   return (
     isText(plan.name, 60) &&
     isCount(plan.minutes, 600) &&
+    (plan.hrLimit === undefined || isCount(plan.hrLimit, 250)) &&
     Array.isArray(plan.exercises) &&
     plan.exercises.length <= MAX_EXERCISES &&
     plan.exercises.every(

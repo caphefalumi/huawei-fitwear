@@ -1,5 +1,7 @@
-import { act, render, screen } from "@testing-library/react-native"
+import { act, fireEvent, render, screen } from "@testing-library/react-native"
 import { Linking } from "react-native"
+
+import { useHealthPrefs } from "@/features/health/store/health-prefs.store"
 
 import { usePairing } from "../pairing.store"
 import { WatchScreen } from "../screens/watch-screen"
@@ -12,14 +14,19 @@ jest.mock("expo-secure-store", () => ({
 }))
 jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(async () => {}),
+  selectionAsync: jest.fn(async () => {}),
   NotificationFeedbackType: { Success: "success" },
 }))
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }))
+jest.mock("@/features/auth", () => ({
+  useAuth: () => ({ user: { id: "u1", birthDate: "1996-01-01" } }),
+}))
 
 beforeEach(() => {
+  useHealthPrefs.setState({ heartRateAlerts: true, heartRateLimit: null })
   usePairing.setState({ enabled: false, name: "" })
   useWatchStore.setState({ status: "off", error: null })
 })
@@ -53,4 +60,24 @@ test("offers the settings app when Bluetooth permission is refused", async () =>
 
   expect(screen.getByText("Open settings")).toBeTruthy()
   expect(open).not.toHaveBeenCalled()
+})
+
+test("the heart rate warning starts at the wearer's estimated maximum and can be changed", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 5, 15) })
+  await render(<WatchScreen />)
+  // 208 - 0.7 x 30
+  expect(screen.getByText("187 bpm")).toBeTruthy()
+  expect(screen.getByText("Your estimated maximum at 30, from your birth date.")).toBeTruthy()
+
+  await fireEvent.press(screen.getByLabelText("Lower the limit"))
+  expect(useHealthPrefs.getState().heartRateLimit).toBe(182)
+  expect(screen.getByText("182 bpm")).toBeTruthy()
+
+  await fireEvent.press(screen.getByText("Use the limit for my age"))
+  expect(useHealthPrefs.getState().heartRateLimit).toBeNull()
+
+  await fireEvent(screen.getByLabelText("High heart rate warning"), "valueChange", false)
+  expect(useHealthPrefs.getState().heartRateAlerts).toBe(false)
+  expect(screen.queryByText("187 bpm")).toBeNull()
+  jest.useRealTimers()
 })
