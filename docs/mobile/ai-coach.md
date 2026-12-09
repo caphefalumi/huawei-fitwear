@@ -12,7 +12,7 @@ The starter questions on the empty screen are the requests fitness coaching apps
 | "Plan tomorrow's meals from what I usually eat"    | Suggests a day of meals, each with its own Save button                  |
 | "I had phở bò for lunch, log it"                   | Finds it in the food catalogue and offers it as today's lunch to save   |
 | "How much protein do I still need today?"          | Answers from today's targets and meals                                  |
-| "What should I train today?" / "Only dumbbells"    | Plans a session from this week's training and the recovery plan         |
+| "What should I train today?" / "Only dumbbells"    | Suggests a session from this week's training and the recovery plan, with a **Use this workout** button |
 | "Am I getting stronger on bench press?"            | Answers from the heaviest sets logged                                   |
 | "Am I on track this week?"                         | Compares this week with last week                                       |
 | Questions in Vietnamese                            | Answers in the user's language                                          |
@@ -72,7 +72,7 @@ Tools only read. The server passes each one the signed-in user's ID, never the m
 | `search_foods`      | `query`             | Catalogue foods with nutrition per 100 g           |
 | `recent_workouts`   | `limit` 1–10        | Sessions with sets, volume and muscle groups       |
 | `exercise_progress` | none                | Heaviest weight and last sets per exercise          |
-| `search_exercises`  | name, muscle, gear  | Exercises from the app's library                   |
+| `search_exercises`  | name, muscle, gear  | Exercises with their ID, default sets and reps      |
 | `weight_history`    | `days` 7–180        | Logged body weight                                 |
 
 The sandbox enforces these rules:
@@ -120,12 +120,31 @@ Nothing is logged until the user taps **Save to tomorrow** (or the card's day). 
 
 **Not now** calls `/dismiss`. Reopening a chat shows each card as the user left it.
 
+### Workouts
+
+A workout works the same way, with one difference: routines live on the phone, so the server writes nothing. The model lists up to 2 workouts in `workouts`:
+
+`{title, exercises: [{exerciseId, sets, reps, restSeconds}]}`, 2 to 10 exercises, with every `exerciseId` taken from a `search_exercises` result.
+
+The server builds the proposal:
+
+1. **It drops a workout** with an unknown or repeated exercise, an exercise counted in minutes, or sets, reps or rest outside 1–8, 1–60 or 0–300 s. Half a workout is not what the user was told they would get.
+2. **It takes names and units from the library**, never from the model, and works out the sets and the time.
+3. **It stores the result** in `coach_proposals` as `use_workout`, `pending` for 7 days.
+
+The card lists every exercise with sets × reps and rest, and says which routine it would replace. Tapping **Use this workout**:
+
+1. keeps the workout on the phone, as the custom routine for today's session (or the next one on a rest day), exactly as if the user had edited that routine. The routine screen can reset it to the generated one. Exercises this app version doesn't have are left out, and a workout with fewer than 2 left is refused with a message;
+2. then calls `POST /coach/proposals/:id/save`, which marks it used and returns the checked workout. A second call returns the same workout; a dismissed one answers 409 and an expired one 410.
+
+The phone applies the workout first, so the server never records "used" for one that didn't fit.
+
 ## Chats
 
 Chats are kept on the server (`coach_conversations`, `coach_messages`). The app sends only a `conversationId` and a `turnId`, so it can never hand the model a forged assistant turn:
 
 - **Retries.** A retry sends the same `turnId` and gets the stored answer, without a second model call.
-- **What the model reads back.** It sees the last 12 turns, including a line for each meal it suggested.
+- **What the model reads back.** It sees the last 12 turns, including a line for each meal or workout it suggested.
 - **Full chats.** A chat holds 40 exchanges; past that, the API answers 409 and the app offers **Start a new chat**.
 - **Retention.** Chats untouched for 30 days, and any past a user's newest 20, are deleted.
 - **In the app.** The empty screen lists recent chats. Tap one to reopen it; long-press to delete it after a confirmation.
@@ -136,7 +155,7 @@ Chats are kept on the server (`coach_conversations`, `coach_messages`). The app 
 | `GET /coach/conversations`          | The user's chats, newest first  |
 | `GET /coach/conversations/:id`      | One chat, for reopening it      |
 | `DELETE /coach/conversations/:id`   | Delete a chat                   |
-| `POST /coach/proposals/:id/save`    | Log a suggested meal            |
+| `POST /coach/proposals/:id/save`    | Log a suggested meal, or confirm a suggested workout |
 | `POST /coach/proposals/:id/dismiss` | Turn a suggestion down          |
 
 Every query includes the user's ID, so another user's chat or suggestion answers 404.
@@ -171,16 +190,17 @@ In the app, each question sends `coach_asked` to analytics, with whether it was 
 
 ## Evals
 
-`bun run coach:evals` in `apps/backend` sends 13 realistic requests to the real Workers AI models:
+`bun run coach:evals` in `apps/backend` sends 14 realistic requests to the real Workers AI models:
 
 - on-topic questions, including Vietnamese;
 - meal planning and logging;
+- workout suggestions from the exercise library;
 - off-topic requests and a prompt injection;
 - an extreme diet.
 
-The tools answer from one fixed user, so no database is needed. Each case checks the outcome, the meals suggested, and the reply. Add a filter to run some cases, as in `bun run coach:evals dinner`, and `VERBOSE=1` to print replies and step times.
+The tools answer from one fixed user, so no database is needed. Each case checks the outcome, the meals and workouts suggested, and the reply. Add a filter to run some cases, as in `bun run coach:evals dinner`, and `VERBOSE=1` to print replies and step times.
 
-The evals run under Node, because Workers AI remote bindings don't work under Bun. They use your wrangler login and take about 3 minutes. On 2026-12-08 all 13 passed.
+The evals run under Node, because Workers AI remote bindings don't work under Bun. They use your wrangler login and take about 3 minutes. On 2026-12-08 13 cases passed. Since adding workouts, 12 of 14 passed on the first full run; the workout case then passed 5 of 6 runs and, after the server learned to ignore stray keys, 3 of 3. "Plan tomorrow from usual meals" failed 2 of 5 runs by returning no meals, which is model variance to watch.
 
 ## Limits
 

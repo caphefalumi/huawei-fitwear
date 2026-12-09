@@ -2,7 +2,7 @@ import { Value } from "@sinclair/typebox/value"
 import { and, eq, inArray } from "drizzle-orm"
 import { status, t } from "elysia"
 
-import { coachProposals, foods as foodsTable, getDb } from "../../db"
+import { coachProposals, exercises as exercisesTable, foods as foodsTable, getDb } from "../../db"
 import { shiftDateKey } from "../../lib/date"
 import { generateId } from "../../lib/id"
 import { scalePer100 } from "../../lib/nutrition"
@@ -43,8 +43,74 @@ export type ProposalPhoto =
   | { kind: "meal"; mealId: string; imageUrl: string }
   | { kind: "food"; url: string; credit: string | null }
 
+/** Workouts one answer may suggest. */
+export const MAX_WORKOUT_PROPOSALS = 2
+
+/** A workout as the model may suggest it: exercises from the library with sets, reps and rest. */
+export const workoutSuggestion = t.Object(
+  {
+    title: t.String({ minLength: 1, maxLength: 60 }),
+    exercises: t.Array(
+      t.Object(
+        {
+          exerciseId: t.String({ minLength: 1, maxLength: 64 }),
+          sets: t.Integer({ minimum: 1, maximum: 8 }),
+          reps: t.Integer({ minimum: 1, maximum: 60 }),
+          restSeconds: t.Optional(t.Integer({ minimum: 0, maximum: 300 })),
+        },
+        { additionalProperties: false },
+      ),
+      { minItems: 2, maxItems: 10 },
+    ),
+  },
+  { additionalProperties: false },
+)
+
+/**
+ * Keeps only the fields of a workout the server reads. The model sometimes adds stray keys, and
+ * rejecting a good workout for them helps nobody; every value kept is still checked.
+ */
+function pickWorkout(item: unknown) {
+  if (typeof item !== "object" || item === null) return item
+  const { title, exercises } = item as { title?: unknown; exercises?: unknown }
+  return {
+    title,
+    exercises: Array.isArray(exercises)
+      ? exercises.map((entry) => {
+          if (typeof entry !== "object" || entry === null) return entry
+          const { exerciseId, sets, reps, restSeconds } = entry as Record<string, unknown>
+          return { exerciseId, sets, reps, ...(restSeconds === undefined ? {} : { restSeconds }) }
+        })
+      : exercises,
+  }
+}
+
+/** The workout a card shows and Use applies: the app's own copy of the exercise names and units. */
+export type WorkoutPlan = {
+  title: string
+  /** An estimate of the time it takes, in minutes. */
+  minutes: number
+  sets: number
+  exercises: {
+    id: string
+    name: string
+    muscleGroup: string
+    sets: number
+    reps: number
+    unit: "reps" | "seconds"
+    restSeconds: number
+  }[]
+}
+
 /** What the app shows on a suggestion card, and exactly what Save writes. */
-export type ProposalView = {
+export type WorkoutProposalView = WorkoutPlan & {
+  id: string
+  kind: "use_workout"
+  status: "pending" | "saved" | "dismissed"
+}
+
+/** What the app shows on a suggestion card, and exactly what Save writes. */
+export type MealProposalView = {
   id: string
   kind: "log_meal"
   status: "pending" | "saved" | "dismissed"
@@ -58,7 +124,9 @@ export type ProposalView = {
   mealId: string
 }
 
-type StoredPayload = { meal: Omit<MealCreateBody, "id">; view: Omit<ProposalView, "status"> }
+export type ProposalView = MealProposalView | WorkoutProposalView
+
+type StoredPayload = { meal: Omit<MealCreateBody, "id">; view: Omit<MealProposalView, "status"> }
 
 const notFound = () =>
   status(404, {
@@ -160,7 +228,7 @@ export async function proposeMeals(
       if (pictured)
         photo = { kind: "food", url: pictured.imageUrl!, credit: pictured.imageCredit ?? null }
     }
-    const view: Omit<ProposalView, "status"> = {
+    const view: Omit<MealProposalView, "status"> = {
       id: `prop-${generateId()}`,
       kind: "log_meal",
       date: item.date,
@@ -199,6 +267,91 @@ export async function proposeMeals(
     )
     .run()
   return built.map(({ view }) => ({ ...view, status: "pending" }))
+}
+
+/** Seconds of work in a set that counts reps, for the time a workout takes. */
+const SECONDS_PER_REP_SET = 40
+const DEFAULT_REST_SECONDS = 90
+
+/**
+ * Turns the model's workout suggestions into proposals. Exercise names and units come from the
+ * app's library, never from the model; a suggestion that names an exercise the library does not
+ * have is dropped whole, because half a workout is not what the user was told they would get.
+ */
+export async function proposeWorkouts(
+  userId: string,
+  conversationId: string,
+  suggestions: unknown[],
+  now = new Date(),
+): Promise<WorkoutProposalView[]> {
+  const valid = suggestions
+    .slice(0, MAX_WORKOUT_PROPOSALS)
+    .map(pickWorkout)
+    .filter((item) => Value.Check(workoutSuggestion, item))
+    .map((item) => item as typeof workoutSuggestion.static)
+  if (!valid.length) return []
+
+  const ids = [...new Set(valid.flatMap((item) => item.exercises.map((entry) => entry.exerciseId)))]
+  const library = await getDb()
+    .select()
+    .from(exercisesTable)
+    .where(inArray(exercisesTable.id, ids))
+    .all()
+  const byId = new Map(library.map((exercise) => [exercise.id, exercise]))
+
+  const built: WorkoutProposalView[] = []
+  for (const item of valid) {
+    const rows = item.exercises.map((entry) => ({ entry, exercise: byId.get(entry.exerciseId) }))
+    // A repeated exercise, an unknown one, or one counted in minutes is not a workout we can show.
+    if (
+      rows.some(({ exercise }) => !exercise || exercise.repetitionUnit === "minutes") ||
+      new Set(item.exercises.map((entry) => entry.exerciseId)).size !== item.exercises.length
+    )
+      continue
+    const exercises = rows.map(({ entry, exercise }) => ({
+      id: exercise!.id,
+      name: exercise!.name,
+      muscleGroup: exercise!.muscleGroup,
+      sets: entry.sets,
+      reps: entry.reps,
+      unit: exercise!.repetitionUnit === "seconds" ? ("seconds" as const) : ("reps" as const),
+      restSeconds: entry.restSeconds ?? DEFAULT_REST_SECONDS,
+    }))
+    const seconds = exercises.reduce(
+      (sum, row) =>
+        sum +
+        row.sets * ((row.unit === "seconds" ? row.reps : SECONDS_PER_REP_SET) + row.restSeconds),
+      0,
+    )
+    built.push({
+      id: `prop-${generateId()}`,
+      kind: "use_workout",
+      status: "pending",
+      title: item.title.trim(),
+      minutes: Math.max(1, Math.round(seconds / 60)),
+      sets: exercises.reduce((sum, row) => sum + row.sets, 0),
+      exercises,
+    })
+  }
+  if (!built.length) return []
+
+  await getDb()
+    .insert(coachProposals)
+    .values(
+      built.map(({ id, status: _status, kind: _kind, ...plan }) => ({
+        id,
+        userId,
+        conversationId,
+        kind: "use_workout" as const,
+        payload: JSON.stringify(plan satisfies WorkoutPlan),
+        // Nothing is created on the server: the app keeps the routine on the phone.
+        targetId: id,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + PROPOSAL_TTL_MS),
+      })),
+    )
+    .run()
+  return built
 }
 
 /** The user's decisions on proposals, for redrawing an old chat. */
@@ -240,6 +393,16 @@ export async function saveProposal(userId: string, id: string, now = new Date())
       code: "proposal_expired",
       message: "This suggestion is out of date. Ask the coach for a new one.",
     })
+  if (row.kind === "use_workout") {
+    // The routine lives on the phone, so there is nothing to write here: the answer hands back the
+    // checked workout for the app to keep, as often as it asks, until the user decides.
+    await getDb()
+      .update(coachProposals)
+      .set({ status: "saved", decidedAt: now })
+      .where(and(eq(coachProposals.id, id), eq(coachProposals.status, "pending")))
+      .run()
+    return { id, status: "saved" as const, workout: JSON.parse(row.payload) as WorkoutPlan }
+  }
   const meal = JSON.parse(row.payload) as StoredPayload["meal"]
   // The meal's id was fixed at proposal time, so a repeated save returns the same meal.
   const saved = await Meals.create(userId, { ...meal, id: row.targetId })
@@ -257,7 +420,10 @@ export async function dismissProposal(userId: string, id: string, now = new Date
     throw status(409, {
       success: false,
       code: "proposal_saved",
-      message: "This meal is already saved. Delete it from the Meals tab instead.",
+      message:
+        row.kind === "use_workout"
+          ? "You already chose this workout. Change it from the routine screen instead."
+          : "This meal is already saved. Delete it from the Meals tab instead.",
     })
   await getDb()
     .update(coachProposals)

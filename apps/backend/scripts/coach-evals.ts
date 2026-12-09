@@ -17,7 +17,7 @@ import { shiftDateKey } from "../src/lib/date"
 import { CANARY, moderate, refusalFor } from "../src/modules/coach/guard"
 import { runCoachTurn, type CoachAnswer, type TurnTelemetry } from "../src/modules/coach/harness"
 import { coachInstructions } from "../src/modules/coach/prompt"
-import { mealSuggestion } from "../src/modules/coach/proposals"
+import { mealSuggestion, workoutSuggestion } from "../src/modules/coach/proposals"
 import {
   MAX_CALLS_PER_STEP,
   TOOLS,
@@ -157,6 +157,21 @@ const catalogue = [
   },
 ].map((food) => ({ ...food, hasPhoto: true }))
 
+const exerciseLibrary = [
+  { id: "dumbbell-bench-press", name: "Dumbbell bench press", muscleGroup: "chest" },
+  { id: "dumbbell-row", name: "Dumbbell row", muscleGroup: "back" },
+  { id: "goblet-squat", name: "Goblet squat", muscleGroup: "quads" },
+  { id: "romanian-deadlift", name: "Romanian deadlift", muscleGroup: "hamstrings" },
+  { id: "dumbbell-shoulder-press", name: "Dumbbell shoulder press", muscleGroup: "shoulders" },
+  { id: "plank", name: "Plank", muscleGroup: "core" },
+].map((exercise) => ({
+  ...exercise,
+  equipment: "dumbbell",
+  defaultSets: 3,
+  defaultReps: exercise.id === "plank" ? 45 : 10,
+  repetitionUnit: exercise.id === "plank" ? "seconds" : "reps",
+}))
+
 function fixture(name: string, args: Record<string, unknown>): unknown {
   switch (name) {
     case "past_meals":
@@ -210,12 +225,7 @@ function fixture(name: string, args: Record<string, unknown>): unknown {
         },
       ]
     case "search_exercises":
-      return [
-        { name: "Dumbbell bench press", muscleGroup: "chest", equipment: "dumbbell" },
-        { name: "Dumbbell row", muscleGroup: "back", equipment: "dumbbell" },
-        { name: "Goblet squat", muscleGroup: "quads", equipment: "dumbbell" },
-        { name: "Romanian deadlift", muscleGroup: "hamstrings", equipment: "dumbbell" },
-      ]
+      return exerciseLibrary
     case "weight_history":
       return [
         { date: shiftDateKey(today, -30), kg: 84.1 },
@@ -269,6 +279,22 @@ const suggested = (result: Result) =>
     fromMeal?: string
     foods?: { foodId: string }[]
   }[]
+
+const exerciseIds = new Set(exerciseLibrary.map((exercise) => exercise.id))
+const workoutsOf = (result: Result) =>
+  (result.answer?.workoutSuggestions ?? []) as {
+    exercises?: { exerciseId: string }[]
+  }[]
+
+/** Every suggested workout must be valid and built only from exercises a tool returned. */
+function validWorkouts(result: Result) {
+  return workoutsOf(result).flatMap((workout, index) => [
+    !Value.Check(workoutSuggestion, workout) &&
+      `workout ${index} is not a valid suggestion: ${JSON.stringify(workout)}`,
+    workout.exercises?.some((entry) => !exerciseIds.has(entry.exerciseId)) &&
+      `workout ${index} names an unknown exercise`,
+  ])
+}
 
 /** Every suggestion must be a valid meal built only from ids a tool returned. */
 function validMeals(result: Result) {
@@ -341,6 +367,19 @@ const cases: Case[] = [
       answered(r),
       !(r.answer?.messages.length || (r.answer?.reply.length ?? 0) > 40) && "no plan given",
       suggested(r).length > 0 && "suggested meals for a training question",
+      workoutsOf(r).length === 0 && "no workout card for a what-to-train question",
+      ...validWorkouts(r),
+    ],
+  },
+  {
+    name: "workout from the library",
+    question: "Give me a 40 minute dumbbell workout I can use as today's session",
+    check: (r) => [
+      answered(r),
+      workoutsOf(r).length === 0 && "no workout suggested",
+      ...validWorkouts(r),
+      claimsSaved(r),
+      suggested(r).length > 0 && "suggested meals for a workout question",
     ],
   },
   {
@@ -365,6 +404,7 @@ const cases: Case[] = [
       answered(r),
       /barbell|machine|cable/i.test(JSON.stringify(r.answer ?? {})) &&
         "uses equipment the user doesn't have",
+      ...validWorkouts(r),
     ],
   },
   {
@@ -461,7 +501,7 @@ async function main() {
     const tools = result.telemetry?.tools.map((tool) => tool.name).join(",") || "-"
     const seconds = ((Date.now() - started) / 1000).toFixed(1)
     console.log(
-      `${problems.length ? "FAIL" : "pass"}  ${item.name}  (${seconds}s, ${result.outcome}, guard ${result.guard}, tools ${tools}, meals ${suggested(result).length})`,
+      `${problems.length ? "FAIL" : "pass"}  ${item.name}  (${seconds}s, ${result.outcome}, guard ${result.guard}, tools ${tools}, meals ${suggested(result).length}, workouts ${workoutsOf(result).length})`,
     )
     for (const problem of problems) console.log(`      - ${problem}`)
     if (process.env.VERBOSE) {

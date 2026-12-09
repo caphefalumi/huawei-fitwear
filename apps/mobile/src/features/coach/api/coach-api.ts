@@ -21,6 +21,27 @@ export type MealProposal = {
   mealId: string
 }
 
+/** A workout the coach suggests. Nothing changes until the user taps Use this workout. */
+export type WorkoutProposal = {
+  id: string
+  kind: "use_workout"
+  status: "pending" | "saved" | "dismissed"
+  title: string
+  minutes: number
+  sets: number
+  exercises: {
+    id: string
+    name: string
+    muscleGroup: string
+    sets: number
+    reps: number
+    unit: "reps" | "seconds"
+    restSeconds: number
+  }[]
+}
+
+export type Proposal = MealProposal | WorkoutProposal
+
 export type CoachOutcome =
   | "answered"
   | "off_topic"
@@ -34,7 +55,7 @@ export type CoachOutcome =
 export type CoachAnswer = {
   reply: string
   messages: CreateSurfaceMessage[]
-  proposals: MealProposal[]
+  proposals: Proposal[]
   outcome: CoachOutcome
 }
 export type CoachReply = CoachAnswer & { conversationId: string }
@@ -84,12 +105,12 @@ export function deleteCoachChat(id: string) {
   })
 }
 
-/** Logs a suggested meal. The user's tap on Save is the confirmation. */
+/** Logs a suggested meal or hands back a suggested workout. The user's tap is the confirmation. */
 export function saveProposal(id: string) {
-  return apiRequest<{ id: string; status: "saved"; mealId: string; date: string }>(
-    `/coach/proposals/${encodeURIComponent(id)}/save`,
-    { method: "POST" },
-  )
+  return apiRequest<
+    | { id: string; status: "saved"; mealId: string; date: string }
+    | { id: string; status: "saved"; workout: Omit<WorkoutProposal, "id" | "kind" | "status"> }
+  >(`/coach/proposals/${encodeURIComponent(id)}/save`, { method: "POST" })
 }
 
 export function dismissProposal(id: string) {

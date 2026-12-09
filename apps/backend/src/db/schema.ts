@@ -368,7 +368,7 @@ export const coachProposals = sqliteTable(
     conversationId: text("conversationId")
       .notNull()
       .references(() => coachConversations.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["log_meal"] }).notNull(),
+    kind: text("kind", { enum: ["log_meal", "use_workout"] }).notNull(),
     /** The validated request the save runs, as JSON. */
     payload: text("payload").notNull(),
     /** The id the saved record gets, chosen up front so a repeated save writes once. */
