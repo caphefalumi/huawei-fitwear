@@ -21,6 +21,9 @@ const nutrientKeys = Object.keys(nutrientLabels) as NutrientKey[]
 type Nutrients = Record<NutrientKey, string>
 type Unit = "g" | "ml"
 type Basis = "per100" | "serving"
+
+/** A nutrient as typed in a field: never negative, at most one decimal (`4.5`, not `4.545454`). */
+const nutrientText = (value: number) => String(Math.round(Math.max(0, value) * 10) / 10)
 type ProductDraft = { amount?: string; values?: Partial<Nutrients> }
 
 function labelNumber(value: string) {
@@ -98,7 +101,7 @@ export function ReviewItemScreen() {
     const entered = productDraft?.values?.[key]
     if (entered !== undefined) return entered
     if (unit !== catalogUnit || !Number.isFinite(catalog[key]) || !(labelAmount > 0)) return ""
-    return String(basis === "per100" ? catalog[key] : catalog[key] * (labelAmount / 100))
+    return nutrientText(basis === "per100" ? catalog[key] : catalog[key] * (labelAmount / 100))
   }
   const draft = barcode
     ? {
@@ -190,10 +193,10 @@ export function ReviewItemScreen() {
         const retainServing = Number.isFinite(savedAmount) && savedAmount > 0
         const factor = source.kind === "serving" && retainServing ? savedAmount / source.amount : 1
         const values: Partial<Nutrients> = {}
-        if (nutrition.kcal != null) values.energy = String(nutrition.kcal * factor)
-        if (nutrition.protein != null) values.protein = String(nutrition.protein * factor)
-        if (nutrition.carbs != null) values.carbs = String(nutrition.carbs * factor)
-        if (nutrition.fat != null) values.fat = String(nutrition.fat * factor)
+        if (nutrition.kcal != null) values.energy = nutrientText(nutrition.kcal * factor)
+        if (nutrition.protein != null) values.protein = nutrientText(nutrition.protein * factor)
+        if (nutrition.carbs != null) values.carbs = nutrientText(nutrition.carbs * factor)
+        if (nutrition.fat != null) values.fat = nutrientText(nutrition.fat * factor)
         return {
           ...prev,
           [key]: {

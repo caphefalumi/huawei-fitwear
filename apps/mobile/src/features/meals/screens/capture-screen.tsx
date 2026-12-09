@@ -541,7 +541,7 @@ export function MealCaptureScreen() {
                   style={styles.torch}
                 />
               </>
-            ) : (
+            ) : waiting ? null : (
               <View style={styles.empty}>
                 <SymbolView
                   name={{

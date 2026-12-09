@@ -75,6 +75,7 @@ import { useWorkoutLog } from "../store/workout-log.store"
 import { findExercise } from "../utils/catalog"
 import { EQUIPMENT_LABELS } from "../utils/muscle-groups"
 import { addQueuedWorkout } from "../utils/offline-workout"
+import { repsLabel, repsWord } from "../utils/plural"
 import { nextLoad, type ExerciseProgression } from "../utils/progression"
 import {
   fromDateKey,
@@ -115,7 +116,7 @@ export const formatClock = (totalSeconds: number) => {
 }
 
 const unitLabel = (exercise: RoutineExercise, value: number) =>
-  exercise.unit === "seconds" ? `${value}s` : `${value} reps`
+  exercise.unit === "seconds" ? `${value}s` : repsLabel(value)
 // Done on the watch ("saved") and a finished workout both show the summary here.
 const finishedOnWatch = (status: string) => status === "done" || status === "saved"
 const average = (values: number[]) =>
@@ -1067,7 +1068,9 @@ function ActiveSession({
                     </Text>
                     <Text style={styles.summaryValue}>
                       {sets.map((set) => set.reps).join(", ")}
-                      {item.unit === "seconds" ? " s" : " reps"}
+                      {item.unit === "seconds"
+                        ? " s"
+                        : ` ${repsWord(sets.length === 1 ? (sets[0]?.reps ?? 0) : 2)}`}
                     </Text>
                   </View>
                 </View>
@@ -1219,7 +1222,7 @@ function ActiveSession({
             </Animated.Text>
             <Text style={styles.countOf}>
               of {target}
-              {seconds ? " s" : " reps"}
+              {seconds ? " s" : ` ${repsWord(target)}`}
             </Text>
           </ProgressRing>
           <RoundButton
@@ -1292,7 +1295,11 @@ function ActiveSession({
             {formatClock(restLeft)}
           </Text>
           {lastItem && lastValue ? (
-            <Text style={styles.restLogged}>Logged {unitLabel(lastItem, lastValue.reps)}</Text>
+            <Text style={styles.restLogged}>
+              {lastValue.reps === 0 && lastItem.unit !== "seconds"
+                ? "Set done"
+                : `Logged ${unitLabel(lastItem, lastValue.reps)}`}
+            </Text>
           ) : null}
         </ProgressRing>
         <View style={styles.restAdjust}>

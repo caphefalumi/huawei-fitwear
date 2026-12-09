@@ -15,6 +15,7 @@ import { usePlanInput, usePlanPreferences } from "../store/plan-preferences.stor
 import { formatLoad, loadUnit, useLoads } from "../store/training-weights.store"
 import { backToBackFullBody, useWorkoutLog } from "../store/workout-log.store"
 import { findExercise } from "../utils/catalog"
+import { repsWord } from "../utils/plural"
 import { fromDateKey, routineOn, type RoutineExercise } from "../utils/routines"
 import { warmUpCount } from "../utils/warm-up"
 
@@ -29,7 +30,7 @@ function ExerciseRow({ exercise, index }: { exercise: RoutineExercise; index: nu
   const load = catalog ? loadFor(catalog) : null
   const weight = load && catalog ? `${formatLoad(load.kg)} ${loadUnit(catalog)}` : "Body weight"
   const target = exercise.prescription.split("x")[1]
-  const reps = exercise.unit === "seconds" ? target : `${target} reps`
+  const reps = exercise.unit === "seconds" ? target : `${target} ${repsWord(Number(target))}`
 
   return (
     <Pressable

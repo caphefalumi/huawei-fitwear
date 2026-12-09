@@ -26,17 +26,25 @@ export function Screen({
   const insets = useSafeAreaInsets()
 
   return (
-    <ScrollView
-      style={[styles.screen, style]}
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: 12 + insets.top, paddingBottom: 26 + insets.bottom },
-        contentStyle,
-      ]}
-    >
-      {children}
-    </ScrollView>
+    <View style={styles.screen}>
+      <ScrollView
+        style={[styles.screen, style]}
+        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: 12 + insets.top, paddingBottom: 26 + insets.bottom },
+          contentStyle,
+        ]}
+      >
+        {children}
+      </ScrollView>
+      {/* Scrolled cards pass behind the status bar, so the clock needs a solid backing. */}
+      <View
+        testID="status-backing"
+        pointerEvents="none"
+        style={[styles.statusBacking, { height: insets.top }]}
+      />
+    </View>
   )
 }
 
@@ -65,6 +73,13 @@ export function PageHeading({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: C.background,
+  },
+  statusBacking: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
     backgroundColor: C.background,
   },
   content: {
