@@ -43,6 +43,7 @@ const createBody = t.Object({
     t.Union([t.Literal("finger"), t.Literal("card"), t.Literal("coin"), t.Literal("none")]),
   ),
   aiConfidenceOverall: t.Optional(t.Number({ minimum: 0, maximum: 1 })),
+  title: t.Optional(t.String({ maxLength: 200 })),
   loggedAt: t.Optional(t.String({ format: "date-time" })),
   items: t.Array(itemBody, { minItems: 1, error: "A meal needs at least one item" }),
 })

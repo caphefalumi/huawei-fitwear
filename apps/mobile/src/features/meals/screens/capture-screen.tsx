@@ -382,6 +382,7 @@ export function MealCaptureScreen() {
         items: result,
         photoId,
         source,
+        title,
       } = await analyzeMutation.mutateAsync({
         image,
         angles,
@@ -390,7 +391,7 @@ export function MealCaptureScreen() {
       if (!active.current || current !== request.current) return
       if (!result.length)
         throw new Error("No food was identified. Try another photo or enter items manually.")
-      setAnalysis(result, image.uri, { photoId, source })
+      setAnalysis(result, image.uri, { photoId, source, ...(title ? { title } : {}) })
       posthog?.capture("meal_analysis_completed", {
         item_count: result.length,
         ...(source ? { source } : {}),

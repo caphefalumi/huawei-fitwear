@@ -46,7 +46,11 @@ export function MealResultScreen({ log, notice }: { log?: MealLog; notice?: Reac
   const { addItem, removeItem, updateItem, deleteMeal, logMeal, deleteLog } = meals
   const items = log?.items ?? meals.items
   // Named like its card in the journal: the largest foods, not the meal type.
-  const mealName = mealTitle({ items, mealType: log?.mealType ?? meals.mealType })
+  const mealName = mealTitle({
+    items,
+    mealType: log?.mealType ?? meals.mealType,
+    title: log ? log.title : meals.analysisTitle,
+  })
   const totals = log ? { kcal: log.kcal, ...log.macros } : meals.totals
   const { logAgain, dialog: logAgainDialog } = useLogAgain()
   const leftovers = useLeftovers(log)

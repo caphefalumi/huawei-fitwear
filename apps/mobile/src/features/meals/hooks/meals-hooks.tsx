@@ -67,7 +67,7 @@ export type FoodEntry = {
 }
 export type MealEstimate = Macros & { kcal: number }
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack"
-export type MealImage = { photoId?: string; source?: "detector" | "gemma" }
+export type MealImage = { photoId?: string; source?: "detector" | "gemma"; title?: string }
 export type MealLog = {
   id: string
   name: string
@@ -76,6 +76,7 @@ export type MealLog = {
   targetDate: string
   loggedAt: string
   mealType: MealType
+  title?: string | null
   imageUrl: string | null
   /** The photo of what was left after eating, once leftovers are logged. */
   leftoversImageUrl?: string | null
@@ -216,6 +217,7 @@ type MealsContextValue = {
   historyState: "ready" | "loading" | "offline" | "error"
   draftImage: string | null
   analysisSource?: MealImage["source"]
+  analysisTitle?: string
   setAnalysis: (items: ApiMealItem[], imageUri: string, image: MealImage) => void
   setDraftPhoto: (imageUri: string, image: MealImage) => void
   loggedKcal: number
@@ -527,7 +529,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
     if (!photoId && draftImage) {
       try {
         photoId = await uploadMealPhoto(draftImage)
-        setDraftPhoto(draftImage, { photoId })
+        setDraftPhoto(draftImage, { ...draftImageData, photoId })
       } catch (error) {
         if (!isUnreachable(error)) throw error
         showToast({ message: "The photo needs a connection, so this meal is saved without it." })
@@ -544,6 +546,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         targetDate: localDate(),
         loggedAt: new Date().toISOString(),
         scaleReferenceType: "none",
+        ...(draftImageData?.title ? { title: draftImageData.title } : {}),
         items: items.map(toApiItem),
         ...(photoId ? { photoId } : {}),
         ...(imageUrl ? { imageUrl } : {}),
@@ -630,6 +633,7 @@ export function MealsProvider({ children }: { children: ReactNode }) {
         totals,
         draftImage,
         analysisSource: draftImageData?.source,
+        analysisTitle: draftImageData?.title,
         setDraftPhoto,
         setAnalysis: (next, imageUri, image) => setAnalysis(next.map(fromApiItem), imageUri, image),
         history,

@@ -21,6 +21,7 @@ import {
   deleteMealImage,
   saveMealImage,
 } from "./photo-storage"
+import { shortTitle } from "./title"
 
 const DEFAULT_LIMIT = 20
 const round1 = (value: number) => Math.round(value * 10) / 10
@@ -92,6 +93,7 @@ export abstract class Meals {
       userId,
       targetDate: body.targetDate ?? toDateKey(loggedAt),
       mealType: body.mealType,
+      title: body.title?.trim() ? shortTitle(body.title.trim()) : null,
       imageUrl: body.imageUrl ?? null,
       leftoversImageUrl: null,
       scaleReferenceType: body.scaleReferenceType ?? "finger",

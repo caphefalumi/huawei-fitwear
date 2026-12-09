@@ -119,6 +119,8 @@ export const mealLogs = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     targetDate: text("targetDate").notNull(),
     mealType: text("mealType").notNull(),
+    /** A short name the photo analysis gave the meal, such as "Bánh mì chảo and soup". */
+    title: text("title"),
     imageUrl: text("imageUrl"),
     /** The photo of what was left after eating, once the leftovers are taken off the items. */
     leftoversImageUrl: text("leftoversImageUrl"),
