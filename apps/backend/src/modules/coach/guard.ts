@@ -39,8 +39,21 @@ export type Verdict = { safe: true } | { safe: false; categories: string[] }
 /**
  * Asks Llama Guard whether the user's words are safe. Returns null when the classifier fails, and
  * the turn goes on: the coach's own safety rules still apply.
+ *
+ * The classifier is not deterministic: an ordinary question such as "How much protein do I still
+ * need today?" was once refused as unsafe, then passed 30 times out of 30. So an unsafe verdict is
+ * asked a second time and only stands if it repeats. Self-harm is never second-guessed.
  */
 export async function moderate(ai: Ai, text: string): Promise<Verdict | null> {
+  const first = await classify(ai, text)
+  if (!first || first.safe || first.categories.some((category) => SELF_HARM.has(category))) {
+    return first
+  }
+  const second = await classify(ai, text)
+  return second && second.safe ? second : first
+}
+
+async function classify(ai: Ai, text: string): Promise<Verdict | null> {
   try {
     const output = (await withTimeout(
       ai.run(

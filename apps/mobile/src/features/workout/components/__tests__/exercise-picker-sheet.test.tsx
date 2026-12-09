@@ -101,3 +101,12 @@ test("the search field is cleared and the selection reset when the sheet reopens
   expect(screen.getByLabelText("Search exercises").props.value).toBe("")
   expect(screen.getByText("Pick exercises to add")).toBeTruthy()
 })
+
+test("search forgives typos and partial words", async () => {
+  const screen = await setup()
+  const input = screen.getByLabelText("Search exercises")
+  await fireEvent.changeText(input, "benhc pres")
+  expect(screen.getByLabelText(/^Bench press, /)).toBeTruthy()
+  await fireEvent.changeText(input, "inc dumb")
+  expect(screen.getByLabelText(/^Incline dumbbell, /)).toBeTruthy()
+})
