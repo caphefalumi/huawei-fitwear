@@ -205,6 +205,8 @@ export type HealthWorkout = {
   completedAt: string | number
   /** The watch's readings during it: [time in ms, bpm]. */
   heartRate?: HeartRateSample[]
+  /** Estimated active energy in kcal; left out when it could not be worked out. */
+  activeKcal?: number | null
 }
 
 /** Health Connect takes a heart rate record of at most a few thousand samples; this stays well under. */
@@ -220,6 +222,7 @@ export async function allowWorkoutSync(): Promise<boolean> {
     const granted = await health.requestPermission([
       { accessType: "write", recordType: "ExerciseSession" },
       { accessType: "write", recordType: "HeartRate" },
+      { accessType: "write", recordType: "ActiveCaloriesBurned" },
     ])
     return granted.some(
       (permission) =>
@@ -229,7 +232,11 @@ export async function allowWorkoutSync(): Promise<boolean> {
   if (Platform.OS === "ios") {
     const health = await appleHealth()
     await health.requestAuthorization({
-      toShare: ["HKWorkoutTypeIdentifier", "HKQuantityTypeIdentifierHeartRate"],
+      toShare: [
+        "HKWorkoutTypeIdentifier",
+        "HKQuantityTypeIdentifierHeartRate",
+        "HKQuantityTypeIdentifierActiveEnergyBurned",
+      ],
     })
     return (
       health.authorizationStatusFor("HKWorkoutTypeIdentifier") ===
@@ -282,6 +289,16 @@ export async function writeWorkoutToDeviceHealth(workout: HealthWorkout): Promis
         metadata: { clientRecordId: syncId, clientRecordVersion: 1 },
       },
     ]
+    const kcal = workout.activeKcal
+    if (may("ActiveCaloriesBurned") && kcal && kcal > 0 && kcal <= 20_000) {
+      records.push({
+        recordType: "ActiveCaloriesBurned",
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+        energy: { value: kcal, unit: "kilocalories" },
+        metadata: { clientRecordId: `${syncId}:energy`, clientRecordVersion: 1 },
+      })
+    }
     if (may("HeartRate")) {
       for (let first = 0; first < readings.length; first += HR_SAMPLES_PER_RECORD) {
         const part = readings.slice(first, first + HR_SAMPLES_PER_RECORD)
@@ -306,6 +323,10 @@ export async function writeWorkoutToDeviceHealth(workout: HealthWorkout): Promis
     const shareHeartRate =
       health.authorizationStatusFor("HKQuantityTypeIdentifierHeartRate") ===
       health.AuthorizationStatus.sharingAuthorized
+    const shareEnergy =
+      health.authorizationStatusFor("HKQuantityTypeIdentifierActiveEnergyBurned") ===
+      health.AuthorizationStatus.sharingAuthorized
+    const kcal = workout.activeKcal
     await health.saveWorkoutSample(
       health.WorkoutActivityType.traditionalStrengthTraining,
       // Saved with the workout, so Health shows the heart rate on it.
@@ -320,7 +341,7 @@ export async function writeWorkoutToDeviceHealth(workout: HealthWorkout): Promis
         : [],
       start,
       end,
-      undefined,
+      shareEnergy && kcal && kcal > 0 && kcal <= 20_000 ? { energyBurned: kcal } : undefined,
       { HKSyncIdentifier: syncId, HKSyncVersion: 1 },
     )
     return
@@ -346,4 +367,134 @@ export async function shareWorkoutWithDeviceHealth(session: WorkoutSession): Pro
     startedAt: session.startedAt,
     completedAt: session.completedAt,
   })
+}
+
+/** A logged meal as Apple Health and Health Connect store it: energy and the three macros. */
+export type HealthMeal = {
+  id: string
+  userId: string
+  name: string
+  mealType: "breakfast" | "lunch" | "dinner" | "snack"
+  loggedAt: string | number
+  kcal: number
+  proteinG: number
+  carbsG: number
+  fatG: number
+}
+
+const mealSyncId = (userId: string, id: string) => `voochealth:${userId}:meal:${id}`
+
+/** Apple Health keeps each nutrient as a sample of its own. */
+const MEAL_QUANTITIES = [
+  ["HKQuantityTypeIdentifierDietaryEnergyConsumed", "kcal", "kcal"],
+  ["HKQuantityTypeIdentifierDietaryProtein", "g", "proteinG"],
+  ["HKQuantityTypeIdentifierDietaryCarbohydrates", "g", "carbsG"],
+  ["HKQuantityTypeIdentifierDietaryFatTotal", "g", "fatG"],
+] as const
+
+/**
+ * Asks to write meals' nutrition, for the "Sync meals" setting. Returns whether it may be
+ * written. Call only when the user turns the setting on.
+ */
+export async function allowMealSync(): Promise<boolean> {
+  if (Platform.OS === "android") {
+    const health = await androidHealth()
+    const granted = await health.requestPermission([
+      { accessType: "write", recordType: "Nutrition" },
+    ])
+    return granted.some(
+      (permission) => permission.accessType === "write" && permission.recordType === "Nutrition",
+    )
+  }
+  if (Platform.OS === "ios") {
+    const health = await appleHealth()
+    await health.requestAuthorization({ toShare: MEAL_QUANTITIES.map(([type]) => type) })
+    return MEAL_QUANTITIES.every(
+      ([type]) =>
+        health.authorizationStatusFor(type) === health.AuthorizationStatus.sharingAuthorized,
+    )
+  }
+  return false
+}
+
+/**
+ * Writes one meal's nutrition to Apple Health or Health Connect. Never asks for access. Writing
+ * the same meal again replaces it, so an edited meal does not appear twice.
+ */
+export async function writeMealToDeviceHealth(meal: HealthMeal): Promise<void> {
+  const at = new Date(meal.loggedAt)
+  if (!Number.isFinite(at.getTime())) throw new Error("This meal has no valid time.")
+  const syncId = mealSyncId(meal.userId, meal.id)
+  // A version that only goes up, so a newer write wins over an older one.
+  const version = Date.now()
+  if (Platform.OS === "android") {
+    const health = await androidHealth()
+    const granted = await health.getGrantedPermissions()
+    const may = granted.some(
+      (permission) =>
+        "recordType" in permission &&
+        permission.accessType === "write" &&
+        permission.recordType === "Nutrition",
+    )
+    if (!may) throw new Error("Allow VoocHealth to write nutrition in Health Connect.")
+    const types = {
+      breakfast: health.MealType.BREAKFAST,
+      lunch: health.MealType.LUNCH,
+      dinner: health.MealType.DINNER,
+      snack: health.MealType.SNACK,
+    }
+    await health.insertRecords([
+      {
+        recordType: "Nutrition",
+        name: meal.name,
+        mealType: types[meal.mealType],
+        // A record spans a time; one second, ending when the meal was logged, never ends later than now.
+        startTime: new Date(at.getTime() - 1000).toISOString(),
+        endTime: at.toISOString(),
+        energy: { value: meal.kcal, unit: "kilocalories" },
+        protein: { value: meal.proteinG, unit: "grams" },
+        totalCarbohydrate: { value: meal.carbsG, unit: "grams" },
+        totalFat: { value: meal.fatG, unit: "grams" },
+        metadata: { clientRecordId: syncId, clientRecordVersion: version },
+      },
+    ])
+    return
+  }
+  if (Platform.OS === "ios") {
+    const health = await appleHealth()
+    for (const [type, unit, field] of MEAL_QUANTITIES) {
+      await health.saveQuantitySample(type, unit, meal[field], at, at, {
+        HKSyncIdentifier: `${syncId}:${field}`,
+        HKSyncVersion: version,
+        HKFoodType: meal.name,
+      })
+    }
+    return
+  }
+  throw new Error("Sharing meals requires a supported Android or iOS device.")
+}
+
+/** Takes a meal out of Apple Health or Health Connect, after it was deleted in VoocHealth. */
+export async function deleteMealFromDeviceHealth(userId: string, id: string): Promise<void> {
+  const syncId = mealSyncId(userId, id)
+  if (Platform.OS === "android") {
+    const health = await androidHealth()
+    await health.deleteRecordsByUuids("Nutrition", [], [syncId])
+    return
+  }
+  if (Platform.OS === "ios") {
+    const health = await appleHealth()
+    for (const [type, , field] of MEAL_QUANTITIES) {
+      await health.deleteObjects(type, {
+        metadata: {
+          withMetadataKey: "HKSyncIdentifier",
+          // ComparisonPredicateOperator.equalTo; a number, so nothing extra is loaded on Android.
+          operatorType: 4,
+          value: `${syncId}:${field}`,
+        },
+      })
+    }
+    return
+  }
+  throw new Error("Sharing meals requires a supported Android or iOS device.")
 }

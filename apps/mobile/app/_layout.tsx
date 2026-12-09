@@ -13,7 +13,7 @@ import { AnimatedSplashOverlay } from "@/components/animated-icon"
 import { NetworkStatusBanner } from "@/components/feedback/network-status"
 import { ToastHost } from "@/components/feedback/toast"
 import { APP_ROUTES, AuthProvider, useAuth } from "@/features/auth"
-import { HealthProvider, keepHealthPrefs } from "@/features/health"
+import { HealthProvider, keepHealthPrefs, MealHealthSync } from "@/features/health"
 import { HealthPrompt } from "@/features/health/components/health-prompt"
 import { MealsProvider } from "@/features/meals"
 import {
@@ -81,6 +81,7 @@ function AccountProviders({ owner, children }: PropsWithChildren<{ owner: string
           <KeepSettings owner={owner} />
           <PrefetchExerciseLoops />
           <HealthPrompt />
+          <MealHealthSync />
           {notificationsSupported ? <ReminderSync /> : null}
           <StreakWidgetSync />
           {children}
