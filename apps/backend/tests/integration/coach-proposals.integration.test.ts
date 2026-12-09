@@ -213,8 +213,8 @@ describe("Coach workout suggestions", () => {
     setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv() })
   })
 
-  const ask = async (token: string, workouts: unknown[]) => {
-    coachAnswers({ reply: "", surface: null, meals: [], workouts })
+  const ask = async (token: string, workouts: unknown[], reply = "") => {
+    coachAnswers({ reply, surface: null, meals: [], workouts })
     const response = await request("/coach/chat", token, "POST", {
       turnId: `turn-${Math.random().toString(36).slice(2, 10)}`,
       message: "What should I train today?",
@@ -315,6 +315,18 @@ describe("Coach workout suggestions", () => {
     ])
     expect(reply.proposals).toHaveLength(0)
     expect(reply.reply).toContain("couldn't put that together")
+  })
+
+  it("never tells the user to tap a workout card that was dropped", async () => {
+    const token = await account("lifter@fitwear.dev")
+    const reply = await ask(
+      token,
+      [{ title: "Made up", exercises: [{ exerciseId: "not-in-the-library", sets: 3, reps: 8 }] }],
+      "Here is a workout. Tap Use this workout to start your session!",
+    )
+    expect(reply.proposals).toHaveLength(0)
+    expect(reply.reply).toContain("couldn't put that together")
+    expect(reply.reply).not.toContain("Use this workout")
   })
 
   it("confirms with the checked workout, once, and keeps decisions private", async () => {

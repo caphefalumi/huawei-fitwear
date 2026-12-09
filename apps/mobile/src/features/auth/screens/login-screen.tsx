@@ -121,6 +121,8 @@ export function LoginScreen({ onCreateAccount }: { onCreateAccount?: () => void 
     }
     submittingRef.current = true
     setSubmitting(true)
+    // A message from the last attempt must not stay up while this one is in flight.
+    setValidationError(null)
     clearLoginError()
     try {
       await signIn(email.trim(), password)

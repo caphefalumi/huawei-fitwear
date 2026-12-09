@@ -326,7 +326,7 @@ test("restores the in-progress set after an exit", async () => {
   await relaunched.findByText("Resume previous session?")
   await fireEvent.press(relaunched.getByText("Continue"))
   expect(relaunched.getByText(new RegExp(`^Set 2 of ${first.sets}`))).toBeTruthy()
-  expect(relaunched.getByLabelText("1 reps")).toBeTruthy()
+  expect(relaunched.getByLabelText("1 rep")).toBeTruthy()
   await relaunched.unmount()
   queryClient.clear()
 })
