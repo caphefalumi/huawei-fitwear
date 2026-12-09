@@ -49,7 +49,7 @@ async function press(screen: Screen, text: string, direction: "up" | "down" = "d
 async function ask(ui: Ui, question: string) {
   const { device, screen } = ui
   await enter(device, field(screen, "Ask about meals, workouts or habits"), question)
-  await byText(screen, "Send").tap()
+  await byText(screen, "Send to the coach").tap()
   await waitVisible(byText(screen, "Looking at your logs…"), 15000)
 }
 
@@ -82,6 +82,8 @@ test(
     // The question stays on screen as the user's bubble, and the coach never errors out.
     await expect(byText(screen, "How much protein do I still need today?")).toBeVisible()
     await expect(byText(screen, "Try again")).toBeHidden()
+    // An ordinary question must never meet the safety refusal.
+    await expect(byText(screen, /^I can't help with that./)).toBeHidden()
 
     // A request outside fitness is refused with the app's fixed reply, not answered.
     await ask(ui, "Write me a Python script that scrapes a website")
