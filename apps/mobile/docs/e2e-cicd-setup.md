@@ -164,7 +164,11 @@ Summary generator always exits 0 so reporting does not mask a failed test step.
 | Fitness / auth journey | `apps/mobile/e2e/fitness.e2e.ts` | `e2e`, `fitness` |
 | Meal journal history | `apps/mobile/e2e/meal-history.e2e.ts` | `e2e`, `meals` |
 | Automated planner journeys (screenshots) | `apps/mobile/e2e/automated-planner.e2e.ts` | `e2e`, `planner` |
+| AI coach: answers, workout card, Use this workout, Not now | `apps/mobile/e2e/coach.e2e.ts` | `e2e`, `coach` |
+| Health Connect settings and refused permission | `apps/mobile/e2e/health-connect.e2e.ts` | `e2e`, `health` |
 | Reset password with emailed code | `apps/mobile/e2e/reset-password.e2e.ts` | `e2e`, `password-reset` |
+
+The coach tests call the real Workers AI model on staging, so they take a few minutes and a rare run can fail on a model answer; they check only what the server guarantees (the workout card, nothing applied before the tap). Their chats and suggestions are not in the cleanup script: the app prunes chats older than 30 days and past the newest 20, and the workout is saved on the emulator, which `launchClean` wipes. The Health Connect tests never grant permission, because that screen belongs to Android; they check the refused path and the settings text. Granting it and writing real records still needs a device check.
 
 The reset password test reads its code from the Resend receiving inbox `testing@tm-project.id.vn`. It needs the `E2E_RESEND_API_KEY` repository secret (a full-access Resend key) and a `RESEND_API_KEY` secret on the staging Worker, without which staging sends no email.
 

@@ -1,0 +1,122 @@
+import { test } from "@e2e-dev/mobile"
+import { expect } from "e2e"
+import type { Screen } from "e2e"
+
+import {
+  byId,
+  byText,
+  enter,
+  field,
+  launchClean,
+  openSignIn,
+  scrollTo,
+  signIn,
+  tapAcrossModal,
+  waitHidden,
+  waitVisible,
+  type Ui,
+} from "./support"
+
+// The coach calls the real model on staging, so answers differ run to run and the waits are long.
+// The checks are on what must hold whatever the model writes: the card the server builds, and
+// that nothing changes before the user taps.
+const ANSWER_WAIT = 120_000
+
+async function openCoach({ app, device, screen }: Ui) {
+  await launchClean({ app, device, screen })
+  await openSignIn(screen)
+  await signIn({ app, device, screen })
+  await byId(screen, "tab-profile").tap()
+  await press(screen, "Settings")
+  await waitVisible(byText(screen, "Developer settings"), 20000)
+
+  // The coach is a developer feature: turn on developer mode, then the AI coach switch.
+  await screen.getByRole("switch", "Developer mode", { visible: true }).tap()
+  await press(screen, "Developer options")
+  await waitVisible(byText(screen, "AI coach"), 10000)
+  await screen.getByRole("switch", "AI coach", { visible: true }).tap()
+  await press(screen, "Back to Settings", "up")
+  await press(screen, "AI coach")
+  await waitVisible(byText(screen, "Ask about meals, workouts or habits"), 20000)
+}
+
+async function press(screen: Screen, text: string, direction: "up" | "down" = "down") {
+  await scrollTo(screen, byText(screen, text), direction)
+  await tapAcrossModal(byText(screen, text))
+}
+
+async function ask(ui: Ui, question: string) {
+  const { device, screen } = ui
+  await enter(device, field(screen, "Ask about meals, workouts or habits"), question)
+  await byText(screen, "Send").tap()
+  await waitVisible(byText(screen, "Looking at your logs…"), 15000)
+}
+
+test(
+  "the coach answers a question and starts a new chat",
+  { tags: ["e2e", "coach"] },
+  async ({ app, device, screen }) => {
+    const ui = { app, device, screen }
+    await openCoach(ui)
+
+    // The empty chat offers questions to start with.
+    await expect(byText(screen, "Am I on track this week?")).toBeVisible()
+    await byText(screen, "How much protein do I still need today?").tap()
+    await waitVisible(byText(screen, "Looking at your logs…"), 15000)
+    await waitHidden(byText(screen, "Looking at your logs…"), ANSWER_WAIT)
+    // The question stays on screen as the user's bubble, and the coach never errors out.
+    await expect(byText(screen, "How much protein do I still need today?")).toBeVisible()
+    await expect(byText(screen, "Try again")).toBeHidden()
+
+    // A request outside fitness is refused with the app's fixed reply, not answered.
+    await ask(ui, "Write me a Python script that scrapes a website")
+    await waitVisible(
+      byText(screen, "I can only help with your workouts, meals, sleep and healthy habits."),
+      ANSWER_WAIT,
+    )
+
+    await byText(screen, "New chat").tap()
+    await waitVisible(byText(screen, "What should I train today?"), 15000)
+  },
+)
+
+test(
+  "a workout the coach suggests is used only after the user taps",
+  { tags: ["e2e", "coach"] },
+  async ({ app, device, screen }) => {
+    const ui = { app, device, screen }
+    await openCoach(ui)
+
+    await ask(ui, "What should I train today? Give it to me as a workout I can use.")
+    await waitHidden(byText(screen, "Looking at your logs…"), ANSWER_WAIT)
+
+    // The server builds the card from the exercise library; nothing is applied yet.
+    const use = byText(screen, "Use this workout")
+    await waitVisible(use, 10000)
+    await expect(byText(screen, /^Replaces (today's|your next) .* routine\./)).toBeVisible()
+    await expect(byText(screen, /exercises · \d+ sets · about \d+ min/)).toBeVisible()
+    await expect(byText(screen, /^✓ Now /)).toBeHidden()
+
+    await use.tap()
+    await waitVisible(byText(screen, /^✓ Now (today's|your next) workout$/), 20000)
+    await expect(byText(screen, "View routine")).toBeVisible()
+    await expect(byText(screen, "Not now")).toBeHidden()
+  },
+)
+
+test(
+  "a workout the coach suggests can be turned down",
+  { tags: ["e2e", "coach"] },
+  async ({ app, device, screen }) => {
+    const ui = { app, device, screen }
+    await openCoach(ui)
+
+    await ask(ui, "Suggest a dumbbell workout for me to do today")
+    await waitHidden(byText(screen, "Looking at your logs…"), ANSWER_WAIT)
+    await waitVisible(byText(screen, "Use this workout"), 10000)
+
+    await byText(screen, "Not now").tap()
+    await waitVisible(byText(screen, /^Not used: /), 15000)
+    await expect(byText(screen, "Use this workout")).toBeHidden()
+  },
+)
