@@ -44,7 +44,7 @@ async function freshSignUp(ui: Ui) {
   const { device, screen } = ui
   await launchClean(ui)
   await openSignIn(screen)
-  await byText(screen, "Sign up").tap()
+  await byText(screen, "Create account").tap()
   await waitVisible(byText(screen, "Create account"), 10000)
   await field(screen, "Your username").fill("E2E Member")
   await enter(device, field(screen, "Your email"), "e2e.member@fitwear.dev")
@@ -74,7 +74,7 @@ test(
     await byText(screen, "Back to log in").tap()
     await waitVisible(byText(screen, "Hi, welcome back."), 10000)
 
-    await byText(screen, "Sign up").tap()
+    await byText(screen, "Create account").tap()
     await waitVisible(byText(screen, "Create account"), 10000)
     await byId(screen, "sign-up-submit").tap()
     await expect(byText(screen, "Enter your username.")).toBeVisible()

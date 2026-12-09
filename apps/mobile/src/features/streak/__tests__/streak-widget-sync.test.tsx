@@ -111,7 +111,7 @@ test("signing out clears the widget", () => {
   expect(update).toHaveBeenCalledWith({
     url: "mobile://streak",
     entries: [],
-    message: "Sign in to see your streak.",
+    message: "Log in to see your streak.",
   })
 })
 

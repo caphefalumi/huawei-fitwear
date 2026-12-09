@@ -79,6 +79,7 @@ import { repsLabel, repsWord } from "../utils/plural"
 import { nextLoad, type ExerciseProgression } from "../utils/progression"
 import {
   fromDateKey,
+  nextRepTarget,
   repTargetKey,
   routineOn,
   type PlanInput,
@@ -119,8 +120,6 @@ const unitLabel = (exercise: RoutineExercise, value: number) =>
   exercise.unit === "seconds" ? `${value}s` : repsLabel(value)
 // Done on the watch ("saved") and a finished workout both show the summary here.
 const finishedOnWatch = (status: string) => status === "done" || status === "saved"
-const average = (values: number[]) =>
-  Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
 
 type Phase = "set" | "rest" | "summary"
 
@@ -783,15 +782,20 @@ function ActiveSession({
     done
       .filter(({ item }) => item.unit === unit)
       .reduce((total, { sets }) => total + sets.reduce((acc, value) => acc + value.reps, 0), 0)
-  // Sets logged at 0 say nothing about what to aim for next time.
-  const repTarget = (sets: LoggedSet[]) => {
-    const reps = sets.map((set) => set.reps).filter((value) => value > 0)
-    return reps.length ? average(reps) : 0
-  }
-  const changed = done.filter(({ item, sets }) => {
-    const reps = repTarget(sets)
-    return reps > 0 && reps !== item.reps
-  })
+  const plannedSets = routine.exercises.reduce((sum, item) => sum + item.sets, 0)
+  /** At least half the planned working sets: a full enough workout to praise and to learn from. */
+  const mostlyDone = plannedSets > 0 && totalSets * 2 >= plannedSets
+  const repTarget = (item: RoutineExercise, sets: LoggedSet[]) =>
+    nextRepTarget(
+      item.reps,
+      sets.map((set) => set.reps),
+      findExercise(item.key)?.reps ?? item.reps,
+      item.unit === "seconds" ? "seconds" : "reps",
+    )
+  // A cut-short workout says little about what to aim for next time.
+  const changed = mostlyDone
+    ? done.filter(({ item, sets }) => repTarget(item, sets) !== item.reps)
+    : []
 
   /** The watch's readings for this workout, oldest first. */
   const watchHeartRate = () => {
@@ -835,7 +839,7 @@ function ActiveSession({
     if (saving) return
     if (loggedCount) {
       if (!user?.id) {
-        setSaveError("Sign in to save your workout.")
+        setSaveError("Log in to save your workout.")
         return
       }
       setSaving(true)
@@ -889,7 +893,10 @@ function ActiveSession({
     if (keepReps && changed.length)
       saveRepTargets(
         Object.fromEntries(
-          changed.map(({ item, sets }) => [repTargetKey(routine.name, item.key), repTarget(sets)]),
+          changed.map(({ item, sets }) => [
+            repTargetKey(routine.name, item.key),
+            repTarget(item, sets),
+          ]),
         ),
       )
     if (totalSets) {
@@ -1027,7 +1034,7 @@ function ActiveSession({
               <SymbolView name={glyphs.check} size={30} tintColor={C.onAccent} />
             </Animated.View>
             <Text style={styles.celebrateTitle} accessibilityRole="header">
-              {totalSets ? "Great work!" : "Workout ended"}
+              {mostlyDone ? "Great work!" : totalSets ? "Workout saved" : "Workout ended"}
             </Text>
             <Text style={styles.celebrateSub}>
               {!totalSets
@@ -1375,11 +1382,19 @@ function ActiveSession({
         {phase === "rest" ? (
           <Button label="Skip rest" onPress={() => setPhase("set")} />
         ) : (
-          <Button
-            label="Done set"
-            icon={<SymbolView name={glyphs.check} size={18} tintColor={C.onAccent} />}
-            onPress={doneSet}
-          />
+          <>
+            {draft === 0 ? (
+              <Text style={styles.doneHint}>
+                {exercise?.unit === "seconds" ? "Count at least 1 second" : "Count at least 1 rep"}
+              </Text>
+            ) : null}
+            <Button
+              label="Done set"
+              icon={<SymbolView name={glyphs.check} size={18} tintColor={C.onAccent} />}
+              onPress={doneSet}
+              disabled={draft === 0}
+            />
+          </>
         )}
       </Footer>
       {exitDialog}
@@ -1393,6 +1408,11 @@ const HEALTH_APP = Platform.OS === "ios" ? "Apple Health" : "Health Connect"
 
 /** Shape rule: icon buttons and chips are round, text buttons 16, cards 20. */
 const styles = StyleSheet.create({
+  doneHint: {
+    fontSize: 12,
+    color: C.textMuted,
+    textAlign: "center",
+  },
   container: {
     flex: 1,
     backgroundColor: C.background,

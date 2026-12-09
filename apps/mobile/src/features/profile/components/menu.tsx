@@ -1,13 +1,20 @@
-import { Image } from "expo-image"
 import { SymbolView, type SymbolViewProps } from "expo-symbols"
 import { Children, type PropsWithChildren } from "react"
 import { StyleSheet, Text, View } from "react-native"
+import Svg, { Path } from "react-native-svg"
 
 import { Card } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
 
-const chevron = require("@/assets/images/profile/chevron-right.svg")
+// Drawn inline, so it is there on the first frame instead of decoding after the row.
+function Chevron() {
+  return (
+    <Svg accessible={false} width={16} height={16} viewBox="0 0 16 16" fill="none">
+      <Path d="M6 12L10 8L6 4" strokeWidth={2} strokeLinecap="round" stroke={C.accentBorder} />
+    </Svg>
+  )
+}
 
 export function MenuGroup({ title, children }: PropsWithChildren<{ title?: string }>) {
   return (
@@ -43,10 +50,12 @@ export function MenuRow({
     <>
       {icon ? <SymbolView name={icon} size={22} tintColor={C.textMuted} /> : null}
       <Text style={styles.label}>{label}</Text>
-      {value ? <Text style={styles.value}>{value}</Text> : null}
-      {onPress ? (
-        <Image accessible={false} source={chevron} style={styles.chevron} contentFit="contain" />
+      {value ? (
+        <Text style={styles.value} numberOfLines={1}>
+          {value}
+        </Text>
       ) : null}
+      {onPress ? <Chevron /> : null}
     </>
   )
   if (!onPress) return <View style={styles.row}>{content}</View>
@@ -81,5 +90,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: C.textMuted,
   },
-  chevron: { width: 16, height: 16 },
 })

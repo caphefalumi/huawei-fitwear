@@ -13,6 +13,7 @@ import { Palette as C } from "@/theme"
 import { useWorkouts } from "../hooks/workout-hooks"
 import { usePlanInput, usePlanPreferences, useRoutines } from "../store/plan-preferences.store"
 import { useWorkoutLog } from "../store/workout-log.store"
+import { routineDoneOn } from "../utils/done-today"
 import { MUSCLE_GROUPS } from "../utils/muscle-groups"
 import { routineOn, type PlanInput, type Routine } from "../utils/routines"
 
@@ -100,20 +101,10 @@ export function WorkoutPlanScreen() {
     week.find(({ date }) => dateKey(date) === todayKey)!
   const isToday = dateKey(selected.date) === todayKey
   const shown = isToday ? today : selected.routine
-  // Today's routine shows as done once it is saved, as Fitbod and Apple Fitness mark it: from
-  // this run's log (on the planner's clock) or from the account's saved workouts.
   const finished = useWorkoutLog((state) => state.finished)
   const { sessions } = useWorkouts()
   const doneToday =
-    isToday &&
-    shown.exercises.length > 0 &&
-    (finished.some((entry) => entry.date === todayKey && entry.routine === shown.name) ||
-      sessions.some(
-        (session) =>
-          session.completedAt !== null &&
-          session.sessionTitle === shown.name &&
-          dateKey(new Date(session.completedAt)) === todayKey,
-      ))
+    isToday && shown.exercises.length > 0 && routineDoneOn(todayKey, shown.name, finished, sessions)
 
   const [toast, setToast] = useState<string | null>(null)
   const signature = JSON.stringify(planParts(input))
@@ -329,7 +320,7 @@ const styles = StyleSheet.create({
     borderColor: C.accent,
   },
   dayLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   dayLabelActive: {
@@ -344,7 +335,7 @@ const styles = StyleSheet.create({
     color: C.onAccent,
   },
   dayName: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: "600",
     color: C.accent,
   },
@@ -424,7 +415,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.accentTint,
   },
   badgeLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
     color: C.accent,
   },
@@ -474,7 +465,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   footnote: {
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0.5,
     color: C.textMuted,
     paddingTop: 10,

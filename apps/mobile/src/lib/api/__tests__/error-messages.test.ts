@@ -35,7 +35,7 @@ describe("apiErrorMessage", () => {
   })
 
   test.each([
-    [401, "Your session expired. Sign in again."],
+    [401, "Your session expired. Log in again."],
     [403, "You don't have access to this information."],
     [404, "This item no longer exists."],
     [429, "Too many requests. Wait a moment, then try again."],
@@ -80,7 +80,7 @@ describe("userFacingAuthError", () => {
       "We could not sign you in. Check your email and password and try again.",
     )
     expect(userFacingAuthError(new ApiError("x", 409))).toBe(
-      "This email is already linked to an account. Sign in or use a different email.",
+      "This email is already linked to an account. Log in or use a different email.",
     )
     expect(userFacingAuthError(new ApiError("x", 410))).toBe(
       "Account deletion has completed. Create a new account to continue.",
@@ -96,25 +96,25 @@ describe("userFacingAuthError", () => {
 describe("userFacingSessionError", () => {
   test("offline or timed-out restores ask to sign in once back online", () => {
     expect(userFacingSessionError(new ApiError("x", 0, "NETWORK_ERROR"))).toBe(
-      "Could not restore your session. Sign in again when you're back online.",
+      "Could not restore your session. Log in again when you're back online.",
     )
     expect(userFacingSessionError(new ApiError("x", 0, "TIMEOUT"))).toBe(
-      "Could not restore your session. Sign in again when you're back online.",
+      "Could not restore your session. Log in again when you're back online.",
     )
   })
 
   test("expired sessions, server errors and other failures each have a message", () => {
     expect(userFacingSessionError(new ApiError("x", 401))).toBe(
-      "Your session expired. Sign in again.",
+      "Your session expired. Log in again.",
     )
     expect(userFacingSessionError(new ApiError("x", 500))).toBe(
-      "Something went wrong on our end. Sign in again.",
+      "Something went wrong on our end. Log in again.",
     )
     expect(userFacingSessionError(new ApiError("x", 404))).toBe(
-      "Could not restore your session. Sign in again.",
+      "Could not restore your session. Log in again.",
     )
     expect(userFacingSessionError("unexpected")).toBe(
-      "Could not restore your session. Sign in again.",
+      "Could not restore your session. Log in again.",
     )
   })
 })

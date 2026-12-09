@@ -27,6 +27,8 @@ export {
   useTrainingWeights,
   type StrengthLevel,
 } from "./store/training-weights.store"
+export { routineDoneOn } from "./utils/done-today"
+export { useWorkoutLog } from "./store/workout-log.store"
 export { useCoachWorkout } from "./hooks/use-coach-workout"
 export type { SuggestedWorkout } from "./utils/coach-workout"
 export { WorkoutHistoryCard } from "./components/workout-history-card"

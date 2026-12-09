@@ -168,6 +168,8 @@ export function ExerciseThumb({
           source={poster}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
+          cachePolicy="memory-disk"
+          transition={120}
         />
       ) : (
         <SymbolView name={glyphs.exercise} size={Math.round(size * 0.4)} tintColor={C.onAccent} />

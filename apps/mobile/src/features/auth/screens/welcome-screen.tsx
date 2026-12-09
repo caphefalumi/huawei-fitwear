@@ -38,11 +38,11 @@ export function WelcomeScreen() {
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Sign in"
+          accessibilityLabel="Log in"
           onPress={() => router.push("/(auth)/login")}
           style={styles.primaryButton}
         >
-          <Text style={styles.primaryLabel}>Sign In</Text>
+          <Text style={styles.primaryLabel}>Log in</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"

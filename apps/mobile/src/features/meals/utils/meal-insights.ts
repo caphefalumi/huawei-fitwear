@@ -115,7 +115,7 @@ export function recentMeals(meals: MealLog[], limit = 5): MealLog[] {
   const result: MealLog[] = []
   for (const meal of [...meals].sort((a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt))) {
     if (!meal.items.length) continue
-    const key = mealTitle(meal)
+    const key = mealTitle({ items: meal.items, mealType: meal.mealType })
     if (seen.has(key)) continue
     seen.add(key)
     result.push(meal)

@@ -3,6 +3,7 @@ import { router } from "expo-router"
 import { useRef, useState } from "react"
 import { findNodeHandle, Platform, ScrollView, StyleSheet, Text, View } from "react-native"
 import { AccessibilityInfo, type TextInputInstance } from "react-native"
+import { KeyboardAvoidingView } from "react-native-keyboard-controller"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Pressable } from "@/components/ui/pressable"
@@ -126,175 +127,185 @@ export function SignUpScreen({ onSignIn }: { onSignIn?: () => void } = {}) {
   const termsError = showErrors.terms ? fieldErrors.terms : undefined
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: 12 + insets.top, paddingBottom: 26 + insets.bottom },
-      ]}
-      keyboardDismissMode="interactive"
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        disabled={pending}
-        style={styles.back}
-        onPress={() => router.replace("/(auth)")}
-        hitSlop={8}
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: 12 + insets.top, paddingBottom: 26 + insets.bottom },
+        ]}
+        keyboardDismissMode="interactive"
       >
-        <Text style={styles.backLabel}>‹ Back</Text>
-      </Pressable>
-
-      <Text accessibilityRole="header" style={styles.title}>
-        Create account
-      </Text>
-
-      <View style={styles.form}>
-        <AuthField
-          colors={AuthColors}
-          label="Username"
-          inputRef={nameInput}
-          value={name}
-          error={Boolean(nameError)}
-          errorMessage={nameError}
-          onChangeText={(value) => {
-            setName(value)
-            if (showErrors.name) revalidateField("name")
-          }}
-          onBlur={() => validateOnBlur("name")}
-          placeholder="Your username"
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="username"
-          autoComplete="username"
-          returnKeyType="next"
-          editable={!pending}
-        />
-        <AuthField
-          colors={AuthColors}
-          label="Email"
-          inputRef={emailInput}
-          value={email}
-          error={Boolean(emailError)}
-          errorMessage={emailError}
-          onChangeText={(value) => {
-            setEmail(value)
-            if (showErrors.email) revalidateField("email")
-          }}
-          onBlur={() => validateOnBlur("email")}
-          placeholder="Your email"
-          keyboardType="email-address"
-          returnKeyType="next"
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="emailAddress"
-          autoComplete="email"
-          editable={!pending}
-        />
-        <DateOfBirthField
-          yearInputRef={birthYearInput}
-          value={birthDate}
-          onChange={(value) => {
-            setBirthDate(value)
-            if (showErrors.birthDate) {
-              setFieldError("birthDate", validateField("birthDate"))
-            }
-          }}
-          onBlurField={() => validateOnBlur("birthDate")}
-          error={birthError ?? null}
-          showError={Boolean(showErrors.birthDate)}
-          editable={!pending}
-        />
-        <AuthField
-          colors={AuthColors}
-          testID="sign-up-password"
-          label="Password"
-          inputRef={passwordInput}
-          helper={!passwordError ? PASSWORD_FIELD_HELPER : undefined}
-          error={Boolean(passwordError)}
-          errorMessage={passwordError}
-          maxLength={72}
-          value={password}
-          onChangeText={(value) => {
-            setPassword(value)
-            if (showErrors.password) revalidateField("password")
-          }}
-          onBlur={() => validateOnBlur("password")}
-          secureTextEntry
-          textContentType="newPassword"
-          autoComplete="new-password"
-          returnKeyType="done"
-          autoCorrect={false}
-          editable={!pending}
-          onSubmitEditing={() => void submit()}
-        />
-      </View>
-
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel="I accept the terms and privacy policy."
-        accessibilityState={{ checked: agreed, disabled: pending }}
-        disabled={pending}
-        style={styles.consent}
-        onPress={() => {
-          const next = !agreed
-          setAgreed(next)
-          if (showErrors.terms) {
-            setFieldError("terms", next ? undefined : validateField("terms"))
-          }
-        }}
-      >
-        <View style={[styles.checkbox, !agreed && styles.checkboxUnchecked]}>
-          {agreed ? (
-            <Image source={icons.check} style={styles.checkIcon} contentFit="contain" />
-          ) : null}
-        </View>
-        <Text style={styles.consentText}>I accept the terms and privacy policy.</Text>
-      </Pressable>
-      {termsError ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.termsError}>
-          {termsError}
-        </Text>
-      ) : null}
-
-      {serverError ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.serverError}>
-          {serverError}
-        </Text>
-      ) : null}
-
-      <Pressable
-        testID="sign-up-submit"
-        accessibilityRole="button"
-        accessibilityLabel="Create account"
-        accessibilityState={{ disabled: pending, busy: pending }}
-        disabled={pending}
-        onPress={() => {
-          void submit()
-        }}
-        style={[styles.primaryButton, pending && styles.disabled]}
-      >
-        <Text style={styles.primaryLabel}>Create account</Text>
-      </Pressable>
-
-      <View style={styles.privacy}>
-        <Image source={icons.lock} style={styles.lockIcon} contentFit="contain" />
-        <Text style={styles.privacyLabel}>Your health data is private</Text>
-      </View>
-
-      <View style={styles.footerRow}>
-        <Text style={styles.footerText}>Already have an account?</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Log in"
+          accessibilityLabel="Back"
           disabled={pending}
-          onPress={pending ? undefined : handleSignIn}
+          style={styles.back}
+          onPress={() => router.replace("/(auth)")}
           hitSlop={8}
         >
-          <Text style={styles.footerLink}>Log in</Text>
+          <Text style={styles.backLabel}>‹ Back</Text>
         </Pressable>
-      </View>
-    </ScrollView>
+
+        <Text accessibilityRole="header" style={styles.title}>
+          Create account
+        </Text>
+
+        <View style={styles.form}>
+          <AuthField
+            colors={AuthColors}
+            label="Username"
+            inputRef={nameInput}
+            value={name}
+            error={Boolean(nameError)}
+            errorMessage={nameError}
+            onChangeText={(value) => {
+              setName(value)
+              if (showErrors.name) revalidateField("name")
+            }}
+            onBlur={() => validateOnBlur("name")}
+            placeholder="Your username"
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="username"
+            autoComplete="username"
+            returnKeyType="next"
+            editable={!pending}
+          />
+          <AuthField
+            colors={AuthColors}
+            label="Email"
+            inputRef={emailInput}
+            value={email}
+            error={Boolean(emailError)}
+            errorMessage={emailError}
+            onChangeText={(value) => {
+              setEmail(value)
+              if (showErrors.email) revalidateField("email")
+            }}
+            onBlur={() => validateOnBlur("email")}
+            placeholder="Your email"
+            keyboardType="email-address"
+            returnKeyType="next"
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="emailAddress"
+            autoComplete="email"
+            editable={!pending}
+          />
+          <DateOfBirthField
+            yearInputRef={birthYearInput}
+            value={birthDate}
+            onChange={(value) => {
+              setBirthDate(value)
+              if (showErrors.birthDate) {
+                setFieldError("birthDate", validateField("birthDate"))
+              }
+            }}
+            onBlurField={() => validateOnBlur("birthDate")}
+            error={birthError ?? null}
+            showError={Boolean(showErrors.birthDate)}
+            editable={!pending}
+          />
+          <AuthField
+            colors={AuthColors}
+            testID="sign-up-password"
+            label="Password"
+            inputRef={passwordInput}
+            helper={!passwordError ? PASSWORD_FIELD_HELPER : undefined}
+            error={Boolean(passwordError)}
+            errorMessage={passwordError}
+            maxLength={72}
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value)
+              if (showErrors.password) revalidateField("password")
+            }}
+            onBlur={() => validateOnBlur("password")}
+            secureTextEntry
+            textContentType="newPassword"
+            autoComplete="new-password"
+            returnKeyType="done"
+            autoCorrect={false}
+            editable={!pending}
+            onSubmitEditing={() => void submit()}
+          />
+        </View>
+
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel="I accept the terms and privacy policy."
+          accessibilityState={{ checked: agreed, disabled: pending }}
+          disabled={pending}
+          style={styles.consent}
+          onPress={() => {
+            const next = !agreed
+            setAgreed(next)
+            if (showErrors.terms) {
+              setFieldError("terms", next ? undefined : validateField("terms"))
+            }
+          }}
+        >
+          <View style={[styles.checkbox, !agreed && styles.checkboxUnchecked]}>
+            {agreed ? (
+              <Image source={icons.check} style={styles.checkIcon} contentFit="contain" />
+            ) : null}
+          </View>
+          <Text style={styles.consentText}>I accept the terms and privacy policy.</Text>
+        </Pressable>
+        {termsError ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={styles.termsError}
+          >
+            {termsError}
+          </Text>
+        ) : null}
+
+        {serverError ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={styles.serverError}
+          >
+            {serverError}
+          </Text>
+        ) : null}
+
+        <Pressable
+          testID="sign-up-submit"
+          accessibilityRole="button"
+          accessibilityLabel="Create account"
+          accessibilityState={{ disabled: pending, busy: pending }}
+          disabled={pending}
+          onPress={() => {
+            void submit()
+          }}
+          style={[styles.primaryButton, pending && styles.disabled]}
+        >
+          <Text style={styles.primaryLabel}>Create account</Text>
+        </Pressable>
+
+        <View style={styles.privacy}>
+          <Image source={icons.lock} style={styles.lockIcon} contentFit="contain" />
+          <Text style={styles.privacyLabel}>Your health data is private</Text>
+        </View>
+
+        <View style={styles.footerRow}>
+          <Text style={styles.footerText}>Already have an account?</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Log in"
+            disabled={pending}
+            onPress={pending ? undefined : handleSignIn}
+            hitSlop={8}
+          >
+            <Text style={styles.footerLink}>Log in</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   )
 }
 

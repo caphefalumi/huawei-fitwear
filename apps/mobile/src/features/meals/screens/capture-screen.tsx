@@ -382,6 +382,7 @@ export function MealCaptureScreen() {
         items: result,
         photoId,
         source,
+        title,
       } = await analyzeMutation.mutateAsync({
         image,
         angles,
@@ -390,7 +391,7 @@ export function MealCaptureScreen() {
       if (!active.current || current !== request.current) return
       if (!result.length)
         throw new Error("No food was identified. Try another photo or enter items manually.")
-      setAnalysis(result, image.uri, { photoId, source })
+      setAnalysis(result, image.uri, { photoId, source, ...(title ? { title } : {}) })
       posthog?.capture("meal_analysis_completed", {
         item_count: result.length,
         ...(source ? { source } : {}),
@@ -653,18 +654,24 @@ export function MealCaptureScreen() {
                 disabled={Boolean(pending)}
                 onPress={selectLibrary}
               />
-              <Pressable
-                accessibilityLabel="Take meal photo"
-                disabled={!cameraGranted || Boolean(pending)}
-                style={({ pressed }) => [
-                  styles.shutterRing,
-                  pressed && styles.shutterPressed,
-                  (!cameraGranted || pending) && styles.inactive,
-                ]}
-                onPress={takePhoto}
-              >
-                <View style={styles.shutter} />
-              </Pressable>
+              {/* Without the camera there is no shutter: Allow camera access is the action. The
+                  slot stays so Library and Manual keep their places. */}
+              {!cameraGranted ? (
+                <View style={styles.shutterSlot} />
+              ) : (
+                <Pressable
+                  accessibilityLabel="Take meal photo"
+                  disabled={!cameraGranted || Boolean(pending)}
+                  style={({ pressed }) => [
+                    styles.shutterRing,
+                    pressed && styles.shutterPressed,
+                    (!cameraGranted || pending) && styles.inactive,
+                  ]}
+                  onPress={takePhoto}
+                >
+                  <View style={styles.shutter} />
+                </Pressable>
+              )}
               {addingAngle ? (
                 <CameraAction
                   icon={{ ios: "xmark", android: "close", web: "close" }}
@@ -890,6 +897,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
+  },
+  shutterSlot: {
+    width: 76,
+    height: 76,
   },
   shutterRing: {
     width: 76,

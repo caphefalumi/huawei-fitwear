@@ -353,12 +353,12 @@ export function LoginScreen({ onCreateAccount }: { onCreateAccount?: () => void 
                 <Text style={styles.footerText}>Don't have an account?</Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Sign up"
+                  accessibilityLabel="Create account"
                   disabled={loginPending}
                   onPress={loginPending ? undefined : handleCreateAccount}
                   hitSlop={8}
                 >
-                  <Text style={styles.footerLink}>Sign up</Text>
+                  <Text style={styles.footerLink}>Create account</Text>
                 </Pressable>
               </View>
             </View>

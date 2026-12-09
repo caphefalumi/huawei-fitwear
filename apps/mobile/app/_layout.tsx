@@ -173,7 +173,7 @@ function StartupErrorFallback() {
         alignItems: "center",
         justifyContent: "center",
         padding: 24,
-        backgroundColor: "#FFFFFF",
+        backgroundColor: Palette.background,
       }}
     >
       <Text style={{ color: "#111111", textAlign: "center" }}>

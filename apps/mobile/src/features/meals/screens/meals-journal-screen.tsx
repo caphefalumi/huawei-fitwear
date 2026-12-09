@@ -419,7 +419,7 @@ const styles = StyleSheet.create({
     borderColor: C.accent,
   },
   dayLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: C.textMuted,
   },
   dayDate: {
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   dayKcal: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: "600",
     color: C.accent,
   },

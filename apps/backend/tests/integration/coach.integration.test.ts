@@ -273,6 +273,25 @@ describe("Coach chat", () => {
     expect(offTopic).toMatchObject({ reply: OFF_TOPIC_REPLY, outcome: "off_topic" })
   })
 
+  it("lists a question once when its first try failed and the retry worked", async () => {
+    const { session } = await account()
+    const ask = () =>
+      request("/coach/chat", session.token, "POST", { turnId: "turn-0001", message: "Protein?" })
+    fakeAi({ answers: ["not json"] })
+    expect((await ask()).status).toBe(502)
+    const empty = (await (await request("/coach/conversations", session.token)).json()) as {
+      conversations: unknown[]
+    }
+    expect(empty.conversations).toEqual([])
+
+    fakeAi()
+    expect((await ask()).status).toBe(200)
+    const list = (await (await request("/coach/conversations", session.token)).json()) as {
+      conversations: { title: string }[]
+    }
+    expect(list.conversations.map((chat) => chat.title)).toEqual(["Protein?"])
+  })
+
   it("says when it is not configured or can't answer, and limits how often it is asked", async () => {
     const { session } = await account()
     setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv() })

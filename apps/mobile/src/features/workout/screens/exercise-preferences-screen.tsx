@@ -7,12 +7,15 @@ import ReanimatedSwipeable, {
   SwipeDirection,
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable"
+import Animated, { cubicBezier } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BackHeader, PageHeading, Screen, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
+import { Motion } from "@/theme/motion"
 
+import { CrossIcon, HeartButton, HeartIcon } from "../components/heart-button"
 import { usePlanPreferences } from "../store/plan-preferences.store"
 import { CATALOG, type CatalogExercise, type MuscleGroup } from "../utils/catalog"
 import { MUSCLE_GROUPS } from "../utils/muscle-groups"
@@ -44,12 +47,14 @@ function ExerciseRow({ exercise, status }: { exercise: CatalogExercise; status: 
       overshootFriction={8}
       renderLeftActions={() => (
         <View style={[styles.action, styles.likeAction]}>
-          <Text style={styles.actionLabel}>{status === "liked" ? "♡ Remove like" : "♥ Like"}</Text>
+          <HeartIcon size={18} color={C.onAccent} filled={status !== "liked"} />
+          <Text style={styles.actionLabel}>{status === "liked" ? "Remove like" : "Like"}</Text>
         </View>
       )}
       renderRightActions={() => (
         <View style={[styles.action, styles.dislikeAction]}>
-          <Text style={styles.actionLabel}>{status === "disliked" ? "Undo" : "✕ Dislike"}</Text>
+          <Text style={styles.actionLabel}>{status === "disliked" ? "Undo" : "Dislike"}</Text>
+          {status === "disliked" ? null : <CrossIcon size={16} color={C.onAccent} />}
         </View>
       )}
       onSwipeableWillOpen={(direction) => {
@@ -59,11 +64,7 @@ function ExerciseRow({ exercise, status }: { exercise: CatalogExercise; status: 
       }}
     >
       <Pressable
-        style={[
-          styles.row,
-          status === "liked" && styles.rowLiked,
-          status === "disliked" && styles.rowDisliked,
-        ]}
+        style={styles.rowPress}
         accessibilityLabel={`${exercise.name}${label ? `, ${label}` : ""}`}
         accessibilityHint="Opens the exercise guide"
         accessibilityActions={[
@@ -75,24 +76,39 @@ function ExerciseRow({ exercise, status }: { exercise: CatalogExercise; status: 
         }
         onPress={() => router.push(`/exercise-guide?name=${exercise.key}`)}
       >
-        <View style={styles.rowCopy}>
-          <Text
-            style={[styles.rowTitle, status === "disliked" && styles.rowTitleDisliked]}
-            numberOfLines={1}
-          >
-            {exercise.name}
-          </Text>
-          <Text style={styles.rowSub}>{label ?? exercise.equipment}</Text>
-        </View>
-        <Pressable
-          hitSlop={10}
-          accessibilityLabel={status === "liked" ? "Remove like" : "Like"}
-          onPress={like}
+        <Animated.View
+          style={[
+            styles.row,
+            status === "liked" && styles.rowLiked,
+            status === "disliked" && styles.rowDisliked,
+            // The row's tint follows the heart instead of snapping.
+            {
+              transitionProperty: ["backgroundColor", "borderLeftColor"],
+              transitionDuration: Motion.duration.fast,
+              transitionTimingFunction: cubicBezier(...Motion.curve.out),
+            },
+          ]}
         >
-          <Text style={[styles.heart, status === "liked" && styles.heartOn]}>
-            {status === "liked" ? "♥" : status === "disliked" ? "✕" : "♡"}
-          </Text>
-        </Pressable>
+          <View style={styles.rowCopy}>
+            <Text
+              style={[styles.rowTitle, status === "disliked" && styles.rowTitleDisliked]}
+              numberOfLines={1}
+            >
+              {exercise.name}
+            </Text>
+            {/* The equipment stays; the choice sits beside it. */}
+            <Text style={styles.rowSub} numberOfLines={1}>
+              {exercise.equipment}
+              {label ? (
+                <Text style={status === "liked" ? styles.rowStatusLiked : styles.rowStatus}>
+                  {"   "}
+                  {label}
+                </Text>
+              ) : null}
+            </Text>
+          </View>
+          <HeartButton liked={status === "liked"} onPress={() => toggleLike(exercise.key)} />
+        </Animated.View>
       </Pressable>
     </ReanimatedSwipeable>
   )
@@ -156,9 +172,20 @@ export function ExercisePreferencesScreen() {
               >
                 <Image source={item.icon} style={styles.groupImage} contentFit="contain" />
                 <Text style={styles.groupLabel}>{item.group}</Text>
-                <Text style={styles.groupCount}>
-                  {liked || disliked ? `♥ ${liked}  ✕ ${disliked}` : " "}
-                </Text>
+                <View style={styles.groupCount}>
+                  {liked ? (
+                    <View style={styles.count}>
+                      <HeartIcon size={11} color={C.accent} filled />
+                      <Text style={styles.countText}>{liked}</Text>
+                    </View>
+                  ) : null}
+                  {disliked ? (
+                    <View style={styles.count}>
+                      <CrossIcon size={11} color={C.textMuted} />
+                      <Text style={[styles.countText, styles.countMuted]}>{disliked}</Text>
+                    </View>
+                  ) : null}
+                </View>
               </Pressable>
             )
           })}
@@ -247,8 +274,25 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   groupCount: {
-    fontSize: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    // Reserves the line, so a count appearing does not move the tiles.
+    minHeight: 14,
+  },
+  count: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  countText: {
+    fontSize: 11,
+    fontWeight: "600",
     color: C.accent,
+    fontVariant: ["tabular-nums"],
+  },
+  countMuted: {
+    color: C.textMuted,
   },
   section: {
     gap: 8,
@@ -265,8 +309,21 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderLeftWidth: 4,
     borderLeftColor: "transparent",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    // The heart carries its own 48 px target, so the row's right padding is smaller.
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 5,
+  },
+  rowPress: {
+    borderRadius: 14,
+  },
+  rowStatus: {
+    color: C.textMuted,
+    fontWeight: "600",
+  },
+  rowStatusLiked: {
+    color: C.accent,
+    fontWeight: "600",
   },
   rowLiked: {
     backgroundColor: C.accentTint,
@@ -289,29 +346,25 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
   rowSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: C.textMuted,
-  },
-  heart: {
-    fontSize: 20,
-    color: C.textMuted,
-  },
-  heartOn: {
-    color: C.accent,
   },
   action: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     borderRadius: 14,
     justifyContent: "center",
     paddingHorizontal: 18,
   },
   likeAction: {
     backgroundColor: C.accent,
-    alignItems: "flex-start",
+    justifyContent: "flex-start",
   },
   dislikeAction: {
     backgroundColor: C.textMuted,
-    alignItems: "flex-end",
+    justifyContent: "flex-end",
   },
   actionLabel: {
     fontSize: 13,
