@@ -49,7 +49,12 @@ async function press(screen: Screen, text: string, direction: "up" | "down" = "d
 async function send(ui: Ui, question: string) {
   const { device, screen } = ui
   await enter(device, field(screen, "Ask about meals, workouts or habits"), question)
-  await byText(screen, "Send to the coach").tap()
+  // A tap right after the keyboard closes can be lost while the composer moves. The box empties
+  // once the message is sent, so tap again until it does.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await byText(screen, "Send to the coach").tap()
+    if (await maybeVisible(byText(screen, "Ask about meals, workouts or habits"), 3000)) return
+  }
 }
 
 async function ask(ui: Ui, question: string) {
