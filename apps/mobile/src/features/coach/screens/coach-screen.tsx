@@ -32,7 +32,7 @@ import {
   listCoachChats,
   type CoachAnswer,
   type CoachChat,
-  type MealProposal,
+  type Proposal,
 } from "../api/coach-api"
 import { ProposalCard } from "../components/proposal-card"
 
@@ -41,7 +41,7 @@ type Turn = {
   role: "user" | "assistant"
   text: string
   surface?: CreateSurfaceMessage
-  proposals?: MealProposal[]
+  proposals?: Proposal[]
 }
 
 /** What people ask a fitness coach most, each one something the coach can answer from the logs. */
@@ -200,7 +200,7 @@ export function CoachScreen() {
     ])
   }
 
-  function setProposal(turnId: string, proposalId: string, status: MealProposal["status"]) {
+  function setProposal(turnId: string, proposalId: string, status: Proposal["status"]) {
     setTurns((current) =>
       current.map((turn) =>
         turn.id === turnId

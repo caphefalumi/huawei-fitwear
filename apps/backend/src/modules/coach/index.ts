@@ -15,7 +15,13 @@ import {
 } from "./harness"
 import { CoachMemory, MAX_EXCHANGES } from "./memory"
 import { coachContext, coachInstructions } from "./prompt"
-import { dismissProposal, proposeMeals, type ProposalView, saveProposal } from "./proposals"
+import {
+  dismissProposal,
+  proposeMeals,
+  proposeWorkouts,
+  type ProposalView,
+  saveProposal,
+} from "./proposals"
 
 export { COACH_MODEL } from "./harness"
 
@@ -54,7 +60,7 @@ export type CoachReply = {
   conversationId: string
   reply: string
   messages: CreateSurfaceMessage[]
-  /** Meals the coach suggests. Each is saved only when the user taps its Save button. */
+  /** Meals and workouts the coach suggests. Each takes effect only when the user taps its button. */
   proposals: ProposalView[]
   outcome: CoachOutcome
 }
@@ -155,13 +161,21 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
         answer = result.answer
         telemetry = result.telemetry
         outcome = result.telemetry.outcome
-        if (answer?.suggestions.length) {
-          offered = answer.suggestions.length
-          answer.proposals = await proposeMeals(user.id, conversationId, answer.suggestions, today)
+        if (answer?.suggestions.length || answer?.workoutSuggestions.length) {
+          offered = answer.suggestions.length + answer.workoutSuggestions.length
+          const workouts = answer.workoutSuggestions.length
+            ? await proposeWorkouts(user.id, conversationId, answer.workoutSuggestions)
+            : []
+          const meals = answer.suggestions.length
+            ? await proposeMeals(user.id, conversationId, answer.suggestions, today)
+            : []
+          answer.proposals = [...workouts, ...meals]
           if (!answer.reply)
-            answer.reply = answer.proposals.length
-              ? "Here are some meals you could have. Tap Save on the ones you want to log."
-              : "I couldn't put those meals together from your data. Could you tell me more?"
+            answer.reply = !answer.proposals.length
+              ? "I couldn't put that together from your data. Could you tell me more?"
+              : meals.length
+                ? "Here are some meals you could have. Tap Save on the ones you want to log."
+                : "Here is a workout you could do. Tap Use this workout to make it your next session."
         }
       }
 
@@ -235,9 +249,9 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
       auth: true,
       params: proposalParams,
       detail: {
-        summary: "Save a meal the coach suggested, after the user confirms it",
+        summary: "Save a meal or workout the coach suggested, after the user confirms it",
         description:
-          "Writes the meal checked when it was suggested. Saving twice returns the same meal.",
+          "For a meal, writes the meal checked when it was suggested; saving twice returns the same meal. For a workout, returns the checked workout for the app to keep on the phone.",
       },
     },
   )
@@ -251,6 +265,6 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
     {
       auth: true,
       params: proposalParams,
-      detail: { summary: "Dismiss a meal the coach suggested" },
+      detail: { summary: "Dismiss a meal or workout the coach suggested" },
     },
   )

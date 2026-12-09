@@ -10,7 +10,7 @@ import {
   withTimeout,
 } from "./guard"
 import type { StoredTurn } from "./memory"
-import { MAX_PROPOSALS, type ProposalView } from "./proposals"
+import { MAX_PROPOSALS, MAX_WORKOUT_PROPOSALS, type ProposalView } from "./proposals"
 import { MAX_TOOL_CALLS, runTools, type ToolCall, type ToolRecord } from "./tools"
 
 export const COACH_MODEL = "@cf/google/gemma-4-26b-a4b-it"
@@ -31,6 +31,8 @@ export type CoachAnswer = {
   messages: CreateSurfaceMessage[]
   /** Meals the model suggests saving, unchecked: the route turns them into proposals. */
   suggestions: unknown[]
+  /** Workouts the model suggests using, unchecked too. */
+  workoutSuggestions: unknown[]
   proposals: ProposalView[]
 }
 
@@ -38,6 +40,7 @@ export const plainAnswer = (reply: string): CoachAnswer => ({
   reply,
   messages: [],
   suggestions: [],
+  workoutSuggestions: [],
   proposals: [],
 })
 
@@ -82,7 +85,11 @@ export function finalAnswer(
   const reply = typeof parsed.reply === "string" ? parsed.reply.trim().slice(0, 2000) : ""
   const surface = sanitizeSurface(parsed.surface)
   const suggestions = Array.isArray(parsed.meals) ? parsed.meals.slice(0, MAX_PROPOSALS) : []
-  if (!reply && !surface && !suggestions.length) throw new BadOutput("empty answer")
+  const workoutSuggestions = Array.isArray(parsed.workouts)
+    ? parsed.workouts.slice(0, MAX_WORKOUT_PROPOSALS)
+    : []
+  if (!reply && !surface && !suggestions.length && !workoutSuggestions.length)
+    throw new BadOutput("empty answer")
   const words = [
     reply,
     ...(surface?.components ?? []).map((item) => ("text" in item ? String(item.text) : "")),
@@ -93,6 +100,7 @@ export function finalAnswer(
       reply,
       messages: surface ? [createSurface(surfaceId, surface)] : [],
       suggestions,
+      workoutSuggestions,
       proposals: [],
     },
     outcome: "answered",
@@ -107,12 +115,13 @@ export function answerText(answer: Pick<CoachAnswer, "reply" | "messages" | "pro
   const words = (answer.messages[0]?.createSurface.components ?? []).flatMap((item) =>
     item.component === "Text" && typeof item.text === "string" ? [item.text] : [],
   )
-  const meals = answer.proposals.map(
-    (proposal) =>
-      `Suggested ${proposal.mealType} on ${proposal.date}: ${proposal.title} (${proposal.totals.kcal} kcal), saved only if the user taps Save.`,
+  const suggested = answer.proposals.map((proposal) =>
+    proposal.kind === "use_workout"
+      ? `Suggested workout: ${proposal.title} (${proposal.exercises.length} exercises, about ${proposal.minutes} min), used only if the user taps Use this workout.`
+      : `Suggested ${proposal.mealType} on ${proposal.date}: ${proposal.title} (${proposal.totals.kcal} kcal), saved only if the user taps Save.`,
   )
   return (
-    [answer.reply, ...words, ...meals].filter(Boolean).join("\n").slice(0, 4000) || "(no reply)"
+    [answer.reply, ...words, ...suggested].filter(Boolean).join("\n").slice(0, 4000) || "(no reply)"
   )
 }
 
@@ -127,6 +136,7 @@ function completion(output: unknown) {
 }
 
 type Suggestion = { fromMeal?: unknown; foods?: { foodId?: unknown }[] }
+type WorkoutSuggestion = { exercises?: { exerciseId?: unknown }[] }
 
 /**
  * What is wrong with an answer that the model can fix with one more step: meal ids it was never
@@ -139,12 +149,26 @@ export function groundingProblem(answer: CoachAnswer, seen: string): string | nu
       ? meal.foods.flatMap((food) => (typeof food?.foodId === "string" ? [food.foodId] : []))
       : []),
   ])
-  const unknown = ids.filter((id) => !seen.includes(`"${id}"`))
+  if (
+    (answer.workoutSuggestions as WorkoutSuggestion[]).some(
+      (workout) => !Array.isArray(workout?.exercises),
+    )
+  )
+    return 'Each item in "workouts" is one whole workout: {"title": string, "exercises": [{"exerciseId", "sets", "reps", "restSeconds"}]}. Put all the exercises of a workout inside one item, then answer again.'
+  const exerciseIds = (answer.workoutSuggestions as WorkoutSuggestion[]).flatMap((workout) =>
+    Array.isArray(workout?.exercises)
+      ? workout.exercises.flatMap((entry) =>
+          typeof entry?.exerciseId === "string" ? [entry.exerciseId] : [],
+        )
+      : [],
+  )
+  const unknown = [...ids, ...exerciseIds].filter((id) => !seen.includes(`"${id}"`))
   if (unknown.length)
-    return `These ids are not in <user_data> or a tool result: ${unknown.slice(0, 4).join(", ")}. Take mealIds from usualMeals, or call past_meals or search_foods first, then answer again.`
+    return `These ids are not in <user_data> or a tool result: ${unknown.slice(0, 4).join(", ")}. Take mealIds from usualMeals, or call past_meals or search_foods first; take exerciseIds from search_exercises. Then answer again.`
   const stalls =
     !answer.messages.length &&
     !answer.suggestions.length &&
+    !answer.workoutSuggestions.length &&
     /\b(let me|i'?ll|i will|i'm going to|i need to|i have to)\s+(check|look|find|pull|see|review)\b|\bone moment\b|\bjust a (moment|sec)/i.test(
       answer.reply,
     )
@@ -154,6 +178,8 @@ export function groundingProblem(answer: CoachAnswer, seen: string): string | nu
     return 'You cannot save or log anything; only the user can, by tapping Save. Answer again without saying you saved, added, logged or scheduled something, for example "Here is phở bò for lunch. Tap Save to log it."'
   if (!answer.suggestions.length && /\btap save\b|nhấn (lưu|save)/i.test(answer.reply))
     return 'You told the user to tap Save, but "meals" is empty, so there is nothing to save. Put the meals in "meals", with ids from <user_data> or a tool result, and answer again.'
+  if (!answer.workoutSuggestions.length && /\btap use this workout\b/i.test(answer.reply))
+    return 'You told the user to tap Use this workout, but "workouts" is empty, so there is nothing to use. Put the workout in "workouts", with exerciseIds from search_exercises, and answer again.'
   return null
 }
 

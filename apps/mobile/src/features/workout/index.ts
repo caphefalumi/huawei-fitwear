@@ -27,6 +27,8 @@ export {
   useTrainingWeights,
   type StrengthLevel,
 } from "./store/training-weights.store"
+export { useCoachWorkout } from "./hooks/use-coach-workout"
+export type { SuggestedWorkout } from "./utils/coach-workout"
 export { WorkoutHistoryCard } from "./components/workout-history-card"
 export { KeepSettings } from "./components/keep-settings"
 export { PrefetchExerciseLoops } from "./components/prefetch-exercise-loops"

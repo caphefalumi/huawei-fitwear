@@ -12,7 +12,8 @@ import { posthog } from "@/lib/analytics/posthog"
 import { apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
 
-import { dismissProposal, saveProposal, type MealProposal } from "../api/coach-api"
+import { dismissProposal, saveProposal, type MealProposal, type Proposal } from "../api/coach-api"
+import { WorkoutProposalCard } from "./workout-proposal-card"
 
 /** "today", "tomorrow" or the weekday, as the user would say it. */
 export function dayName(date: string, today = localDate()) {
@@ -28,6 +29,20 @@ export function dayName(date: string, today = localDate()) {
  * day and the meal it goes to. Save is the confirmation; until then nothing is logged.
  */
 export function ProposalCard({
+  proposal,
+  onChange,
+}: {
+  proposal: Proposal
+  onChange: (status: Proposal["status"]) => void
+}) {
+  return proposal.kind === "use_workout" ? (
+    <WorkoutProposalCard proposal={proposal} onChange={onChange} />
+  ) : (
+    <MealProposalCard proposal={proposal} onChange={onChange} />
+  )
+}
+
+function MealProposalCard({
   proposal,
   onChange,
 }: {

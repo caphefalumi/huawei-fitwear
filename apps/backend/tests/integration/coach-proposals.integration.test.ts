@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "bun:test"
 
+import { eq } from "drizzle-orm"
+
 import { coachProposals, getDb } from "../../src/db"
 import { shiftDateKey, toDateKey } from "../../src/lib/date"
 import { app, setTestDatabaseBinding } from "../helpers/test-app"
@@ -184,5 +186,171 @@ describe("Coach meal suggestions", () => {
       .run()
     expect((await request(`/coach/proposals/${proposal.id}/save`, token, "POST")).status).toBe(410)
     expect(await mealsOn(token, today)).toHaveLength(0)
+  })
+})
+
+type WorkoutView = {
+  id: string
+  kind: string
+  status: string
+  title: string
+  minutes: number
+  sets: number
+  exercises: {
+    id: string
+    name: string
+    sets: number
+    reps: number
+    unit: string
+    restSeconds: number
+  }[]
+}
+
+describe("Coach workout suggestions", () => {
+  beforeEach(async () => {
+    ;({ d1 } = createTestDatabase())
+    setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv() })
+  })
+
+  const ask = async (token: string, workouts: unknown[]) => {
+    coachAnswers({ reply: "", surface: null, meals: [], workouts })
+    const response = await request("/coach/chat", token, "POST", {
+      turnId: `turn-${Math.random().toString(36).slice(2, 10)}`,
+      message: "What should I train today?",
+      date: today,
+    })
+    expect(response.status).toBe(200)
+    return (await response.json()) as { reply: string; proposals: WorkoutView[] }
+  }
+
+  it("builds a workout from the exercise library, never from the model's names", async () => {
+    const token = await account("lifter@fitwear.dev")
+    const reply = await ask(token, [
+      {
+        title: "Push day",
+        exercises: [
+          { exerciseId: "bench-press", sets: 4, reps: 8, restSeconds: 120 },
+          { exerciseId: "incline-dumbbell-press", sets: 3, reps: 10 },
+        ],
+      },
+      // Stray keys the model adds are ignored, not a reason to drop the workout.
+      {
+        title: "Pull day",
+        exerciseId: "bench-press",
+        exercises: [
+          { exerciseId: "bench-press", sets: 3, reps: 8, note: "slow" },
+          { exerciseId: "incline-dumbbell-press", sets: 3, reps: 8 },
+        ],
+      },
+    ])
+    expect(reply.reply).toContain("Use this workout")
+    expect(reply.proposals).toHaveLength(2)
+    const [push] = reply.proposals as [WorkoutView, WorkoutView]
+    expect(push).toMatchObject({
+      kind: "use_workout",
+      status: "pending",
+      title: "Push day",
+      sets: 7,
+    })
+    expect(push.exercises.map((item) => item.name)).toEqual(["Bench press", "Incline dumbbell"])
+    // Rest defaults when the model leaves it out.
+    expect(push.exercises.map((item) => item.restSeconds)).toEqual([120, 90])
+    expect(push.minutes).toBeGreaterThan(10)
+  })
+
+  it("drops a workout with an exercise the library lacks, or one used twice", async () => {
+    const token = await account("lifter@fitwear.dev")
+    const reply = await ask(token, [
+      {
+        title: "Made up",
+        exercises: [
+          { exerciseId: "bench-press", sets: 3, reps: 8 },
+          { exerciseId: "not-an-exercise", sets: 3, reps: 8 },
+        ],
+      },
+      {
+        title: "Twice",
+        exercises: [
+          { exerciseId: "bench-press", sets: 3, reps: 8 },
+          { exerciseId: "bench-press", sets: 3, reps: 8 },
+        ],
+      },
+    ])
+    expect(reply.proposals).toHaveLength(0)
+  })
+
+  it("rejects out-of-range numbers and counts exercises counted in minutes out", async () => {
+    const token = await account("lifter@fitwear.dev")
+    const reply = await ask(token, [
+      {
+        title: "Too much",
+        exercises: [
+          { exerciseId: "bench-press", sets: 99, reps: 8 },
+          { exerciseId: "incline-dumbbell-press", sets: 3, reps: 8 },
+        ],
+      },
+      {
+        title: "Walk",
+        exercises: [
+          { exerciseId: "bench-press", sets: 3, reps: 8 },
+          { exerciseId: "easy-walk", sets: 1, reps: 20 },
+        ],
+      },
+    ])
+    expect(reply.proposals).toHaveLength(0)
+    expect(reply.reply).toContain("couldn't put that together")
+  })
+
+  it("confirms with the checked workout, once, and keeps decisions private", async () => {
+    const token = await account("lifter@fitwear.dev")
+    const stranger = await account("other@fitwear.dev")
+    const reply = await ask(token, [
+      {
+        title: "Push day",
+        exercises: [
+          { exerciseId: "bench-press", sets: 4, reps: 8 },
+          { exerciseId: "incline-dumbbell-press", sets: 3, reps: 10 },
+        ],
+      },
+    ])
+    const [push] = reply.proposals as [WorkoutView]
+    expect((await request(`/coach/proposals/${push.id}/save`, stranger, "POST")).status).toBe(404)
+
+    const saved = await request(`/coach/proposals/${push.id}/save`, token, "POST")
+    expect(saved.status).toBe(200)
+    const body = (await saved.json()) as { status: string; workout: { title: string } }
+    expect(body).toMatchObject({ status: "saved", workout: { title: "Push day" } })
+    // A second tap after a lost reply returns the same workout.
+    expect((await request(`/coach/proposals/${push.id}/save`, token, "POST")).status).toBe(200)
+    expect((await request(`/coach/proposals/${push.id}/dismiss`, token, "POST")).status).toBe(409)
+  })
+
+  it("won't use a dismissed or expired workout", async () => {
+    const token = await account("lifter@fitwear.dev")
+    const make = async () =>
+      (
+        await ask(token, [
+          {
+            title: "Pull day",
+            exercises: [
+              { exerciseId: "bench-press", sets: 3, reps: 8 },
+              { exerciseId: "incline-dumbbell-press", sets: 3, reps: 8 },
+            ],
+          },
+        ])
+      ).proposals[0]!
+    const dismissed = await make()
+    expect((await request(`/coach/proposals/${dismissed.id}/dismiss`, token, "POST")).status).toBe(
+      200,
+    )
+    expect((await request(`/coach/proposals/${dismissed.id}/save`, token, "POST")).status).toBe(409)
+
+    const stale = await make()
+    await getDb(d1)
+      .update(coachProposals)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(coachProposals.id, stale.id))
+      .run()
+    expect((await request(`/coach/proposals/${stale.id}/save`, token, "POST")).status).toBe(410)
   })
 })
