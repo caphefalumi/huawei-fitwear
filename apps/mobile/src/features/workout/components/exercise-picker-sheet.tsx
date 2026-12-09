@@ -10,8 +10,6 @@ import { CATALOG, type CatalogExercise, type MuscleGroup } from "../utils/catalo
 import { searchExercises } from "../utils/exercise-search"
 import { EQUIPMENT_LABELS, MUSCLE_GROUPS } from "../utils/muscle-groups"
 
-const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-
 export function ExercisePickerSheet({
   visible,
   inRoutine,
