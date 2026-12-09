@@ -793,7 +793,7 @@ function ActiveSession({
   /** The watch's readings for this workout, oldest first. */
   const watchHeartRate = () => {
     const heartRate = useWatchStore.getState().heartRate
-    return heartRate?.id === saveId ? heartRate.samples : []
+    return heartRate && heartRate.id === saveId ? heartRate.samples : []
   }
 
   /**
