@@ -13,6 +13,7 @@ import { BackHeader, PageHeading, Screen, SectionHeading } from "@/components/ui
 import { Pressable } from "@/components/ui/pressable"
 import { Palette as C } from "@/theme"
 
+import { CrossIcon, HeartButton, HeartIcon } from "../components/heart-button"
 import { usePlanPreferences } from "../store/plan-preferences.store"
 import { CATALOG, type CatalogExercise, type MuscleGroup } from "../utils/catalog"
 import { MUSCLE_GROUPS } from "../utils/muscle-groups"
@@ -44,12 +45,14 @@ function ExerciseRow({ exercise, status }: { exercise: CatalogExercise; status: 
       overshootFriction={8}
       renderLeftActions={() => (
         <View style={[styles.action, styles.likeAction]}>
-          <Text style={styles.actionLabel}>{status === "liked" ? "♡ Remove like" : "♥ Like"}</Text>
+          <HeartIcon size={18} color={C.onAccent} filled={status !== "liked"} />
+          <Text style={styles.actionLabel}>{status === "liked" ? "Remove like" : "Like"}</Text>
         </View>
       )}
       renderRightActions={() => (
         <View style={[styles.action, styles.dislikeAction]}>
-          <Text style={styles.actionLabel}>{status === "disliked" ? "Undo" : "✕ Dislike"}</Text>
+          <Text style={styles.actionLabel}>{status === "disliked" ? "Undo" : "Dislike"}</Text>
+          {status === "disliked" ? null : <CrossIcon size={16} color={C.onAccent} />}
         </View>
       )}
       onSwipeableWillOpen={(direction) => {
@@ -84,15 +87,7 @@ function ExerciseRow({ exercise, status }: { exercise: CatalogExercise; status: 
           </Text>
           <Text style={styles.rowSub}>{label ?? exercise.equipment}</Text>
         </View>
-        <Pressable
-          hitSlop={10}
-          accessibilityLabel={status === "liked" ? "Remove like" : "Like"}
-          onPress={like}
-        >
-          <Text style={[styles.heart, status === "liked" && styles.heartOn]}>
-            {status === "liked" ? "♥" : status === "disliked" ? "✕" : "♡"}
-          </Text>
-        </Pressable>
+        <HeartButton liked={status === "liked"} onPress={() => toggleLike(exercise.key)} />
       </Pressable>
     </ReanimatedSwipeable>
   )
@@ -156,9 +151,20 @@ export function ExercisePreferencesScreen() {
               >
                 <Image source={item.icon} style={styles.groupImage} contentFit="contain" />
                 <Text style={styles.groupLabel}>{item.group}</Text>
-                <Text style={styles.groupCount}>
-                  {liked || disliked ? `♥ ${liked}  ✕ ${disliked}` : " "}
-                </Text>
+                <View style={styles.groupCount}>
+                  {liked ? (
+                    <View style={styles.count}>
+                      <HeartIcon size={11} color={C.accent} filled />
+                      <Text style={styles.countText}>{liked}</Text>
+                    </View>
+                  ) : null}
+                  {disliked ? (
+                    <View style={styles.count}>
+                      <CrossIcon size={11} color={C.textMuted} />
+                      <Text style={[styles.countText, styles.countMuted]}>{disliked}</Text>
+                    </View>
+                  ) : null}
+                </View>
               </Pressable>
             )
           })}
@@ -247,8 +253,25 @@ const styles = StyleSheet.create({
     color: C.text,
   },
   groupCount: {
-    fontSize: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    // Reserves the line, so a count appearing does not move the tiles.
+    minHeight: 14,
+  },
+  count: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  countText: {
+    fontSize: 11,
+    fontWeight: "600",
     color: C.accent,
+    fontVariant: ["tabular-nums"],
+  },
+  countMuted: {
+    color: C.textMuted,
   },
   section: {
     gap: 8,
@@ -265,8 +288,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderLeftWidth: 4,
     borderLeftColor: "transparent",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    // The heart carries its own 48 px target, so the row's right padding is smaller.
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 5,
   },
   rowLiked: {
     backgroundColor: C.accentTint,
@@ -292,26 +317,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: C.textMuted,
   },
-  heart: {
-    fontSize: 20,
-    color: C.textMuted,
-  },
-  heartOn: {
-    color: C.accent,
-  },
   action: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     borderRadius: 14,
     justifyContent: "center",
     paddingHorizontal: 18,
   },
   likeAction: {
     backgroundColor: C.accent,
-    alignItems: "flex-start",
+    justifyContent: "flex-start",
   },
   dislikeAction: {
     backgroundColor: C.textMuted,
-    alignItems: "flex-end",
+    justifyContent: "flex-end",
   },
   actionLabel: {
     fontSize: 13,
