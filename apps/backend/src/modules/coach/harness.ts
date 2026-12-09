@@ -1,4 +1,5 @@
 import { createSurface, sanitizeSurface, type CreateSurfaceMessage } from "./a2ui"
+import { MAX_CHARTS, type ChartView } from "./charts"
 import {
   type CoachOutcome,
   LEAK_REPLY,
@@ -33,6 +34,9 @@ export type CoachAnswer = {
   suggestions: unknown[]
   /** Workouts the model suggests using, unchecked too. */
   workoutSuggestions: unknown[]
+  /** Charts the model asks for ({metric, days}), unchecked: the route builds them from the logs. */
+  chartRequests: unknown[]
+  charts: ChartView[]
   proposals: ProposalView[]
 }
 
@@ -41,6 +45,8 @@ export const plainAnswer = (reply: string): CoachAnswer => ({
   messages: [],
   suggestions: [],
   workoutSuggestions: [],
+  chartRequests: [],
+  charts: [],
   proposals: [],
 })
 
@@ -88,7 +94,14 @@ export function finalAnswer(
   const workoutSuggestions = Array.isArray(parsed.workouts)
     ? parsed.workouts.slice(0, MAX_WORKOUT_PROPOSALS)
     : []
-  if (!reply && !surface && !suggestions.length && !workoutSuggestions.length)
+  const chartRequests = Array.isArray(parsed.charts) ? parsed.charts.slice(0, MAX_CHARTS) : []
+  if (
+    !reply &&
+    !surface &&
+    !suggestions.length &&
+    !workoutSuggestions.length &&
+    !chartRequests.length
+  )
     throw new BadOutput("empty answer")
   const words = [
     reply,
@@ -101,6 +114,8 @@ export function finalAnswer(
       messages: surface ? [createSurface(surfaceId, surface)] : [],
       suggestions,
       workoutSuggestions,
+      chartRequests,
+      charts: [],
       proposals: [],
     },
     outcome: "answered",
@@ -111,7 +126,9 @@ export function finalAnswer(
  * What the model reads back of an answer: the reply, the words in its surface, and the meals it
  * suggested, so a later turn knows what is on the user's screen.
  */
-export function answerText(answer: Pick<CoachAnswer, "reply" | "messages" | "proposals">): string {
+export function answerText(
+  answer: Pick<CoachAnswer, "reply" | "messages" | "proposals"> & { charts?: ChartView[] },
+): string {
   const words = (answer.messages[0]?.createSurface.components ?? []).flatMap((item) =>
     item.component === "Text" && typeof item.text === "string" ? [item.text] : [],
   )
@@ -120,8 +137,13 @@ export function answerText(answer: Pick<CoachAnswer, "reply" | "messages" | "pro
       ? `Suggested workout: ${proposal.title} (${proposal.exercises.length} exercises, about ${proposal.minutes} min), used only if the user taps Use this workout.`
       : `Suggested ${proposal.mealType} on ${proposal.date}: ${proposal.title} (${proposal.totals.kcal} kcal), saved only if the user taps Save.`,
   )
+  const drawn = (answer.charts ?? []).map(
+    (chart) =>
+      `Showed a ${chart.days}-day chart of ${chart.title.toLowerCase()}, average ${chart.average} ${chart.unit}.`,
+  )
   return (
-    [answer.reply, ...words, ...suggested].filter(Boolean).join("\n").slice(0, 4000) || "(no reply)"
+    [answer.reply, ...words, ...suggested, ...drawn].filter(Boolean).join("\n").slice(0, 4000) ||
+    "(no reply)"
   )
 }
 

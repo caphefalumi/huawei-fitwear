@@ -5,6 +5,14 @@ import { consumeTokenBucket } from "../../lib/token-bucket"
 import { getAi, getKv } from "../../worker/bindings"
 import { authGuard } from "../auth/service"
 import { A2UI_VERSION, type CreateSurfaceMessage } from "./a2ui"
+import {
+  buildChart,
+  buildCharts,
+  CHART_METRICS,
+  CHART_RANGES,
+  pickChartRequests,
+  type ChartView,
+} from "./charts"
 import { type CoachOutcome, moderate, refusalFor } from "./guard"
 import {
   answerText,
@@ -62,6 +70,8 @@ export type CoachReply = {
   messages: CreateSurfaceMessage[]
   /** Meals and workouts the coach suggests. Each takes effect only when the user taps its button. */
   proposals: ProposalView[]
+  /** Charts drawn from the user's own logs. */
+  charts: ChartView[]
   outcome: CoachOutcome
 }
 
@@ -160,6 +170,14 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
         })
         answer = result.answer
         telemetry = result.telemetry
+        if (answer?.chartRequests.length)
+          answer.charts = await buildCharts(
+            user.id,
+            pickChartRequests(answer.chartRequests),
+            today,
+          ).catch(() => [])
+        if (answer && !answer.reply && !answer.charts.length && answer.chartRequests.length)
+          answer.reply = "There is nothing logged in that period yet, so there is nothing to chart."
         outcome = result.telemetry.outcome
         if (answer?.suggestions.length || answer?.workoutSuggestions.length) {
           offered = answer.suggestions.length + answer.workoutSuggestions.length
@@ -208,6 +226,7 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
         reply: answer.reply,
         messages: answer.messages,
         proposals: answer.proposals,
+        charts: answer.charts,
         outcome,
       }
       await CoachMemory.save(conversationId, body.turnId, question, {
@@ -222,6 +241,23 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
       detail: {
         summary: "Ask the coach to plan workouts or meals, answered with an A2UI v1.0 surface",
       },
+    },
+  )
+  .get(
+    "/charts/:metric",
+    async ({ user, params, query, status }) => {
+      const days = CHART_RANGES.find((value) => value === query.days) ?? 14
+      const chart = await buildChart(user.id, params.metric as never, days, query.date)
+      return chart ?? status(404, { success: false, message: "Nothing is logged in that period." })
+    },
+    {
+      auth: true,
+      params: t.Object({ metric: t.Union(CHART_METRICS.map((metric) => t.Literal(metric))) }),
+      query: t.Object({
+        days: t.Optional(t.Numeric()),
+        date: chatBody.properties.date,
+      }),
+      detail: { summary: "A chart of the user's own logs over the last 7, 14, 30 or 90 days" },
     },
   )
   .get("/conversations", ({ user }) => CoachMemory.list(user.id), {
