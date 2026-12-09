@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm"
 
 import { coachProposals, getDb } from "../../src/db"
 import { shiftDateKey, toDateKey } from "../../src/lib/date"
+import { searchExercises } from "../../src/modules/coach/tools"
 import { app, setTestDatabaseBinding } from "../helpers/test-app"
 import { createTestDatabase } from "../helpers/test-db"
 import { createTestKv } from "../helpers/test-kv"
@@ -222,6 +223,21 @@ describe("Coach workout suggestions", () => {
     expect(response.status).toBe(200)
     return (await response.json()) as { reply: string; proposals: WorkoutView[] }
   }
+
+  it("finds exercises however the model writes the search", async () => {
+    const search = (args: Record<string, string>) => searchExercises(args, d1)
+    // The library says "Chest" and "dumbbell"; the model says "chest" and "Dumbbell".
+    const lower = await search({ muscleGroup: "chest", equipment: "Dumbbell" })
+    expect(lower.length).toBeGreaterThan(0)
+    expect(lower.map((item) => item.id)).toContain("incline-dumbbell-press")
+    expect(lower[0]).toHaveProperty("defaultSets")
+    // A name of several words matches nothing on its own, so the search loosens.
+    expect(
+      (await search({ name: "dumbbell bench press", muscleGroup: "Chest" })).length,
+    ).toBeGreaterThan(0)
+    // Nothing matches at all: still something to plan with, never an empty answer.
+    expect((await search({ name: "zzz", equipment: "kettlebell" })).length).toBeGreaterThan(0)
+  })
 
   it("builds a workout from the exercise library, never from the model's names", async () => {
     const token = await account("lifter@fitwear.dev")

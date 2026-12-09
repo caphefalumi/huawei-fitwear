@@ -46,7 +46,11 @@ async function refuseHealthConnect({ screen }: Pick<Ui, "screen">) {
   let appeared = false
   while (await maybeVisible(refuse, appeared ? 4000 : 10000)) {
     appeared = true
-    await tapAcrossModal(refuse)
+    try {
+      await tapAcrossModal(refuse)
+    } catch {
+      // The screen can close under the tap; the loop checks whether another one is showing.
+    }
   }
   return appeared
 }
@@ -115,6 +119,9 @@ test(
     await byText(screen, "Read latest weight").tap()
     // Either Android asks first (leave it without allowing), or there is nothing to read.
     await refuseHealthConnect({ screen })
-    await waitVisible(byText(screen, /No data available or access was not granted|kg ·/), 20000)
+    await waitVisible(
+      byText(screen, /Health Connect permission was not granted|No data available|kg ·/),
+      20000,
+    )
   },
 )
