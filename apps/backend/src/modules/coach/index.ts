@@ -188,7 +188,10 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
             ? await proposeMeals(user.id, conversationId, answer.suggestions, today)
             : []
           answer.proposals = [...workouts, ...meals]
-          if (!answer.reply)
+          // A reply that tells the user to tap a card that was dropped would send them looking for
+          // nothing, so it is replaced the same way an empty reply is.
+          const promisesCard = /tap (save|use this workout)/i.test(answer.reply)
+          if (!answer.reply || (!answer.proposals.length && promisesCard))
             answer.reply = !answer.proposals.length
               ? "I couldn't put that together from your data. Could you tell me more?"
               : meals.length

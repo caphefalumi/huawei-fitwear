@@ -13,7 +13,7 @@ import {
   type ScrollViewInstance,
 } from "react-native"
 import { KeyboardAvoidingView } from "react-native-keyboard-controller"
-import Animated, { FadeIn, FadeInDown, ReduceMotion } from "react-native-reanimated"
+import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BackHeader, Button, PageHeading } from "@/components/ui"
@@ -284,23 +284,18 @@ export function CoachScreen() {
               </Text>
             </View>
             <View style={styles.suggestions}>
-              {SUGGESTIONS.map((suggestion, index) => (
-                <Animated.View
+              {/* No entrance animation: on Android the chips stayed at opacity 0 once recent chats
+                  loaded, leaving a blank gap where the suggestions should be. */}
+              {SUGGESTIONS.map((suggestion) => (
+                <Pressable
                   key={suggestion}
-                  entering={FadeIn.duration(Motion.duration.base)
-                    .delay(index * Motion.stagger)
-                    .easing(EASE_OUT)
-                    .reduceMotion(ReduceMotion.System)}
+                  accessibilityRole="button"
+                  pressScale={Motion.pressScale}
+                  style={styles.suggestion}
+                  onPress={() => submit(suggestion)}
                 >
-                  <Pressable
-                    accessibilityRole="button"
-                    pressScale={Motion.pressScale}
-                    style={styles.suggestion}
-                    onPress={() => submit(suggestion)}
-                  >
-                    <Text style={styles.suggestionLabel}>{suggestion}</Text>
-                  </Pressable>
-                </Animated.View>
+                  <Text style={styles.suggestionLabel}>{suggestion}</Text>
+                </Pressable>
               ))}
             </View>
             {recent.length ? (
@@ -380,13 +375,7 @@ export function CoachScreen() {
             </Animated.View>
           ),
         )}
-        {pending ? (
-          <Animated.View
-            entering={FadeIn.duration(Motion.duration.fast).reduceMotion(ReduceMotion.System)}
-          >
-            <TypingIndicator />
-          </Animated.View>
-        ) : null}
+        {pending ? <TypingIndicator /> : null}
         {error ? (
           <View style={styles.error} accessibilityLiveRegion="polite">
             <Text style={styles.errorText}>{error.text}</Text>

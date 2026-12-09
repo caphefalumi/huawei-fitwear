@@ -3,6 +3,7 @@ import { dateKey } from "@/features/health"
 import type { StatsSession } from "../api/workout-api"
 import type { WorkoutSession, WorkoutSet, WorkoutSummary } from "../hooks/workout-hooks"
 import type { MuscleGroup } from "./catalog"
+import { repsLabel, repsWord } from "./plural"
 import type { ExerciseProgression } from "./progression"
 
 export function weekStart(date: Date) {
@@ -257,7 +258,7 @@ export function compareWithPrevious(
   const amount = suffix === " kg" ? formatLoad(Math.abs(delta)) : String(Math.abs(delta))
   return {
     tone: delta > 0 ? "up" : "flat",
-    label: `${delta > 0 ? "+" : "-"}${amount}${suffix} vs ${when}`,
+    label: `${delta > 0 ? "+" : "-"}${amount}${suffix === " reps" ? ` ${repsWord(Math.abs(delta))}` : suffix} vs ${when}`,
   }
 }
 
@@ -274,7 +275,7 @@ export function blockLine(block: ExerciseBlock) {
     block.unit === "reps"
       ? volume > 0
         ? formatVolume(volume)
-        : `${count} reps`
+        : repsLabel(count)
       : `${count} ${block.unit === "seconds" ? "s" : "min"}`
   const sets = `${working.length} ${working.length === 1 ? "set" : "sets"}`
   const warm = warmups ? ` + ${warmups} warm-up${warmups === 1 ? "" : "s"}` : ""
