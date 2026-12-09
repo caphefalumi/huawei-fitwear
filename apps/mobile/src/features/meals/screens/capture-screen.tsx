@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics"
 import { Image } from "expo-image"
 import { router } from "expo-router"
 import { useIsFocused } from "expo-router/react-navigation"
-import { StatusBar } from "expo-status-bar"
 import { SymbolView, type SymbolViewProps } from "expo-symbols"
 import { useEffect, useRef, useState } from "react"
 import {
@@ -422,7 +421,6 @@ export function MealCaptureScreen() {
 
   return (
     <>
-      {focused ? <StatusBar style="dark" /> : null}
       <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
         {/* Inset padding must not live on KeyboardAvoidingView; its padding behavior overwrites paddingBottom. */}
         <View

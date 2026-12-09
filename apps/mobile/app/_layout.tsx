@@ -2,6 +2,7 @@ import "@/global.css"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { DefaultTheme, Stack, ThemeProvider, usePathname } from "expo-router"
 import * as SplashScreen from "expo-splash-screen"
+import { StatusBar } from "expo-status-bar"
 import { PostHogErrorBoundary, PostHogProvider } from "posthog-react-native"
 import { type PropsWithChildren, useEffect } from "react"
 import { Text, View } from "react-native"
@@ -106,8 +107,15 @@ function RootNavigator() {
   if (loading) return null
   const navigation = (
     <>
+      <StatusBar style="dark" />
       <AnimatedSplashOverlay />
-      <Stack screenOptions={{ headerShown: false, animation: reduced ? "fade" : "default" }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: reduced ? "fade" : "default",
+          contentStyle: { backgroundColor: Palette.background },
+        }}
+      >
         <Stack.Protected guard={!!user} redirectTo={APP_ROUTES.login}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="(settings)/account-data" />
