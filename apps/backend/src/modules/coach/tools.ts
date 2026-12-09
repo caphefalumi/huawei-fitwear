@@ -83,10 +83,41 @@ export async function exerciseProgress(userId: string, limit: number) {
 }
 
 /**
- * What the coach may look up. Every tool reads; none writes. Each one gets the signed-in user's id
- * from the server, never from the model, so it can only ever see that user's own data.
+ * Exercises for the coach to plan with. The library stores "Chest" and "dumbbell", and a model
+ * writes "chest" or "Dumbbell"; a name of several words matches nothing. So the search loosens
+ * step by step, and a near miss still returns exercises instead of an empty answer.
  */
-export const TOOLS: Record<string, Tool> = {
+export async function searchExercises(
+  args: { name?: string; muscleGroup?: string; equipment?: string },
+  d1?: D1Database,
+) {
+  const group = args.muscleGroup
+    ? args.muscleGroup.charAt(0).toUpperCase() + args.muscleGroup.slice(1).toLowerCase()
+    : undefined
+  const gear = args.equipment?.toLowerCase()
+  const attempts = [
+    { q: args.name, muscleGroup: group, equipment: gear },
+    { muscleGroup: group, equipment: gear },
+    { muscleGroup: group },
+    {},
+  ]
+  let exercises: Awaited<ReturnType<typeof Exercises.list>>["exercises"] = []
+  for (const attempt of attempts) {
+    exercises = (await Exercises.list({ ...attempt, limit: 12 }, d1)).exercises
+    if (exercises.length) break
+  }
+  return exercises.map((exercise) => ({
+    id: exercise.id,
+    name: exercise.name,
+    muscleGroup: exercise.muscleGroup,
+    equipment: exercise.equipment,
+    defaultSets: exercise.defaultSets,
+    defaultReps: exercise.defaultReps,
+    repetitionUnit: exercise.repetitionUnit,
+  }))
+}
+
+const TOOLS: Record<string, Tool> = {
   meals_on_day: {
     description: "The meals logged on one day, with each item's grams and nutrition.",
     signature: '{"daysAgo": 0-13}',
@@ -143,7 +174,8 @@ export const TOOLS: Record<string, Tool> = {
   search_exercises: {
     description:
       "Exercises in the app's library, to plan with exercises the user can open in the app.",
-    signature: '{"name"?: string, "muscleGroup"?: string, "equipment"?: string}',
+    signature:
+      '{"name"?: string, "muscleGroup"?: "Chest"|"Back"|"Shoulders"|"Arms"|"Legs"|"Core"|"Recovery", "equipment"?: "barbell"|"dumbbell"|"cable"|"machine"|"bodyweight"}',
     args: t.Object(
       {
         name: t.Optional(t.String({ maxLength: 40 })),
@@ -152,23 +184,8 @@ export const TOOLS: Record<string, Tool> = {
       },
       { additionalProperties: false },
     ),
-    run: async (_userId, args: { name?: string; muscleGroup?: string; equipment?: string }) => {
-      const { exercises } = await Exercises.list({
-        q: args.name,
-        muscleGroup: args.muscleGroup,
-        equipment: args.equipment,
-        limit: 12,
-      })
-      return exercises.map((exercise) => ({
-        id: exercise.id,
-        name: exercise.name,
-        muscleGroup: exercise.muscleGroup,
-        equipment: exercise.equipment,
-        defaultSets: exercise.defaultSets,
-        defaultReps: exercise.defaultReps,
-        repetitionUnit: exercise.repetitionUnit,
-      }))
-    },
+    run: (_userId, args: { name?: string; muscleGroup?: string; equipment?: string }) =>
+      searchExercises(args),
   },
   past_meals: {
     description:
