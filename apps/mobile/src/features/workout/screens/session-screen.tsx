@@ -28,7 +28,9 @@ import { Pressable } from "@/components/ui/pressable"
 import { Toggle } from "@/components/ui/toggle"
 import { useAuth } from "@/features/auth"
 import {
+  activeCalories,
   dateKey,
+  HeartRateSummaryCard,
   heartRateSummary,
   useHealthPrefs,
   writeWorkoutToDeviceHealth,
@@ -800,15 +802,24 @@ function ActiveSession({
    * With "Sync workouts" on, the saved workout and the watch's heart rate during it go to Apple
    * Health or Health Connect. It runs after the save, so a failure here never loses the workout.
    */
+  const body = {
+    weightKg: user?.currentWeightKg,
+    birthDate: user?.birthDate,
+    gender: user?.gender,
+  }
+
   const syncToDeviceHealth = (userId: string) => {
     if (!useHealthPrefs.getState().syncWorkouts) return
+    const completedAt = finishedAt ?? Date.now()
+    const heartRate = watchHeartRate()
     void writeWorkoutToDeviceHealth({
       id: saveId,
       userId,
       title: routine.name,
       startedAt,
-      completedAt: finishedAt ?? Date.now(),
-      heartRate: watchHeartRate(),
+      completedAt,
+      heartRate,
+      activeKcal: activeCalories(heartRate, startedAt, completedAt, body),
     }).catch((error: unknown) =>
       showToast({
         message:
@@ -1038,6 +1049,12 @@ function ActiveSession({
           {holds ? (
             <Text style={styles.summaryMeta}>Plus {formatClock(holds)} of holds</Text>
           ) : null}
+          <HeartRateSummaryCard
+            samples={watchHeartRate()}
+            startedAt={startedAt}
+            completedAt={finishedAt ?? now}
+            body={body}
+          />
 
           {done.length ? (
             <View style={styles.summaryList}>

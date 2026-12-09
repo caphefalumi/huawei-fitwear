@@ -9,6 +9,7 @@ import type { WorkoutSession } from "@/features/workout/hooks/workout-hooks"
 import { Palette as C } from "@/theme"
 
 import {
+  allowMealSync,
   allowWorkoutSync,
   readDeviceHealth,
   shareWorkoutWithDeviceHealth,
@@ -19,6 +20,7 @@ export function DeviceHealthSettings() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const syncWorkouts = useHealthPrefs((state) => state.syncWorkouts)
+  const syncMeals = useHealthPrefs((state) => state.syncMeals)
   const update = useHealthPrefs((state) => state.update)
   if (Platform.OS !== "ios" && Platform.OS !== "android") return null
   const provider = Platform.OS === "ios" ? "Apple Health" : "Health Connect"
@@ -78,7 +80,8 @@ export function DeviceHealthSettings() {
         <View style={styles.toggleCopy}>
           <Text style={styles.label}>Sync workouts</Text>
           <Text style={styles.description}>
-            Each finished workout, with your watch's heart rate, is saved to {provider}.
+            Each finished workout, with your watch's heart rate and an estimate of the energy it
+            used, is saved to {provider}.
           </Text>
         </View>
         <Toggle
@@ -96,6 +99,33 @@ export function DeviceHealthSettings() {
                 return `${provider} did not allow VoocHealth to save workouts. Allow it in ${provider} to sync.`
               update({ syncWorkouts: true })
               return `Finished workouts will be saved to ${provider}.`
+            })
+          }}
+        />
+      </View>
+      <View style={styles.toggleRow}>
+        <View style={styles.toggleCopy}>
+          <Text style={styles.label}>Sync meals</Text>
+          <Text style={styles.description}>
+            The calories, protein, carbs and fat of meals you log in the last 7 days are saved to{" "}
+            {provider}. Edits and deletes follow.
+          </Text>
+        </View>
+        <Toggle
+          accessibilityLabel={`Sync meals to ${provider}`}
+          value={syncMeals}
+          disabled={busy}
+          onValueChange={(on) => {
+            if (!on) {
+              update({ syncMeals: false })
+              setMessage(null)
+              return
+            }
+            void run(async () => {
+              if (!(await allowMealSync()))
+                return `${provider} did not allow VoocHealth to save nutrition. Allow it in ${provider} to sync.`
+              update({ syncMeals: true })
+              return `Meals will be saved to ${provider}.`
             })
           }}
         />

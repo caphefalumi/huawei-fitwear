@@ -3,6 +3,7 @@ import { isRunningInExpoGo } from "expo"
 import { Platform } from "react-native"
 
 import {
+  allowMealSync,
   allowWorkoutSync,
   readDeviceHealth,
   shareWorkoutWithDeviceHealth,
@@ -15,6 +16,7 @@ jest.mock("expo", () => ({ isRunningInExpoGo: jest.fn(() => false) }))
 // The mock of expo above leaves out what expo-haptics loads.
 jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(() => Promise.resolve()) }))
 jest.mock("@/features/health/api/device-health", () => ({
+  allowMealSync: jest.fn(),
   allowWorkoutSync: jest.fn(),
   readDeviceHealth: jest.fn(),
   shareWorkoutWithDeviceHealth: jest.fn(),
@@ -23,7 +25,7 @@ jest.mock("@/features/workout/api/workout-api", () => ({ fetchWorkoutHistory: je
 
 beforeEach(() => {
   jest.mocked(isRunningInExpoGo).mockReturnValue(false)
-  useHealthPrefs.setState({ syncWorkouts: false })
+  useHealthPrefs.setState({ syncWorkouts: false, syncMeals: false })
 })
 
 afterEach(() => jest.clearAllMocks())
@@ -115,4 +117,22 @@ test("sync turns on only once the health app allows writing workouts", async () 
 
   await act(async () => fireEvent(toggle, "valueChange", false))
   expect(useHealthPrefs.getState().syncWorkouts).toBe(false)
+})
+
+test("meal sync turns on only once the health app allows writing nutrition", async () => {
+  jest.replaceProperty(Platform, "OS", "ios")
+  jest.mocked(allowMealSync).mockResolvedValueOnce(false)
+  const screen = await render(<DeviceHealthSettings />)
+  const toggle = screen.getByLabelText("Sync meals to Apple Health")
+  await act(async () => fireEvent(toggle, "valueChange", true))
+  expect(useHealthPrefs.getState().syncMeals).toBe(false)
+  expect(screen.getByText(/did not allow VoocHealth to save nutrition/)).toBeTruthy()
+
+  jest.mocked(allowMealSync).mockResolvedValueOnce(true)
+  await act(async () => fireEvent(toggle, "valueChange", true))
+  expect(useHealthPrefs.getState().syncMeals).toBe(true)
+  expect(screen.getByText("Meals will be saved to Apple Health.")).toBeTruthy()
+
+  await act(async () => fireEvent(toggle, "valueChange", false))
+  expect(useHealthPrefs.getState().syncMeals).toBe(false)
 })
