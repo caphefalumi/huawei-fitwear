@@ -22,7 +22,7 @@ export function searchExercises(query: string): CatalogExercise[] {
   return index
     .search(text, {
       prefix: true,
-      fuzzy: (term) => (term.length > 3 ? 0.2 : false),
+      fuzzy: (term) => (term.length > 3 ? 0.4 : false),
       boost: { name: 3 },
       combineWith: "AND",
     })
