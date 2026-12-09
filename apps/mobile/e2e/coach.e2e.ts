@@ -49,7 +49,7 @@ async function press(screen: Screen, text: string, direction: "up" | "down" = "d
 async function ask(ui: Ui, question: string) {
   const { device, screen } = ui
   await enter(device, field(screen, "Ask about meals, workouts or habits"), question)
-  await byText(screen, "Send").tap()
+  await byText(screen, "Send to the coach").tap()
   await waitVisible(byText(screen, "Looking at your logs…"), 15000)
 }
 

@@ -13,6 +13,7 @@ import {
   type ScrollViewInstance,
 } from "react-native"
 import { KeyboardAvoidingView } from "react-native-keyboard-controller"
+import Animated, { FadeIn, FadeInDown, ReduceMotion } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BackHeader, Button, PageHeading } from "@/components/ui"
@@ -22,6 +23,8 @@ import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { posthog } from "@/lib/analytics/posthog"
 import { ApiError, apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
+import { EASE_OUT } from "@/theme/easing"
+import { Motion } from "@/theme/motion"
 
 import { A2uiSurface, MarkdownText } from "../a2ui/a2ui-surface"
 import type { A2uiActionMessage, CreateSurfaceMessage } from "../a2ui/types"
@@ -35,6 +38,7 @@ import {
   type Proposal,
 } from "../api/coach-api"
 import { ProposalCard } from "../components/proposal-card"
+import { TypingIndicator } from "../components/typing-indicator"
 
 type Turn = {
   id: string
@@ -42,7 +46,15 @@ type Turn = {
   text: string
   surface?: CreateSurfaceMessage
   proposals?: Proposal[]
+  /** Added by the chat just now, so it slides in; turns loaded from history appear at once. */
+  fresh?: boolean
 }
+
+/** A message that arrives while the chat is open: it rises a few points and fades in. */
+const arrive = FadeInDown.duration(Motion.duration.base)
+  .easing(EASE_OUT)
+  .withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })
+  .reduceMotion(ReduceMotion.System)
 
 /** What people ask a fitness coach most, each one something the coach can answer from the logs. */
 export const SUGGESTIONS = [
@@ -72,8 +84,9 @@ export function actionBubble({ action }: A2uiActionMessage): string {
   return [label, ...extra].join(" · ")
 }
 
-const answerTurn = (id: string, answer: CoachAnswer): Turn => ({
+const answerTurn = (id: string, answer: CoachAnswer, fresh = false): Turn => ({
   id,
+  fresh,
   role: "assistant",
   text: answer.reply,
   surface: answer.messages.find((message) => message.createSurface),
@@ -119,7 +132,7 @@ export function CoachScreen() {
     turnId = Crypto.randomUUID(),
   ) {
     if (request.current) return
-    const asked: Turn = { id: `${turnId}-q`, role: "user", text: shown }
+    const asked: Turn = { id: `${turnId}-q`, role: "user", text: shown, fresh: true }
     setTurns((current) => [...current, asked])
     setPending(true)
     setError(null)
@@ -136,7 +149,7 @@ export function CoachScreen() {
       setConversationId(answer.conversationId)
       const id = `${turnId}-a`
       follow.current = { to: "answer", id }
-      setTurns((current) => [...current, answerTurn(id, answer)])
+      setTurns((current) => [...current, answerTurn(id, answer, true)])
       void queryClient.invalidateQueries({ queryKey: chatsKey })
     } catch (cause) {
       if (controller.signal.aborted) return
@@ -231,43 +244,59 @@ export function CoachScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+      <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
+        <BackHeader label="Back" onPress={() => router.back()} />
+        <Text style={styles.title} accessibilityRole="header" pointerEvents="none">
+          AI coach
+        </Text>
+        {turns.length ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Start a new chat"
+            onPress={newChat}
+            style={styles.newChat}
+          >
+            <Text style={styles.link}>New chat</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.newChat} />
+        )}
+      </View>
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => {
           if (follow.current?.to === "end") scroll.current?.scrollToEnd({ animated: true })
         }}
-        contentContainerStyle={[styles.content, { paddingTop: 12 + insets.top }]}
+        contentContainerStyle={styles.content}
       >
-        <View style={styles.header}>
-          <BackHeader label="Back" onPress={() => router.back()} />
-          {turns.length ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Start a new chat"
-              onPress={newChat}
-              style={styles.newChat}
-            >
-              <Text style={styles.link}>New chat</Text>
-            </Pressable>
-          ) : null}
-        </View>
-        <PageHeading
-          title="AI coach"
-          subtitle="Plans and tips from your goal and logs. Nothing is saved until you tap Save. Not medical advice."
-        />
         {empty ? (
           <>
+            <View style={styles.greeting}>
+              <Text style={styles.greetingTitle}>What can I help with?</Text>
+              <Text style={styles.greetingText}>
+                Plans and tips from your goal and logs. Nothing is saved until you tap Save. Not
+                medical advice.
+              </Text>
+            </View>
             <View style={styles.suggestions}>
-              {SUGGESTIONS.map((suggestion) => (
-                <Pressable
+              {SUGGESTIONS.map((suggestion, index) => (
+                <Animated.View
                   key={suggestion}
-                  accessibilityRole="button"
-                  style={styles.suggestion}
-                  onPress={() => submit(suggestion)}
+                  entering={FadeIn.duration(Motion.duration.base)
+                    .delay(index * Motion.stagger)
+                    .easing(EASE_OUT)
+                    .reduceMotion(ReduceMotion.System)}
                 >
-                  <Text style={styles.suggestionLabel}>{suggestion}</Text>
-                </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    pressScale={Motion.pressScale}
+                    style={styles.suggestion}
+                    onPress={() => submit(suggestion)}
+                  >
+                    <Text style={styles.suggestionLabel}>{suggestion}</Text>
+                  </Pressable>
+                </Animated.View>
               ))}
             </View>
             {recent.length ? (
@@ -302,12 +331,17 @@ export function CoachScreen() {
         {opening ? <ActivityIndicator color={C.accent} /> : null}
         {turns.map((turn) =>
           turn.role === "user" ? (
-            <View key={turn.id} style={styles.userBubble}>
-              <Text style={styles.userText}>{turn.text}</Text>
-            </View>
-          ) : (
-            <View
+            <Animated.View
               key={turn.id}
+              entering={turn.fresh ? arrive : undefined}
+              style={styles.userBubble}
+            >
+              <Text style={styles.userText}>{turn.text}</Text>
+            </Animated.View>
+          ) : (
+            <Animated.View
+              key={turn.id}
+              entering={turn.fresh ? arrive : undefined}
               style={styles.answer}
               accessibilityLiveRegion="polite"
               onLayout={(event) => {
@@ -336,14 +370,15 @@ export function CoachScreen() {
                   onChange={(status) => setProposal(turn.id, proposal.id, status)}
                 />
               ))}
-            </View>
+            </Animated.View>
           ),
         )}
         {pending ? (
-          <View style={styles.thinking} accessibilityLabel="The coach is thinking">
-            <ActivityIndicator color={C.accent} />
-            <Text style={styles.thinkingText}>Looking at your logs…</Text>
-          </View>
+          <Animated.View
+            entering={FadeIn.duration(Motion.duration.fast).reduceMotion(ReduceMotion.System)}
+          >
+            <TypingIndicator />
+          </Animated.View>
         ) : null}
         {error ? (
           <View style={styles.error} accessibilityLiveRegion="polite">
@@ -354,25 +389,29 @@ export function CoachScreen() {
         ) : null}
       </ScrollView>
       <View style={[styles.composer, { paddingBottom: 10 + insets.bottom }]}>
-        <TextInput
-          accessibilityLabel="Ask the coach"
-          placeholder="Ask about meals, workouts or habits"
-          placeholderTextColor={C.textMuted}
-          value={draft}
-          onChangeText={setDraft}
-          onSubmitEditing={() => submit()}
-          returnKeyType="send"
-          maxLength={2000}
-          multiline
-          style={styles.input}
-        />
-        <Button
-          label="Send"
-          accessibilityLabel="Send to the coach"
-          disabled={!draft.trim() || pending}
-          onPress={() => submit()}
-          style={styles.send}
-        />
+        <View style={styles.field}>
+          <TextInput
+            accessibilityLabel="Ask the coach"
+            placeholder="Ask about meals, workouts or habits"
+            placeholderTextColor={C.textMuted}
+            value={draft}
+            onChangeText={setDraft}
+            onSubmitEditing={() => submit()}
+            returnKeyType="send"
+            maxLength={2000}
+            multiline
+            style={styles.input}
+          />
+          <Pressable
+            accessibilityLabel="Send to the coach"
+            disabled={!draft.trim() || pending}
+            onPress={() => submit()}
+            pressScale={0.92}
+            style={[styles.send, (!draft.trim() || pending) && styles.sendOff]}
+          >
+            <Text style={styles.sendArrow}>↑</Text>
+          </Pressable>
+        </View>
       </View>
     </KeyboardAvoidingView>
   )
@@ -380,8 +419,28 @@ export function CoachScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.background, paddingHorizontal: 20 },
-  content: { gap: 14, paddingBottom: 20 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  content: { gap: 16, paddingTop: 8, paddingBottom: 24 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.border,
+  },
+  title: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 18,
+    textAlign: "center",
+    fontSize: 17,
+    fontWeight: "600",
+    color: C.text,
+  },
+  greeting: { gap: 6, paddingTop: 24, paddingBottom: 8 },
+  greetingTitle: { fontSize: 26, fontWeight: "700", color: C.text },
+  greetingText: { fontSize: 14, lineHeight: 20, color: C.textMuted },
   newChat: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
   link: { fontSize: 15, fontWeight: "600", color: C.accent },
   suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -417,31 +476,42 @@ const styles = StyleSheet.create({
   },
   userText: { fontSize: 15, lineHeight: 21, color: C.onAccent },
   answer: { gap: 10 },
-  thinking: { flexDirection: "row", alignItems: "center", gap: 8 },
-  thinkingText: { fontSize: 14, color: C.textMuted },
   error: { gap: 10 },
   errorText: { fontSize: 14, lineHeight: 20, color: C.accent },
   composer: {
+    paddingTop: 8,
+    backgroundColor: C.background,
+  },
+  field: {
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 8,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: C.border,
-    backgroundColor: C.background,
-  },
-  input: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 22,
+    paddingLeft: 16,
+    paddingRight: 5,
+    paddingVertical: 5,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: C.border,
     backgroundColor: C.surface,
+  },
+  input: {
+    flex: 1,
+    minHeight: 40,
+    maxHeight: 120,
+    paddingTop: 10,
+    paddingBottom: 10,
     fontSize: 15,
     color: C.text,
   },
-  send: { minHeight: 44, paddingHorizontal: 18 },
+  send: {
+    width: 40,
+    height: 40,
+    minWidth: 40,
+    minHeight: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    backgroundColor: C.accent,
+  },
+  sendOff: { opacity: 0.35 },
+  sendArrow: { fontSize: 20, fontWeight: "700", color: C.onAccent, lineHeight: 24 },
 })
