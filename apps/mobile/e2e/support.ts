@@ -188,7 +188,7 @@ async function clearState(app: Ui["app"]) {
 }
 
 export async function openSignIn(screen: Screen) {
-  await byText(screen, "Sign in").tap()
+  await byText(screen, "Log in").tap()
   await waitVisible(byText(screen, "Hi, welcome back."), 20000)
 }
 

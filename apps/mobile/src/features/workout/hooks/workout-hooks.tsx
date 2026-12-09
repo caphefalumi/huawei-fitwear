@@ -209,7 +209,7 @@ function useWorkoutState(): WorkoutState {
     if (historyQuery.hasNextPage) await historyQuery.fetchNextPage()
   }
   const loadSession = async (id: string) => {
-    if (!userId) throw new Error("Sign in to load workouts.")
+    if (!userId) throw new Error("Log in to load workouts.")
     const queryKey = workoutQueryKeys.detail(userId, id)
     const saved = () => queryClient.getQueryData<SessionWithSets>(queryKey)
     // Offline a fetch would wait for the connection, so the saved copy is the answer.

@@ -74,10 +74,10 @@ test("an old request cannot expire a newly signed-in account", async () => {
 
 test("userFacingSessionError never surfaces private session API text", () => {
   expect(userFacingSessionError(new ApiError("jwt malformed kid=xyz", 401))).toBe(
-    "Your session expired. Sign in again.",
+    "Your session expired. Log in again.",
   )
   expect(userFacingSessionError(new ApiError("timeout", 0, "TIMEOUT"))).toBe(
-    "Could not restore your session. Sign in again when you're back online.",
+    "Could not restore your session. Log in again when you're back online.",
   )
 })
 
@@ -95,7 +95,7 @@ test("userFacingPasswordResetError never surfaces private reset API text", () =>
 
 test("userFacingAuthError maps known auth status codes and never returns private API text", () => {
   expect(userFacingAuthError(new ApiError("db constraint users_email_key", 409, "API_ERROR"))).toBe(
-    "This email is already linked to an account. Sign in or use a different email.",
+    "This email is already linked to an account. Log in or use a different email.",
   )
   expect(
     userFacingAuthError(new ApiError("internal: bcrypt compare failed", 401, "API_ERROR")),

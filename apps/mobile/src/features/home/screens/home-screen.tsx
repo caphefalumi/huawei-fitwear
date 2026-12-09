@@ -6,13 +6,13 @@ import { StyleSheet, Text, View } from "react-native"
 import { Card, PageHeading, Screen, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { useAuth } from "@/features/auth"
-import { useHealth } from "@/features/health"
+import { dateKey, useHealth } from "@/features/health"
 import { dateLabel } from "@/features/health/hooks/health-hooks"
 import { useMeals } from "@/features/meals"
 import { injuryEffect, injuryTitle, useActiveInjuries } from "@/features/recovery"
 import { StreakChip } from "@/features/streak"
 import { useWatchStatus } from "@/features/watch"
-import { useRoutines } from "@/features/workout"
+import { routineDoneOn, useRoutines, useWorkoutLog, useWorkouts } from "@/features/workout"
 import { usePlanNow } from "@/lib/time/demo-clock"
 import { Palette as C } from "@/theme"
 
@@ -51,6 +51,11 @@ export function HomeScreen() {
     previousTargetKcal.current = targetKcal
   }, [targetKcal])
   const today = useRoutines().today
+  const finished = useWorkoutLog((state) => state.finished)
+  const { sessions } = useWorkouts()
+  const todayKey = dateKey(usePlanNow())
+  const doneToday =
+    today.exercises.length > 0 && routineDoneOn(todayKey, today.name, finished, sessions)
   const watch = useWatchStatus()
   const { user } = useAuth()
   const dateLine = usePlanNow()
@@ -81,16 +86,14 @@ export function HomeScreen() {
       <View>
         <Card style={styles.focus}>
           <Text style={styles.focusLine} numberOfLines={1}>
-            Today: {today.name}
-            {today.exercises.length ? ` - ${today.sets} sets - ~${today.minutes} min` : ""}
+            {doneToday ? `Done today: ${today.name}` : `Today: ${today.name}`}
+            {today.exercises.length && !doneToday
+              ? ` - ${today.sets} sets - ~${today.minutes} min`
+              : ""}
           </Text>
           {nutrition.status === "ready" ? (
             <Text style={styles.focusMuted} numberOfLines={1}>
               {kcalShown.toLocaleString("en-US")} kcal {over ? "over" : "left"}
-            </Text>
-          ) : nutrition.status === "incomplete" ? (
-            <Text style={styles.focusMuted} numberOfLines={1}>
-              Complete profile to see your daily target
             </Text>
           ) : null}
           {injuries.length ? <Text style={styles.focusMuted}>{injuryTitle(injuries)}</Text> : null}

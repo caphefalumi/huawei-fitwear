@@ -155,5 +155,5 @@ export function clearStreakWidget() {
   last = ""
   generation += 1
   if (Platform.OS === "web") return
-  publish({ url: streakUrl(), entries: [], message: "Sign in to see your streak." })
+  publish({ url: streakUrl(), entries: [], message: "Log in to see your streak." })
 }
