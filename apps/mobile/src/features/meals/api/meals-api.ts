@@ -22,6 +22,8 @@ export type ApiMealItem = {
 export type ApiMeal = {
   id: string
   mealType: "breakfast" | "lunch" | "dinner" | "snack"
+  /** A short name the photo analysis gave the meal, when it had one. */
+  title?: string | null
   targetDate: string
   loggedAt: string
   imageUrl: string | null
@@ -84,7 +86,11 @@ export type AnalyzeMealInput = {
   developerMode?: boolean
 }
 
-export type MealAnalysis = { items: ApiMealItem[]; source?: "detector" | "gemma" }
+export type MealAnalysis = {
+  items: ApiMealItem[]
+  title?: string
+  source?: "detector" | "gemma"
+}
 
 const PHOTO_TYPES: Record<string, string> = {
   heic: "image/heic",

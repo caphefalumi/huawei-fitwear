@@ -51,7 +51,8 @@ export function normalizeSearch(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").trim()
 }
 
-export function mealTitle(meal: Pick<MealLog, "items" | "mealType">) {
+export function mealTitle(meal: Pick<MealLog, "items" | "mealType"> & { title?: string | null }) {
+  if (meal.title) return meal.title
   const names = [...meal.items].sort((a, b) => b.kcal - a.kcal).map((item) => item.name)
   if (!names.length) return mealTypeLabel(meal.mealType)
   const shown = names.slice(0, 2).join(", ")

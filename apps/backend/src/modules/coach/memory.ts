@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lt, notInArray } from "drizzle-orm"
+import { and, asc, desc, eq, exists, lt, notExists, notInArray } from "drizzle-orm"
 import { status } from "elysia"
 
 import { coachConversations, coachMessages, getDb } from "../../db"
@@ -49,6 +49,21 @@ export abstract class CoachMemory {
       return found.id
     }
     const now = new Date()
+    // A first turn that failed (rate limit, model error) leaves a chat with no messages. Reuse it,
+    // so a retry does not list the same question twice.
+    const empty = await db
+      .select({ id: coachConversations.id })
+      .from(coachConversations)
+      .where(and(eq(coachConversations.userId, userId), notExists(CoachMemory.turnsOf())))
+      .get()
+    if (empty) {
+      await db
+        .update(coachConversations)
+        .set({ title: chatTitle(question), updatedAt: now })
+        .where(eq(coachConversations.id, empty.id))
+        .run()
+      return empty.id
+    }
     const id = `chat-${generateId()}`
     await db
       .insert(coachConversations)
@@ -56,6 +71,14 @@ export abstract class CoachMemory {
       .run()
     await CoachMemory.prune(userId, now)
     return id
+  }
+
+  /** Any message in the chat being filtered on. */
+  private static turnsOf() {
+    return getDb()
+      .select({ id: coachMessages.conversationId })
+      .from(coachMessages)
+      .where(eq(coachMessages.conversationId, coachConversations.id))
   }
 
   /** The stored answer to a turn the app already sent, so a retry never asks the model twice. */
@@ -129,7 +152,8 @@ export abstract class CoachMemory {
         updatedAt: coachConversations.updatedAt,
       })
       .from(coachConversations)
-      .where(eq(coachConversations.userId, userId))
+      // A chat whose first turn never got an answer has nothing to reopen.
+      .where(and(eq(coachConversations.userId, userId), exists(CoachMemory.turnsOf())))
       .orderBy(desc(coachConversations.updatedAt))
       .limit(MAX_CONVERSATIONS)
       .all()
