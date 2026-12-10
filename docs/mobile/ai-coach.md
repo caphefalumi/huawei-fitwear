@@ -1,6 +1,18 @@
 # AI coach
 
-The AI coach is a chatbot that plans workouts and meals, suggests meals to log, and gives tips. It is a developer feature: it stays hidden until **Developer mode** is on in Settings and **AI coach** is switched on in **Developer options**. An **AI coach** row then appears under Developer settings. Like the other developer features, the switch lasts until the app restarts. Opening `/coach` directly with the switch off shows only how to turn it on.
+The AI coach is a chatbot that plans workouts and meals, suggests meals to log, and gives tips. Every signed-in user has it.
+
+## In the app
+
+The coach follows what assistant features in fitness apps (WHOOP Coach, Oura Advisor, Fitbod) and chat apps already do:
+
+- **Home card.** Home has a **Coach** card under Nutrition: a box shaped like the chat's composer, and two questions picked from the user's day (`entryPrompts`). An injury comes first, then a planned session not done yet, then what to eat with the calories left, or how to get back on track when the day is over target. Tapping a question opens `/coach?ask=…`, which asks it once on arrival.
+- **Starters and recent chats.** The empty chat lists the starter questions and the recent chats. Swipe a chat left to delete it, as in Mail; long press and the screen reader's **Delete chat** action do the same. Each asks first in the app's own dialog.
+- **Stop.** While the coach works, the send button becomes **Stop the answer**. Stopping drops the request and puts a typed question back in the composer to edit.
+- **Follow-ups.** Under the newest answer are two follow-up questions: tweaks to a pending workout ("Make it shorter", "Only bodyweight exercises") or meal ("Make it higher in protein", "Something quicker to make"), or else the starter questions not asked yet in this chat. Refusals get none.
+- **Feedback.** Each answer has **Good answer** and **Bad answer** buttons. A tap sends `coach_feedback` with the rating and the chat and turn IDs, which match the server's `coach_turn` log line, so a bad answer can be traced without sending its text.
+- **Long chats.** Scrolled up more than 240 points from the newest message, a **Scroll to the newest message** button appears above the composer.
+- **Disclaimer.** Under the composer: "The coach can make mistakes. Not medical advice."
 
 ## What it is built to answer
 
@@ -186,7 +198,7 @@ An error answers with a stable `code`:
 
 A successful answer carries its `outcome`: `answered`, `off_topic`, `unsafe`, `self_harm` or `leak`.
 
-In the app, each question sends `coach_asked` to analytics, with whether it was typed or tapped. Each decision on a suggestion sends `coach_proposal_decided`. The text is never sent.
+In the app, each question sends `coach_asked` to analytics, with whether it was typed or tapped. Each decision on a suggestion sends `coach_proposal_decided`, a stopped answer `coach_stopped`, and a rating `coach_feedback`. The text is never sent.
 
 ## Evals
 
@@ -206,4 +218,4 @@ The evals run under Node, because Workers AI remote bindings don't work under Bu
 
 - **Rate limit:** 30 questions an hour per user, as a token bucket (`rl:coach:<user id>`). Past that, the API answers 429 with `Retry-After`. A retried turn doesn't count.
 - **Timeout:** the app waits up to 60 seconds. Workers AI writes about 30 tokens a second, and most answers take 2–20 seconds.
-- **Server access:** the switch is on the phone, so the endpoint itself is open to any signed-in user. The rate limit keeps the cost bounded.
+- **Access:** any signed-in user. The rate limit keeps the cost bounded.

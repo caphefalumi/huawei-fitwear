@@ -12,7 +12,7 @@ jest.mock("react-native-safe-area-context", () => ({
 
 beforeEach(() => {
   jest.clearAllMocks()
-  useDeveloperMode.setState({ enabled: false, features: { testError: false, coach: false } })
+  useDeveloperMode.setState({ enabled: false, features: { testError: false } })
 })
 
 test("toggles a developer feature and returns to Profile", async () => {
@@ -23,14 +23,6 @@ test("toggles a developer feature and returns to Profile", async () => {
 
   await fireEvent.press(screen.getByRole("button", { name: "Back to Settings" }))
   expect(router.back).toHaveBeenCalledTimes(1)
-})
-
-test("AI coach is off until it is switched on here", async () => {
-  const screen = await render(<DeveloperOptionsScreen />)
-  const coach = screen.getByRole("switch", { name: "AI coach" })
-  expect(coach.props.value).toBe(false)
-  await fireEvent(coach, "valueChange", true)
-  expect(useDeveloperMode.getState().features.coach).toBe(true)
 })
 
 test("moves the planner demo date and back to today", async () => {
