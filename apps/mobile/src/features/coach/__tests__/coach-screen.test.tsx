@@ -9,14 +9,19 @@ import {
   askCoach,
   deleteCoachChat,
   dismissProposal,
+  fetchChart,
   fetchCoachChat,
   listCoachChats,
+  type Chart,
   saveProposal,
   type MealProposal,
 } from "../api/coach-api"
 import { actionBubble, CoachScreen } from "../screens/coach-screen"
 
 jest.mock("../api/coach-api", () => ({
+  CHART_METRICS: jest.requireActual("../api/coach-api").CHART_METRICS,
+  CHART_RANGES: jest.requireActual("../api/coach-api").CHART_RANGES,
+  fetchChart: jest.fn(),
   askCoach: jest.fn(),
   listCoachChats: jest.fn(),
   fetchCoachChat: jest.fn(),
@@ -138,7 +143,7 @@ test("a suggestion starts a chat, and its plan's buttons ask the next question i
     version: "1.0",
     action: { name: "show_day", sourceComponentId: "more", context: { day: "Monday" } },
   })
-  expect(screen.getByText("Show exercises · Monday")).toBeTruthy()
+  expect(screen.getByText("Show exercises, Monday")).toBeTruthy()
   expect(screen.getByText("Bench press, rows.")).toBeTruthy()
 
   await fireEvent.press(screen.getByRole("button", { name: "Start a new chat" }))
@@ -174,7 +179,7 @@ test("a suggested meal is logged only when the user taps Save", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "What should I eat tonight?" }))
   await act(async () => {})
   expect(screen.getByText("Bún chả")).toBeTruthy()
-  expect(screen.getByText("Lunch · tomorrow")).toBeTruthy()
+  expect(screen.getByText("Lunch, tomorrow")).toBeTruthy()
   expect(screen.getByText("Photo: Jane Doe")).toBeTruthy()
   expect(saveProposal).not.toHaveBeenCalled()
 
@@ -243,6 +248,17 @@ test("a full chat offers a new one instead of a retry", async () => {
   expect(screen.getByRole("button", { name: "Am I on track this week?" })).toBeTruthy()
 })
 
+test("an hour's limit says why in the server's words, with no Try again", async () => {
+  const why =
+    "Many of your recent questions were ones I can't help with. Please try again later, about your workouts, meals or habits."
+  ask.mockRejectedValueOnce(new ApiError(why, 429, "refusal_limited"))
+  const screen = await show()
+  await fireEvent.press(screen.getByRole("button", { name: "Am I on track this week?" }))
+  await act(async () => {})
+  expect(screen.getByText(why)).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
+})
+
 test("a tapped button's bubble names what the label leaves out", () => {
   const tap = (userMessage: string, context: Record<string, string | number>) =>
     actionBubble({
@@ -256,9 +272,39 @@ test("a tapped button's bubble names what the label leaves out", () => {
         context,
       },
     })
-  expect(tap("View exercises", { day: "Monday", count: 3 })).toBe("View exercises · Monday")
+  expect(tap("View exercises", { day: "Monday", count: 3 })).toBe("View exercises, Monday")
   expect(tap("Monday's exercises", { day: "Monday" })).toBe("Monday's exercises")
   expect(tap("", { day: "Friday", workout: "Full Body C", note: "x".repeat(60) })).toBe(
-    "show_day · Friday · Full Body C",
+    "show_day, Friday, Full Body C",
   )
+})
+
+test("a chart changed with its chips is the one the next question talks about", async () => {
+  const weight: Chart = {
+    metric: "weight",
+    title: "Body weight",
+    unit: "kg",
+    kind: "line",
+    days: 14,
+    points: [{ date: "2026-12-08", value: 72.4 }],
+    average: 72.4,
+    goal: null,
+  }
+  ask
+    .mockResolvedValueOnce(reply("Here is your weight.", { charts: [weight] }))
+    .mockResolvedValueOnce(reply("Here it is over 90 days."))
+  jest.mocked(fetchChart).mockResolvedValueOnce({ ...weight, days: 30 })
+  const screen = await show()
+  await fireEvent.changeText(screen.getByLabelText("Ask the coach"), "Show my weight")
+  await fireEvent.press(screen.getByLabelText("Send to the coach"))
+  await act(async () => {})
+  // The first question has no chart to point at.
+  expect(ask.mock.calls[0]![0]).not.toHaveProperty("charts")
+
+  await fireEvent.press(screen.getByText("30 days"))
+  await act(async () => {})
+  await fireEvent.changeText(screen.getByLabelText("Ask the coach"), "Make it longer")
+  await fireEvent.press(screen.getByLabelText("Send to the coach"))
+  await act(async () => {})
+  expect(ask.mock.calls[1]![0]).toMatchObject({ charts: [{ metric: "weight", days: 30 }] })
 })

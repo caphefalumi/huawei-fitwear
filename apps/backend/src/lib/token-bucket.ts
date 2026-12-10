@@ -26,6 +26,14 @@ function bucketTtlSec(options: TokenBucketOptions): number {
   return Math.max(60, refillToFull + 60)
 }
 
+/** True when the bucket has a token left, without taking one. */
+export async function hasToken(kv: KVNamespace, key: string, options: TokenBucketOptions) {
+  const now = Date.now()
+  const state = parseBucketState(await kv.get(key, "json"), options.capacity, now)
+  const elapsedSec = Math.max(0, (now - state.updatedAt) / 1000)
+  return Math.min(options.capacity, state.tokens + elapsedSec * options.refillPerSecond) >= 1
+}
+
 export async function consumeTokenBucket(
   kv: KVNamespace,
   key: string,

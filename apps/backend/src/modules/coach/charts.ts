@@ -50,12 +50,23 @@ export function pickChartRequests(raw: unknown[]): ChartRequest[] {
     if (typeof item !== "object" || item === null) continue
     const { metric, days } = item as { metric?: unknown; days?: unknown }
     if (!CHART_METRICS.includes(metric as ChartMetric)) continue
-    const range = CHART_RANGES.find((value) => value === days) ?? 14
+    const range = nearestRange(days)
     if (picked.some((entry) => entry.metric === metric && entry.days === range)) continue
     picked.push({ metric: metric as ChartMetric, days: range })
     if (picked.length >= MAX_CHARTS) break
   }
   return picked
+}
+
+/**
+ * The offered range closest to what was asked, the longer one on a tie, so "the last two months"
+ * (60) shows 90 days and not the default. Anything that isn't a number gets the default of 14.
+ */
+export function nearestRange(days: unknown): (typeof CHART_RANGES)[number] {
+  if (typeof days !== "number" || !Number.isFinite(days)) return 14
+  return CHART_RANGES.reduce((best, value) =>
+    Math.abs(value - days) <= Math.abs(best - days) ? value : best,
+  )
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10

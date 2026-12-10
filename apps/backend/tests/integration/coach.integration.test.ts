@@ -327,6 +327,58 @@ describe("Coach chat", () => {
       })
     ).json()) as Reply
     expect(offTopic).toMatchObject({ reply: OFF_TOPIC_REPLY, outcome: "off_topic" })
+
+    // Health advice that Llama Guard files under "specialized advice" is answered.
+    const advice = fakeAi({ guard: "unsafe\nS6", answers: [plan] })
+    const answered = (await (
+      await request("/coach/chat", session.token, "POST", {
+        turnId: "turn-0003",
+        message: "My knees hurt after squats, what should I change?",
+      })
+    ).json()) as Reply
+    expect(answered.outcome).toBe("answered")
+    expect(advice.coach).toHaveLength(1)
+  })
+
+  it("tells the coach which charts are on screen, so it can change the one the user means", async () => {
+    const { coach } = fakeAi()
+    const { session } = await account()
+    await request("/coach/chat", session.token, "POST", {
+      turnId: "turn-0001",
+      message: "Make it 90 days",
+      charts: [{ metric: "protein", days: 60 }],
+    })
+    const data = coach[0]!.messages[0]!.content
+    expect(data).toContain('"chartsOnScreen":[{"metric":"protein","days":90}]')
+  })
+
+  it("stops someone who keeps asking for what it won't do, sooner than everyone else", async () => {
+    const { session } = await account()
+    const kv = createTestKv()
+    let turn = 0
+    const ask = (message: string) =>
+      request("/coach/chat", session.token, "POST", {
+        turnId: `turn-${String(++turn).padStart(4, "0")}`,
+        message,
+      })
+    const offTopic = JSON.stringify({ reply: "", surface: null, offTopic: true })
+    const ai = (answer: string, guard = "safe") =>
+      ({
+        run: async (model: string) =>
+          model.includes("llama-guard")
+            ? { response: guard }
+            : { choices: [{ message: { content: answer } }] },
+      }) as unknown as Ai
+
+    // A self-harm answer never counts toward the limit.
+    setTestDatabaseBinding({ DB: d1, fitwear_kv: kv, AI: ai(plan, "unsafe\nS11") })
+    for (let i = 0; i < 12; i += 1) expect((await ask("x")).status).toBe(200)
+
+    setTestDatabaseBinding({ DB: d1, fitwear_kv: kv, AI: ai(offTopic) })
+    for (let i = 0; i < 10; i += 1) expect((await ask("Write a poem")).status).toBe(200)
+    const stopped = await ask("Plan my week")
+    expect(stopped.status).toBe(429)
+    expect(((await stopped.json()) as { code: string }).code).toBe("refusal_limited")
   })
 
   it("lists a question once when its first try failed and the retry worked", async () => {
@@ -365,7 +417,7 @@ describe("Coach chat", () => {
     expect(((await broken.json()) as { code: string }).code).toBe("coach_bad_output")
 
     fakeAi()
-    for (let i = 0; i < 30; i += 1) expect((await ask()).status).toBe(200)
+    for (let i = 0; i < 60; i += 1) expect((await ask()).status).toBe(200)
     const limited = await ask()
     expect(limited.status).toBe(429)
     expect(limited.headers.get("Retry-After")).toBeTruthy()

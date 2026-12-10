@@ -89,14 +89,13 @@ export function WorkoutProposalCard({
         <Text style={styles.slot}>Workout</Text>
         <Text style={styles.title}>{proposal.title}</Text>
         <Text style={styles.muted}>
-          {proposal.exercises.length} exercises · {proposal.sets} sets · about {proposal.minutes}{" "}
-          min
+          {proposal.exercises.length} exercises, {proposal.sets} sets, about {proposal.minutes} min
         </Text>
         <View style={styles.items}>
           {proposal.exercises.map((item) => (
             <Text key={item.id} style={styles.item}>
-              {item.name} · {item.sets} × {item.reps}
-              {item.unit === "seconds" ? "s" : ""} · {restText(item.restSeconds)}
+              {item.name}: {item.sets} × {item.reps}
+              {item.unit === "seconds" ? "s" : ""}, {restText(item.restSeconds)}
             </Text>
           ))}
         </View>

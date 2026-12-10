@@ -138,7 +138,7 @@ test(
     const use = byText(screen, "Use this workout")
     await waitVisible(use, 10000)
     await expect(byText(screen, /^Replaces (today's|your next) .* routine\./)).toBeVisible()
-    await expect(byText(screen, /exercises · \d+ sets · about \d+ min/)).toBeVisible()
+    await expect(byText(screen, /exercises, \d+ sets, about \d+ min/)).toBeVisible()
     await expect(byText(screen, /^✓ Now /)).toBeHidden()
 
     await use.tap()
@@ -187,11 +187,25 @@ test(
       "a meal card",
     )
 
-    // Turn 3: a chart from the user's own logs.
+    // Turn 3: a chart from the user's own logs. The e2e account logs meals, so calories exist.
     await askFor(
       ui,
-      "Show my weight over the last month as a chart.",
-      byText(screen, /, last \d+ days\./),
+      "Show my calories over the last two weeks as a chart.",
+      byText(screen, /^Calories per day, last \d+ days\./),
+      "a chart",
+    )
+    // The chart answers touch: a day shows its own value, and the chips switch what it shows.
+    const plot = byText(screen, /^Calories per day, one day at a time/)
+    await plot.tap()
+    await expect(byText(screen, /^[A-Z][a-z]{2} \d{1,2}: /)).toBeVisible()
+    await byText(screen, "30 days").tap()
+    await waitVisible(byText(screen, /^Calories per day, last 30 days\./), 20000)
+
+    // Turn 4: asking changes the chart too, starting from the one on screen.
+    await askFor(
+      ui,
+      "Make that chart 90 days instead.",
+      byText(screen, /^Calories per day, last 90 days\./),
       "a chart",
     )
     // Every question so far stays on screen in the same chat.
@@ -208,7 +222,7 @@ test(
       byText(screen, "Suggest one dinner I could log that covers that protein."),
     ).toBeVisible()
 
-    // Turn 4 continues the reopened chat.
+    // Turn 5 continues the reopened chat.
     await answer(ui, "Thanks. Is that enough protein for building muscle?")
     await expect(
       byText(screen, "Thanks. Is that enough protein for building muscle?"),
