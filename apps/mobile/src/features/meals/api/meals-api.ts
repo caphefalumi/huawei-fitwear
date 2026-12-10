@@ -156,12 +156,19 @@ export function estimateLeftovers(mealId: string, photoId: string) {
   })
 }
 
+/**
+ * The model reads up to three photos and writes every item, which often takes longer than the
+ * usual request timeout; cutting it short told the user to check a connection that was fine.
+ */
+const ANALYSIS_TIMEOUT_MS = 60_000
+
 /** The phone's country goes along, since portions differ between countries. */
 export function analyzeMeal(input: AnalyzeMealInput): Promise<MealAnalysis> {
   const region = deviceRegion()
   return apiRequest<MealAnalysis>("/meals/analyze", {
     method: "POST",
     body: { ...input, ...(region ? { region } : {}) },
+    timeoutMs: ANALYSIS_TIMEOUT_MS,
   })
 }
 

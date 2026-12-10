@@ -11,6 +11,7 @@ import { Palette as C } from "@/theme"
 import {
   allowMealSync,
   allowWorkoutSync,
+  openDeviceHealthSettings,
   readDeviceHealth,
   shareWorkoutWithDeviceHealth,
 } from "../api/device-health"
@@ -157,6 +158,16 @@ export function DeviceHealthSettings() {
           {message}
         </Text>
       ) : null}
+      {/* A refusal can only be undone in the system screen, so offer the way there. */}
+      {message && /did not allow|not granted/.test(message) ? (
+        <Pressable
+          accessibilityRole="link"
+          style={styles.settingsLink}
+          onPress={() => void openDeviceHealthSettings().catch(() => undefined)}
+        >
+          <Text style={styles.settingsLinkText}>Open {provider} settings</Text>
+        </Pressable>
+      ) : null}
     </View>
   )
 }
@@ -164,6 +175,8 @@ export function DeviceHealthSettings() {
 const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: "600", color: C.text, paddingBottom: 8 },
   description: { fontSize: 13, color: C.textMuted, paddingVertical: 6 },
+  settingsLink: { alignSelf: "flex-start" },
+  settingsLinkText: { fontSize: 14, fontWeight: "600", color: C.accent },
   row: {
     minHeight: 50,
     justifyContent: "center",
