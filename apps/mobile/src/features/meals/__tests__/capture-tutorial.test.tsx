@@ -406,7 +406,11 @@ test.each([
   await fireEvent.press(screen.getByLabelText("Choose from library"))
   await fireEvent.press(await screen.findByText("Analyze photo"))
   await act(async () => {})
-  expect(apiRequest).toHaveBeenLastCalledWith("/meals/analyze", { method: "POST", body })
+  expect(apiRequest).toHaveBeenLastCalledWith("/meals/analyze", {
+    method: "POST",
+    body,
+    timeoutMs: 60_000,
+  })
   expect(router.push).toHaveBeenCalledWith("/meal")
   await act(async () => useDeveloperMode.setState({ enabled: false }))
 })
@@ -523,6 +527,7 @@ test("more angles of the meal are added, removed, capped at three and sent toget
       photoId: "id-top.jpg",
       morePhotoIds: ["id-front.jpg", "id-back.jpg"],
     }),
+    timeoutMs: 60_000,
   })
   expect(router.push).toHaveBeenCalledWith("/meal")
 })
