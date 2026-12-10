@@ -218,9 +218,12 @@ test(
     await scrollTo(screen, row, "down")
     await row.tap()
     await waitVisible(byText(screen, first), 20000)
-    await expect(
+    // A reopened chat opens at its latest turn, as chat apps do; the earlier ones are above.
+    await scrollTo(
+      screen,
       byText(screen, "Suggest one dinner I could log that covers that protein."),
-    ).toBeVisible()
+      "up",
+    )
 
     // Turn 5 continues the reopened chat.
     await answer(ui, "Thanks. Is that enough protein for building muscle?")

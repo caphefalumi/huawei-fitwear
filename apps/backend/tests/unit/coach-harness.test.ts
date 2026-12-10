@@ -96,6 +96,23 @@ describe("coach guardrails", () => {
     const { answer, outcome } = finalAnswer({ reply: "Your week.", surface }, "coach-1")
     expect(outcome).toBe("answered")
     expect(answerText(answer)).toBe("Your week.\n**Monday** · Legs")
+    // A chart is read back by metric and range, empty or not, so "make it 90 days" has a target.
+    const chart = (average: number | null) => ({
+      metric: "calories" as const,
+      title: "Calories per day",
+      unit: "kcal",
+      kind: "bar" as const,
+      days: 14,
+      points: [],
+      average,
+      goal: null,
+    })
+    expect(answerText({ ...answer, reply: "", messages: [], charts: [chart(null)] })).toBe(
+      "Showed a chart: metric calories, last 14 days, nothing logged in that range. The user can change its range or metric, or ask you to.",
+    )
+    expect(answerText({ ...answer, reply: "", messages: [], charts: [chart(1800)] })).toContain(
+      "average 1800 kcal",
+    )
     expect(finalAnswer({ reply: "", offTopic: true }, "coach-1")).toEqual({
       answer: {
         reply: OFF_TOPIC_REPLY,

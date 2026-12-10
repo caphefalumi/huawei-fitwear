@@ -142,9 +142,14 @@ export function answerText(
       ? `Suggested workout: ${proposal.title} (${proposal.exercises.length} exercises, about ${proposal.minutes} min), used only if the user taps Use this workout.`
       : `Suggested ${proposal.mealType} on ${proposal.date}: ${proposal.title} (${proposal.totals.kcal} kcal), saved only if the user taps Save.`,
   )
+  // Read back on later turns, so it names the chart the way the user will ask to change it.
   const drawn = (answer.charts ?? []).map(
     (chart) =>
-      `Showed a ${chart.days}-day chart of ${chart.title.toLowerCase()}, average ${chart.average} ${chart.unit}.`,
+      `Showed a chart: metric ${chart.metric}, last ${chart.days} days, ${
+        chart.average === null
+          ? "nothing logged in that range"
+          : `average ${chart.average} ${chart.unit}`
+      }. The user can change its range or metric, or ask you to.`,
   )
   return (
     [answer.reply, ...words, ...suggested, ...drawn].filter(Boolean).join("\n").slice(0, 4000) ||
