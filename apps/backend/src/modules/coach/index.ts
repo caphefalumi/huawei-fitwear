@@ -216,8 +216,13 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
             pickChartRequests(answer.chartRequests),
             today,
           ).catch(() => [])
-        if (answer && !answer.reply && !answer.charts.length && answer.chartRequests.length)
-          answer.reply = "There is nothing logged in that period yet, so there is nothing to chart."
+        if (
+          answer &&
+          !answer.reply &&
+          answer.charts.length &&
+          answer.charts.every((chart) => chart.average === null)
+        )
+          answer.reply = "Nothing is logged in that period yet. Try a longer range on the chart."
         outcome = result.telemetry.outcome
         if (answer?.suggestions.length || answer?.workoutSuggestions.length) {
           offered = answer.suggestions.length + answer.workoutSuggestions.length
@@ -291,10 +296,9 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
   )
   .get(
     "/charts/:metric",
-    async ({ user, params, query, status }) => {
+    async ({ user, params, query }) => {
       const days = nearestRange(query.days)
-      const chart = await buildChart(user.id, params.metric as never, days, query.date)
-      return chart ?? status(404, { success: false, message: "Nothing is logged in that period." })
+      return buildChart(user.id, params.metric as never, days, query.date)
     },
     {
       auth: true,

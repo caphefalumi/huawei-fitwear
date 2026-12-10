@@ -70,3 +70,17 @@ test("switching the range draws the new chart and tells the chat what is shown",
   expect(fetchChart).toHaveBeenCalledWith("protein", 30, "2026-12-10", expect.anything())
   expect(onShow).toHaveBeenCalledWith("protein", 30)
 })
+
+test("a range with nothing logged still shows its days and its buttons", async () => {
+  const empty: Chart = {
+    ...protein,
+    points: protein.points.map((point) => ({ ...point, value: null })),
+    average: null,
+  }
+  await render(<ChartCard chart={empty} />)
+  expect(screen.getByText("Nothing logged in these days yet")).toBeTruthy()
+  expect(screen.getByText("90 days")).toBeTruthy()
+  await measured()
+  await fireEvent(plot(), "responderGrant", { nativeEvent: { locationX: 10 } })
+  expect(screen.getByText(/nothing logged$/)).toBeTruthy()
+})

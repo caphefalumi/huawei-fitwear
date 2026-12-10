@@ -127,8 +127,9 @@ function Plot({
   const guideX =
     selected === null ? null : chart.kind === "bar" ? (selected + 0.5) * step : selected * step
   const values = chart.points.flatMap((point) => (point.value === null ? [] : [point.value]))
-  const top = Math.max(...values, chart.goal ?? 0)
-  const bottom = chart.kind === "line" ? Math.min(...values) : 0
+  // An empty range still lays out its days, so a day can be picked to read "nothing logged".
+  const top = values.length ? Math.max(...values, chart.goal ?? 0) : (chart.goal ?? 1)
+  const bottom = chart.kind === "line" && values.length ? Math.min(...values) : 0
   const span = top - bottom || 1
   // A line chart zooms to its own range, so a 0.4 kg change is visible; bars always start at zero.
   const pad = chart.kind === "line" ? span * 0.15 : 0
@@ -295,7 +296,9 @@ export function ChartCard({
             </Text>
           ) : (
             <Text style={styles.subtitle}>
-              {chart.average !== null ? `Avg ${format(chart.average)} ${chart.unit}` : ""}
+              {chart.average !== null
+                ? `Avg ${format(chart.average)} ${chart.unit}`
+                : "Nothing logged in these days yet"}
               {last && chart.kind === "line" ? `, latest ${format(last.value!)} ${chart.unit}` : ""}
             </Text>
           )}

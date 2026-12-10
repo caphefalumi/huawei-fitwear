@@ -84,8 +84,9 @@ function byDate<T>(rows: T[], date: (row: T) => string, value: (row: T) => numbe
 }
 
 /**
- * The chart for a metric over the last `days`, or null when nothing is logged in that range (so
- * the coach never draws an empty chart).
+ * The chart for a metric over the last `days`. A range with nothing logged still gets its chart,
+ * empty, the way Apple Health shows "No data": the card says so and keeps its range and measure
+ * buttons, so a longer range is one tap away instead of the chart going missing.
  */
 export async function buildChart(
   userId: string,
@@ -93,7 +94,7 @@ export async function buildChart(
   days: number,
   today: string = toDateKey(),
   d1?: D1Database,
-): Promise<ChartView | null> {
+): Promise<ChartView> {
   const dates = dateRange(today, days)
   const from = dates[0]!
   let values = new Map<string, number>()
@@ -133,14 +134,15 @@ export async function buildChart(
     return { date, value: value === undefined ? null : round1(value) }
   })
   const logged = points.flatMap((point) => (point.value === null ? [] : [point.value]))
-  if (!logged.length) return null
   const spec = SPEC[metric]
   return {
     metric,
     ...spec,
     days,
     points,
-    average: round1(logged.reduce((sum, value) => sum + value, 0) / logged.length),
+    average: logged.length
+      ? round1(logged.reduce((sum, value) => sum + value, 0) / logged.length)
+      : null,
     goal: goal === null ? null : Math.round(goal),
   }
 }
@@ -154,5 +156,5 @@ export async function buildCharts(
   const charts = await Promise.all(
     requests.map((request) => buildChart(userId, request.metric, request.days, today, d1)),
   )
-  return charts.flatMap((chart) => (chart ? [chart] : []))
+  return charts
 }
