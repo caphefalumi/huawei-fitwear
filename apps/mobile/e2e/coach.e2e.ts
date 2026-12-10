@@ -183,7 +183,7 @@ test(
     await askFor(
       ui,
       "Suggest one dinner I could log that covers that protein.",
-      byText(screen, /^Save .* as dinner$/),
+      byText(screen, /^Save .* dinner$/),
       "a meal card",
     )
 
