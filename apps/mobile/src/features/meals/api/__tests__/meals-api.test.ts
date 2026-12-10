@@ -85,6 +85,7 @@ test("analyzing a meal posts the photo and returns the detected items", async ()
   expect(request).toHaveBeenCalledWith("/meals/analyze", {
     method: "POST",
     body: { photoId: "photo-1", description: "half portion", portionVolumeMl: 250 },
+    timeoutMs: 60_000,
   })
 })
 
@@ -95,6 +96,7 @@ test("analysis tells the server the phone's country", async () => {
   expect(request).toHaveBeenCalledWith("/meals/analyze", {
     method: "POST",
     body: { photoId: "photo-1", region: "AU" },
+    timeoutMs: 60_000,
   })
 })
 

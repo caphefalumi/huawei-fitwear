@@ -1074,10 +1074,10 @@ function ActiveSession({
                       {item.name}
                     </Text>
                     <Text style={styles.summaryValue}>
-                      {sets.map((set) => set.reps).join(", ")}
-                      {item.unit === "seconds"
-                        ? " s"
-                        : ` ${repsWord(sets.length === 1 ? (sets[0]?.reps ?? 0) : 2)}`}
+                      {/* One line per exercise: how many sets, then what each one was. */}
+                      {sets.length === 1
+                        ? unitLabel(item, sets[0]!.reps)
+                        : `${sets.length} sets: ${sets.map((set) => set.reps).join(", ")}${item.unit === "seconds" ? " s" : ` ${repsWord(2)}`}`}
                     </Text>
                   </View>
                 </View>

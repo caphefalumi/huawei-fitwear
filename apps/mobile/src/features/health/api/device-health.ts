@@ -1,5 +1,5 @@
 import type * as HealthKit from "@kingstinct/react-native-healthkit"
-import { Platform } from "react-native"
+import { Linking, Platform } from "react-native"
 import type * as HealthConnect from "react-native-health-connect"
 
 import type { WorkoutSession } from "@/features/workout/hooks/workout-hooks"
@@ -79,6 +79,16 @@ export async function readDeviceHealth(metric: Metric): Promise<HealthMeasuremen
     return sample ? { value: sample.quantity, time: sample.startDate } : null
   }
   throw new Error("Health data is only available on supported Android and iOS devices.")
+}
+
+/** Opens the system screen where the user can grant what they denied earlier. */
+export async function openDeviceHealthSettings(): Promise<void> {
+  if (Platform.OS === "android") {
+    const health: typeof HealthConnect = require("react-native-health-connect")
+    health.openHealthConnectSettings()
+    return
+  }
+  await Linking.openSettings()
 }
 
 export async function isDeviceHealthAvailable(): Promise<boolean> {

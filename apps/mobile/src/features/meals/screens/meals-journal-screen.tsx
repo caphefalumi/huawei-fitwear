@@ -299,7 +299,11 @@ function EmptyDay({ dateKey, todayKey }: { dateKey: string; todayKey: string }) 
   return (
     <View style={styles.emptyDay}>
       <Text style={styles.emptyTitle}>
-        {today ? "No meals logged today" : `No meals logged on ${dayLabel(dateKey, todayKey)}`}
+        {today
+          ? "No meals logged today"
+          : dayLabel(dateKey, todayKey) === "Yesterday"
+            ? "No meals logged yesterday"
+            : `No meals logged on ${dayLabel(dateKey, todayKey)}`}
       </Text>
       <Text style={styles.emptyBody}>
         {dateKey > todayKey

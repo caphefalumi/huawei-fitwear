@@ -78,11 +78,14 @@ export function ProgressScreen() {
       <Card>
         <View style={styles.weightHeader}>
           <Text style={styles.cardTitle}>Weight</Text>
-          <View style={[styles.pill, good === false && styles.pillMuted]}>
-            <Text style={[styles.pillText, good === false && styles.pillTextMuted]}>
-              {data.delta}
-            </Text>
-          </View>
+          {/* No change is not news, so the pill only shows when the weight moved. */}
+          {/^[+-]?0\.0 kg$/.test(data.delta) ? null : (
+            <View style={[styles.pill, good === false && styles.pillMuted]}>
+              <Text style={[styles.pillText, good === false && styles.pillTextMuted]}>
+                {data.delta}
+              </Text>
+            </View>
+          )}
         </View>
 
         <Text style={styles.bigValue}>
