@@ -3,7 +3,14 @@ import { describe, expect, it } from "bun:test"
 import { dateRange, pickChartRequests } from "../../src/modules/coach/charts"
 
 describe("pickChartRequests", () => {
-  it("keeps known metrics and ranges, and falls back to 14 days", () => {
+  it("keeps known metrics, takes the nearest range, and falls back to 14 days", () => {
+    expect(pickChartRequests([{ metric: "protein", days: 60 }])).toEqual([
+      { metric: "protein", days: 90 },
+    ])
+    expect(pickChartRequests([{ metric: "protein", days: 365 }])).toEqual([
+      { metric: "protein", days: 90 },
+    ])
+    expect(pickChartRequests([{ metric: "protein" }])).toEqual([{ metric: "protein", days: 14 }])
     expect(
       pickChartRequests([
         { metric: "calories", days: 7 },
@@ -11,7 +18,7 @@ describe("pickChartRequests", () => {
       ]),
     ).toEqual([
       { metric: "calories", days: 7 },
-      { metric: "weight", days: 14 },
+      { metric: "weight", days: 30 },
     ])
   })
 

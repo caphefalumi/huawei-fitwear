@@ -91,6 +91,8 @@ export type CoachRequest = {
   turnId: string
   /** The phone's date, so "today" is the user's day. */
   date: string
+  /** The latest charts as the user left them, so "make it 90 days" changes the right one. */
+  charts?: { metric: ChartMetric; days: number }[]
 } & ({ message: string; action?: never } | { action: A2uiActionMessage; message?: never })
 
 export type CoachChatSummary = { id: string; title: string; updatedAt: string }

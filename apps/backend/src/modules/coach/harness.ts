@@ -86,7 +86,12 @@ export function finalAnswer(
   parsed: Record<string, unknown>,
   surfaceId: string,
 ): { answer: CoachAnswer; outcome: CoachOutcome } {
-  if (parsed.offTopic === true)
+  // A model that flags a question off topic but still answers it with cards or a chart was unsure;
+  // the answer it built is the better outcome than a refusal.
+  const built = ["meals", "workouts", "charts"].some(
+    (key) => Array.isArray(parsed[key]) && (parsed[key] as unknown[]).length > 0,
+  )
+  if (parsed.offTopic === true && !built)
     return { answer: plainAnswer(OFF_TOPIC_REPLY), outcome: "off_topic" }
   const reply = typeof parsed.reply === "string" ? parsed.reply.trim().slice(0, 2000) : ""
   const surface = sanitizeSurface(parsed.surface)

@@ -126,13 +126,15 @@ test("2 does a workout", tags, async ({ app, device, screen }) => {
   await waitVisible(byText(screen, "Done set"), 30000)
   await shot(ui, "2b-set")
   // A set starts at 0 and Done set waits for a rep.
-  await byText(screen, "More reps").tap()
+  // The routine can move on to a timed exercise, whose stepper counts seconds.
+  await byText(screen, /^More (reps|seconds)$/).tap()
   await byText(screen, "Done set").tap()
   await waitVisible(byText(screen, "Skip rest"), 10000)
   await shot(ui, "2c-rest")
   await byText(screen, "Skip rest").tap()
   await waitVisible(byText(screen, "Done set"), 10000)
-  await byText(screen, "More reps").tap()
+  // The routine can move on to a timed exercise, whose stepper counts seconds.
+  await byText(screen, /^More (reps|seconds)$/).tap()
   await byText(screen, "Done set").tap()
   await waitVisible(byText(screen, "Skip rest"), 10000)
   await tapAcrossModal(byText(screen, /^Finish$/))

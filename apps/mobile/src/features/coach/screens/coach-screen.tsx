@@ -34,6 +34,7 @@ import {
   fetchCoachChat,
   listCoachChats,
   type Chart,
+  type ChartMetric,
   type CoachAnswer,
   type CoachChat,
   type Proposal,
@@ -73,7 +74,7 @@ const chatsKey = ["coach", "chats"] as const
 
 /**
  * The chat bubble for a tapped button: its label, plus the words in its context the label leaves
- * out, so three "View exercises" buttons read as "View exercises · Monday" and so on.
+ * out, so three "View exercises" buttons read as "View exercises, Monday" and so on.
  */
 export function actionBubble({ action }: A2uiActionMessage): string {
   const label = action.userMessage || action.name
@@ -84,7 +85,7 @@ export function actionBubble({ action }: A2uiActionMessage): string {
     )
     .filter((value) => !label.toLowerCase().includes(value.toLowerCase()))
     .slice(0, 2)
-  return [label, ...extra].join(" · ")
+  return [label, ...extra].join(", ")
 }
 
 const answerTurn = (id: string, answer: CoachAnswer, fresh = false): Turn => ({
@@ -103,6 +104,22 @@ function chatTurns(chat: CoachChat): Turn[] {
       ? { id: `${turn.turnId}-q`, role: "user", text: turn.text }
       : answerTurn(`${turn.turnId}-a`, turn.answer),
   )
+}
+
+/**
+ * When a chat was last used. Chats that start with the same question also show the time, so two
+ * rows never look the same.
+ */
+export function chatWhen(
+  chat: { title: string; updatedAt: string | number },
+  all: { title: string }[],
+) {
+  const at = new Date(chat.updatedAt)
+  const day = at.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  const twin = all.filter((other) => other.title === chat.title).length > 1
+  return twin
+    ? `${day}, ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
+    : day
 }
 
 export function CoachScreen() {
@@ -128,6 +145,20 @@ export function CoachScreen() {
   })
 
   useEffect(() => () => request.current?.abort(), [])
+  /** Each chart as its chips left it, by turn and position, so the coach knows what is shown. */
+  const shownCharts = useRef(new Map<string, { metric: ChartMetric; days: number }>())
+
+  /** The newest answer's charts, as they look now. */
+  function chartsOnScreen() {
+    const latest = turns.findLast((turn) => turn.charts?.length)
+    return latest?.charts?.map(
+      (chart, index) =>
+        shownCharts.current.get(`${latest.id}-${index}`) ?? {
+          metric: chart.metric,
+          days: chart.days,
+        },
+    )
+  }
 
   async function send(
     input: { message: string } | { action: A2uiActionMessage },
@@ -146,8 +177,9 @@ export function CoachScreen() {
     const controller = new AbortController()
     request.current = controller
     try {
+      const charts = chartsOnScreen()
       const answer = await askCoach(
-        { conversationId, turnId, date: localDate(), ...input },
+        { conversationId, turnId, date: localDate(), ...(charts ? { charts } : {}), ...input },
         controller.signal,
       )
       setConversationId(answer.conversationId)
@@ -160,8 +192,17 @@ export function CoachScreen() {
       // The question stays in the composer's place, with a way to ask it again.
       setTurns((current) => current.filter((turn) => turn.id !== asked.id))
       const full = cause instanceof ApiError && cause.status === 409
-      setError({ text: apiErrorMessage(cause, "the coach's answer"), full })
-      if (!full) setRetry(() => () => void send(input, shown, turnId))
+      // A full chat or an hour's limit says what to do in the server's words; asking again at
+      // once would only meet the same answer, so neither offers Try again.
+      const limited = cause instanceof ApiError && cause.status === 429
+      setError({
+        text:
+          full || limited
+            ? (cause as ApiError).message
+            : apiErrorMessage(cause, "the coach's answer"),
+        full,
+      })
+      if (!full && !limited) setRetry(() => () => void send(input, shown, turnId))
     } finally {
       if (request.current === controller) {
         request.current = null
@@ -305,7 +346,7 @@ export function CoachScreen() {
                   <Pressable
                     key={chat.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open chat: ${chat.title}`}
+                    accessibilityLabel={`Open chat: ${chat.title}, ${chatWhen(chat, recent)}`}
                     accessibilityHint="Long press to delete"
                     disabled={opening}
                     onPress={() => void openChat(chat.id)}
@@ -315,12 +356,7 @@ export function CoachScreen() {
                     <Text style={styles.chatTitle} numberOfLines={1}>
                       {chat.title}
                     </Text>
-                    <Text style={styles.chatDate}>
-                      {new Date(chat.updatedAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </Text>
+                    <Text style={styles.chatDate}>{chatWhen(chat, recent)}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -362,8 +398,14 @@ export function CoachScreen() {
                   onAction={(action) => void send({ action }, actionBubble(action))}
                 />
               ) : null}
-              {turn.charts?.map((chart) => (
-                <ChartCard key={chart.metric} chart={chart} />
+              {turn.charts?.map((chart, index) => (
+                <ChartCard
+                  key={`${chart.metric}-${chart.days}-${index}`}
+                  chart={chart}
+                  onShow={(metric, days) =>
+                    shownCharts.current.set(`${turn.id}-${index}`, { metric, days })
+                  }
+                />
               ))}
               {turn.proposals?.map((proposal) => (
                 <ProposalCard

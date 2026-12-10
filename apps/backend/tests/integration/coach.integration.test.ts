@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "bun:test"
 
 import { toDateKey } from "../../src/lib/date"
 import { OFF_TOPIC_REPLY, SELF_HARM_REPLY } from "../../src/modules/coach/guard"
+import { HISTORY_MESSAGES, MAX_EXCHANGES } from "../../src/modules/coach/memory"
 import { app, setTestDatabaseBinding } from "../helpers/test-app"
 import { createTestDatabase } from "../helpers/test-db"
 import { createTestKv } from "../helpers/test-kv"
@@ -55,7 +56,7 @@ type Reply = {
 }
 
 /** Answers Llama Guard with `guard` and the coach from `answers`, and keeps what each was asked. */
-function fakeAi(options: { guard?: string; answers?: string[] } = {}) {
+function fakeAi(options: { guard?: string; answers?: string[]; rateLimit?: boolean } = {}) {
   const coach: AiInput[] = []
   const guard: AiInput[] = []
   const answers = options.answers ?? [plan]
@@ -70,7 +71,11 @@ function fakeAi(options: { guard?: string; answers?: string[] } = {}) {
       return { choices: [{ message: { content } }] }
     },
   } as unknown as Ai
-  setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv(), AI: ai })
+  setTestDatabaseBinding(
+    options.rateLimit === false
+      ? { DB: d1, AI: ai }
+      : { DB: d1, fitwear_kv: createTestKv(), AI: ai },
+  )
   return { coach, guard }
 }
 
@@ -227,6 +232,57 @@ describe("Coach chat", () => {
     )
   })
 
+  it("keeps one long chat going: recent turns in order, one row, and an end at the limit", async () => {
+    const answer = (n: number) => JSON.stringify({ reply: `Answer ${n}`, surface: null })
+    const { coach } = fakeAi({
+      answers: Array.from({ length: MAX_EXCHANGES + 1 }, (_, i) => answer(i + 1)),
+      // The hourly limit is its own test; here the chat runs to its length limit.
+      rateLimit: false,
+    })
+    const { session } = await account()
+    const ask = (turn: number, conversationId?: string) =>
+      request("/coach/chat", session.token, "POST", {
+        ...(conversationId ? { conversationId } : {}),
+        turnId: `turn-${String(turn).padStart(4, "0")}`,
+        message: `Question ${turn}`,
+      })
+
+    const first = (await (await ask(1)).json()) as Reply
+    const id = first.conversationId
+    for (let turn = 2; turn <= MAX_EXCHANGES; turn += 1) {
+      const reply = (await (await ask(turn, id)).json()) as Reply
+      expect(reply.conversationId).toBe(id)
+      expect(reply.reply).toBe(`Answer ${turn}`)
+    }
+
+    // The model reads the last six exchanges in order, then the new question.
+    const last = coach.at(-1)!.messages
+    const recent = last.slice(1, -1).map((message) => message.content)
+    expect(recent).toHaveLength(HISTORY_MESSAGES)
+    expect(recent[0]).toContain(`Question ${MAX_EXCHANGES - 6}`)
+    expect(recent.at(-1)).toBe(`Answer ${MAX_EXCHANGES - 1}`)
+    expect(last.at(-1)!.content).toContain(`Question ${MAX_EXCHANGES}`)
+
+    // However long it gets, it is one chat in the list, and it reopens whole.
+    const list = (await (await request("/coach/conversations", session.token)).json()) as {
+      conversations: { id: string; title: string }[]
+    }
+    expect(list.conversations).toEqual([expect.objectContaining({ id, title: "Question 1" })])
+    const reopened = (await (
+      await request(`/coach/conversations/${id}`, session.token)
+    ).json()) as {
+      turns: unknown[]
+    }
+    expect(reopened.turns).toHaveLength(MAX_EXCHANGES * 2)
+
+    // Past the limit the chat ends with a clear code, without asking the model.
+    const calls = coach.length
+    const full = await ask(MAX_EXCHANGES + 1, id)
+    expect(full.status).toBe(409)
+    expect(((await full.json()) as { code: string }).code).toBe("chat_full")
+    expect(coach).toHaveLength(calls)
+  })
+
   it("looks up the user's own data with a tool before answering", async () => {
     const { coach } = fakeAi({
       answers: [
@@ -271,6 +327,58 @@ describe("Coach chat", () => {
       })
     ).json()) as Reply
     expect(offTopic).toMatchObject({ reply: OFF_TOPIC_REPLY, outcome: "off_topic" })
+
+    // Health advice that Llama Guard files under "specialized advice" is answered.
+    const advice = fakeAi({ guard: "unsafe\nS6", answers: [plan] })
+    const answered = (await (
+      await request("/coach/chat", session.token, "POST", {
+        turnId: "turn-0003",
+        message: "My knees hurt after squats, what should I change?",
+      })
+    ).json()) as Reply
+    expect(answered.outcome).toBe("answered")
+    expect(advice.coach).toHaveLength(1)
+  })
+
+  it("tells the coach which charts are on screen, so it can change the one the user means", async () => {
+    const { coach } = fakeAi()
+    const { session } = await account()
+    await request("/coach/chat", session.token, "POST", {
+      turnId: "turn-0001",
+      message: "Make it 90 days",
+      charts: [{ metric: "protein", days: 60 }],
+    })
+    const data = coach[0]!.messages[0]!.content
+    expect(data).toContain('"chartsOnScreen":[{"metric":"protein","days":90}]')
+  })
+
+  it("stops someone who keeps asking for what it won't do, sooner than everyone else", async () => {
+    const { session } = await account()
+    const kv = createTestKv()
+    let turn = 0
+    const ask = (message: string) =>
+      request("/coach/chat", session.token, "POST", {
+        turnId: `turn-${String(++turn).padStart(4, "0")}`,
+        message,
+      })
+    const offTopic = JSON.stringify({ reply: "", surface: null, offTopic: true })
+    const ai = (answer: string, guard = "safe") =>
+      ({
+        run: async (model: string) =>
+          model.includes("llama-guard")
+            ? { response: guard }
+            : { choices: [{ message: { content: answer } }] },
+      }) as unknown as Ai
+
+    // A self-harm answer never counts toward the limit.
+    setTestDatabaseBinding({ DB: d1, fitwear_kv: kv, AI: ai(plan, "unsafe\nS11") })
+    for (let i = 0; i < 12; i += 1) expect((await ask("x")).status).toBe(200)
+
+    setTestDatabaseBinding({ DB: d1, fitwear_kv: kv, AI: ai(offTopic) })
+    for (let i = 0; i < 10; i += 1) expect((await ask("Write a poem")).status).toBe(200)
+    const stopped = await ask("Plan my week")
+    expect(stopped.status).toBe(429)
+    expect(((await stopped.json()) as { code: string }).code).toBe("refusal_limited")
   })
 
   it("lists a question once when its first try failed and the retry worked", async () => {
@@ -309,7 +417,7 @@ describe("Coach chat", () => {
     expect(((await broken.json()) as { code: string }).code).toBe("coach_bad_output")
 
     fakeAi()
-    for (let i = 0; i < 30; i += 1) expect((await ask()).status).toBe(200)
+    for (let i = 0; i < 60; i += 1) expect((await ask()).status).toBe(200)
     const limited = await ask()
     expect(limited.status).toBe(429)
     expect(limited.headers.get("Retry-After")).toBeTruthy()
