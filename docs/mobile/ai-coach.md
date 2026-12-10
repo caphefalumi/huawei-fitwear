@@ -157,7 +157,7 @@ Chats are kept on the server (`coach_conversations`, `coach_messages`). The app 
 
 - **Retries.** A retry sends the same `turnId` and gets the stored answer, without a second model call.
 - **What the model reads back.** It sees the last 12 turns, including a line for each meal or workout it suggested.
-- **Full chats.** A chat holds 40 exchanges; past that, the API answers 409 and the app offers **Start a new chat**.
+- **Full chats.** A chat holds 40 exchanges; past that, the API answers 409. As Claude and ChatGPT do at a chat's limit, the app swaps the composer for a **This chat is full** notice, so there is no box left that could only fail. The question that didn't fit leaves the chat, is quoted in the notice, and **Ask in a new chat** asks it in a new chat. A chat reopened at 40 answers shows the notice at once, with **Start a new chat**. Starters, follow-ups and the answer's buttons are hidden or turned off while it shows. Continuing sends `coach_chat_continued`.
 - **Retention.** Chats untouched for 30 days, and any past a user's newest 20, are deleted.
 - **In the app.** The empty screen lists recent chats. Tap one to reopen it; long-press to delete it after a confirmation.
 

@@ -233,14 +233,23 @@ test("an old chat opens with its suggestions as the user left them, and deleting
   expect(ask.mock.calls[0]![0]).toMatchObject({ conversationId: "chat-9" })
 })
 
-test("a full chat offers a new one instead of a retry", async () => {
+test("a full chat swaps the composer for a notice that asks the question in a new chat", async () => {
   ask.mockRejectedValueOnce(new ApiError("This chat is full. Start a new chat to keep going.", 409))
   const screen = await show()
   await fireEvent.press(screen.getByRole("button", { name: "Am I on track this week?" }))
   await act(async () => {})
+
+  // No error and no Try again: the notice explains, and there is no box left that could only fail.
+  expect(screen.getByText("This chat is full")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
+  expect(screen.queryByLabelText("Ask the coach")).toBeNull()
+  // The question was never asked, so it waits in the notice rather than in the chat.
+  expect(screen.getAllByText("Am I on track this week?")).toHaveLength(1)
+
   ask.mockResolvedValueOnce(reply("Yes, mostly.", { conversationId: "chat-2" }))
-  await fireEvent.press(screen.getByRole("button", { name: "Ask in a new chat" }))
+  await fireEvent.press(
+    screen.getByRole("button", { name: 'Ask "Am I on track this week?" in a new chat' }),
+  )
   await act(async () => {})
   // The same question goes to a new chat, under a new turn.
   expect(ask.mock.calls[1]![0]).toMatchObject({
@@ -250,6 +259,32 @@ test("a full chat offers a new one instead of a retry", async () => {
   expect(ask.mock.calls[1]![0].turnId).not.toBe(ask.mock.calls[0]![0].turnId)
   expect(screen.getAllByText("Am I on track this week?")).toHaveLength(1)
   expect(screen.getByText("Yes, mostly.")).toBeTruthy()
+  expect(screen.queryByText("This chat is full")).toBeNull()
+  expect(screen.getByLabelText("Ask the coach")).toBeTruthy()
+})
+
+test("a chat reopened at its limit shows the notice at once", async () => {
+  jest.mocked(listCoachChats).mockResolvedValue({
+    conversations: [{ id: "chat-9", title: "Long chat", updatedAt: "2026-12-07T10:00:00Z" }],
+  })
+  jest.mocked(fetchCoachChat).mockResolvedValueOnce({
+    id: "chat-9",
+    title: "Long chat",
+    turns: Array.from({ length: 40 }, (_, index) => [
+      { turnId: `t${index}`, role: "user" as const, text: `Question ${index}` },
+      { turnId: `t${index}`, role: "assistant" as const, answer: reply(`Answer ${index}`) },
+    ]).flat(),
+  })
+  const screen = await show()
+  await fireEvent.press(await screen.findByRole("button", { name: /^Open chat: Long chat, / }))
+  await act(async () => {})
+  expect(screen.getByText("This chat is full")).toBeTruthy()
+  expect(screen.queryByLabelText("Ask the coach")).toBeNull()
+
+  await fireEvent.press(screen.getAllByRole("button", { name: "Start a new chat" }).at(-1)!)
+  expect(screen.queryByText("This chat is full")).toBeNull()
+  expect(screen.getByText("What can I help with?")).toBeTruthy()
+  expect(ask).not.toHaveBeenCalled()
 })
 
 test("an hour's limit says why in the server's words, with no Try again", async () => {
