@@ -17,7 +17,7 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable"
 import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller"
-import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated"
+import Animated, { FadeIn, FadeInDown, ReduceMotion } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BackHeader, Button } from "@/components/ui"
@@ -87,6 +87,17 @@ export const SUGGESTIONS = [
 ]
 
 const chatsKey = ["coach", "chats"] as const
+
+/** The server ends a chat after this many answers (`MAX_EXCHANGES` in the backend). */
+export const CHAT_MAX_ANSWERS = 40
+
+/** The full-chat notice takes the composer's place with a short fade; web skips it, see `arrive`. */
+const noticeIn =
+  Platform.OS === "web"
+    ? undefined
+    : FadeIn.duration(Motion.duration.base).easing(EASE_OUT).reduceMotion(ReduceMotion.System)
+
+type Question = { input: { message: string } | { action: A2uiActionMessage }; shown: string }
 
 const thumbs = {
   up: { ios: "hand.thumbsup", android: "thumb_up", web: "thumb_up" },
@@ -245,7 +256,9 @@ export function CoachScreen() {
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
   const [opening, setOpening] = useState(false)
-  const [error, setError] = useState<{ text: string; full?: boolean } | null>(null)
+  const [error, setError] = useState<{ text: string } | null>(null)
+  /** Set once the chat can take no more questions, with the one that didn't fit, if any. */
+  const [full, setFull] = useState<{ question?: Question } | null>(null)
   const [retry, setRetry] = useState<(() => void) | null>(null)
   const [deleting, setDeleting] = useState<{
     id: string
@@ -337,24 +350,21 @@ export function CoachScreen() {
       void queryClient.invalidateQueries({ queryKey: chatsKey })
     } catch (cause) {
       if (controller.signal.aborted) return
+      if (cause instanceof ApiError && cause.status === 409) {
+        // The chat is full, so the question was never asked: it leaves the chat and waits in the
+        // notice that takes the composer's place, to be asked in a new chat.
+        setTurns((current) => current.filter((turn) => turn.id !== asked.id))
+        setFull({ question: { input, shown } })
+        return
+      }
       // The question stays on screen, as in chat apps, with the error and a way to ask it again.
-      const full = cause instanceof ApiError && cause.status === 409
-      // A full chat or an hour's limit says what to do in the server's words; asking again at
-      // once would only meet the same answer, so neither offers Try again.
+      // An hour's limit says what to do in the server's words; asking again at once would only
+      // meet the same answer, so it offers no Try again.
       const limited = cause instanceof ApiError && cause.status === 429
       setError({
-        text:
-          full || limited
-            ? (cause as ApiError).message
-            : apiErrorMessage(cause, "the coach's answer"),
-        full,
+        text: limited ? (cause as ApiError).message : apiErrorMessage(cause, "the coach's answer"),
       })
-      if (full)
-        setRetry(() => () => {
-          newChat()
-          void send(input, shown, undefined, true)
-        })
-      else if (!limited) setRetry(() => () => void send(input, shown, turnId))
+      if (!limited) setRetry(() => () => void send(input, shown, turnId))
     } finally {
       if (request.current === controller) {
         request.current = null
@@ -404,6 +414,15 @@ export function CoachScreen() {
     setTurns([])
     setError(null)
     setRetry(null)
+    setFull(null)
+  }
+
+  /** Starts a new chat, asking there the question the full one couldn't take. */
+  function continueInNewChat() {
+    const question = full?.question
+    newChat()
+    posthog?.capture("coach_chat_continued", { withQuestion: Boolean(question) })
+    if (question) void send(question.input, question.shown, undefined, true)
   }
 
   async function openChat(id: string) {
@@ -413,6 +432,9 @@ export function CoachScreen() {
       const chat = await fetchCoachChat(id)
       setConversationId(chat.id)
       setTurns(chatTurns(chat))
+      // A chat reopened at its limit says so at once, rather than after the next question fails.
+      const answers = chat.turns.filter((turn) => turn.role === "assistant").length
+      setFull(answers >= CHAT_MAX_ANSWERS ? {} : null)
       follow.current = { to: "end" }
     } catch (cause) {
       setError({ text: apiErrorMessage(cause, "this chat") })
@@ -452,11 +474,11 @@ export function CoachScreen() {
     )
   }
 
-  const empty = turns.length === 0 && !pending
+  const empty = turns.length === 0 && !pending && !full
   const recent = chats.data?.conversations ?? []
   const latest = turns.at(-1)
   const nextQuestions =
-    latest?.role === "assistant" && !pending && !error
+    latest?.role === "assistant" && !pending && !error && !full
       ? followUps(
           latest,
           turns.filter((turn) => turn.role === "user").map((turn) => turn.text),
@@ -570,7 +592,7 @@ export function CoachScreen() {
                 {turn.surface ? (
                   <A2uiSurface
                     message={turn.surface}
-                    disabled={pending}
+                    disabled={pending || full !== null}
                     onAction={(action) => void send({ action }, actionBubble(action))}
                   />
                 ) : null}
@@ -652,10 +674,7 @@ export function CoachScreen() {
           {error ? (
             <View style={styles.error} accessibilityLiveRegion="polite">
               <Text style={styles.errorText}>{error.text}</Text>
-              {retry && !error.full ? (
-                <Button variant="secondary" label="Try again" onPress={retry} />
-              ) : null}
-              {error.full && retry ? <Button label="Ask in a new chat" onPress={retry} /> : null}
+              {retry ? <Button variant="secondary" label="Try again" onPress={retry} /> : null}
             </View>
           ) : null}
         </ScrollView>
@@ -671,40 +690,68 @@ export function CoachScreen() {
         ) : null}
       </View>
       <View style={[styles.composer, { paddingBottom: 10 + (keyboardOpen ? 0 : insets.bottom) }]}>
-        <View style={styles.field}>
-          <TextInput
-            accessibilityLabel="Ask the coach"
-            placeholder="Ask about meals, workouts or habits"
-            placeholderTextColor={C.textMuted}
-            value={draft}
-            onChangeText={setDraft}
-            maxLength={2000}
-            multiline
-            style={styles.input}
-          />
-          {pending ? (
-            // While the coach works, the send button stops it, as in assistant apps.
-            <Pressable
-              accessibilityLabel="Stop the answer"
-              onPress={stop}
-              pressScale={0.92}
-              style={styles.send}
-            >
-              <View style={styles.stopSquare} />
-            </Pressable>
-          ) : (
-            <Pressable
-              accessibilityLabel="Send to the coach"
-              disabled={!draft.trim()}
-              onPress={() => submit()}
-              pressScale={0.92}
-              style={[styles.send, !draft.trim() && styles.sendOff]}
-            >
-              <Text style={styles.sendArrow}>↑</Text>
-            </Pressable>
-          )}
-        </View>
-        <Text style={styles.disclaimer}>The coach can make mistakes. Not medical advice.</Text>
+        {full ? (
+          // As Claude and ChatGPT do at a chat's limit, a notice takes the composer's place, so
+          // there is no box to type into that could only fail.
+          <Animated.View entering={noticeIn} style={styles.notice} accessibilityLiveRegion="polite">
+            <Text style={styles.noticeTitle} accessibilityRole="header">
+              This chat is full
+            </Text>
+            <Text style={styles.noticeText}>
+              A chat holds {CHAT_MAX_ANSWERS} questions. A new one still knows your meals, workouts
+              and goals.
+            </Text>
+            {full.question ? (
+              <Text style={styles.noticeQuestion} numberOfLines={2}>
+                {full.question.shown}
+              </Text>
+            ) : null}
+            <Button
+              label={full.question ? "Ask in a new chat" : "Start a new chat"}
+              accessibilityLabel={
+                full.question ? `Ask "${full.question.shown}" in a new chat` : "Start a new chat"
+              }
+              onPress={continueInNewChat}
+            />
+          </Animated.View>
+        ) : (
+          <>
+            <View style={styles.field}>
+              <TextInput
+                accessibilityLabel="Ask the coach"
+                placeholder="Ask about meals, workouts or habits"
+                placeholderTextColor={C.textMuted}
+                value={draft}
+                onChangeText={setDraft}
+                maxLength={2000}
+                multiline
+                style={styles.input}
+              />
+              {pending ? (
+                // While the coach works, the send button stops it, as in assistant apps.
+                <Pressable
+                  accessibilityLabel="Stop the answer"
+                  onPress={stop}
+                  pressScale={0.92}
+                  style={styles.send}
+                >
+                  <View style={styles.stopSquare} />
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityLabel="Send to the coach"
+                  disabled={!draft.trim()}
+                  onPress={() => submit()}
+                  pressScale={0.92}
+                  style={[styles.send, !draft.trim() && styles.sendOff]}
+                >
+                  <Text style={styles.sendArrow}>↑</Text>
+                </Pressable>
+              )}
+            </View>
+            <Text style={styles.disclaimer}>The coach can make mistakes. Not medical advice.</Text>
+          </>
+        )}
       </View>
       <ConfirmDialog
         visible={deleting !== null}
@@ -817,6 +864,28 @@ const styles = StyleSheet.create({
   },
   toEndArrow: { fontSize: 18, fontWeight: "600", color: C.text },
   error: { gap: 10 },
+  notice: {
+    gap: 8,
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+  },
+  noticeTitle: { fontSize: 15, fontWeight: "600", color: C.text },
+  noticeText: { fontSize: 13, lineHeight: 18, color: C.textMuted },
+  noticeQuestion: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    fontSize: 14,
+    lineHeight: 20,
+    color: C.text,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 4,
+    borderRadius: 14,
+    backgroundColor: C.card,
+  },
   errorText: { fontSize: 14, lineHeight: 20, color: C.accent },
   composer: {
     paddingTop: 8,
