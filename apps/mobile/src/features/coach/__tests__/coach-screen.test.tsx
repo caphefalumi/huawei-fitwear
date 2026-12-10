@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native"
-import { Alert } from "react-native"
+import { useLocalSearchParams } from "expo-router"
 
-import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
+import { posthog } from "@/lib/analytics/posthog"
 import { ApiError } from "@/lib/api/client"
 import { createQueryWrapper } from "@/test-utils/query-wrapper"
 
@@ -16,7 +16,7 @@ import {
   saveProposal,
   type MealProposal,
 } from "../api/coach-api"
-import { actionBubble, CoachScreen } from "../screens/coach-screen"
+import { actionBubble, CoachScreen, followUps } from "../screens/coach-screen"
 
 jest.mock("../api/coach-api", () => ({
   CHART_METRICS: jest.requireActual("../api/coach-api").CHART_METRICS,
@@ -36,7 +36,11 @@ jest.mock("@/features/meals", () => ({
   MealPhoto: () => null,
 }))
 jest.mock("@/features/auth", () => ({ useAuth: () => ({ user: { id: "user-1" } }) }))
-jest.mock("expo-router", () => ({ router: { back: jest.fn(), push: jest.fn() } }))
+jest.mock("expo-router", () => ({
+  router: { back: jest.fn(), push: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
+}))
+jest.mock("@/lib/analytics/posthog", () => ({ posthog: { capture: jest.fn() } }))
 jest.mock("expo-crypto", () => {
   let next = 0
   return { randomUUID: () => `turn-${++next}` }
@@ -46,6 +50,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }))
 jest.mock("react-native-keyboard-controller", () => ({
   KeyboardAvoidingView: require("react-native").View,
+  useKeyboardState: () => false,
 }))
 
 const ask = jest.mocked(askCoach)
@@ -102,19 +107,7 @@ const show = () => render(<CoachScreen />, { wrapper: createQueryWrapper() })
 beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(listCoachChats).mockResolvedValue({ conversations: [] })
-  useDeveloperMode.setState({ enabled: true, features: { testError: false, coach: true } })
-})
-afterAll(() =>
-  useDeveloperMode.setState({ enabled: false, features: { testError: false, coach: false } }),
-)
-
-test("stays closed unless AI coach is on in developer options", async () => {
-  useDeveloperMode.setState({ enabled: true, features: { testError: false, coach: false } })
-  const screen = await show()
-  expect(
-    screen.getByText("Turn on AI coach in Settings, Developer options to try it."),
-  ).toBeTruthy()
-  expect(screen.queryByLabelText("Ask the coach")).toBeNull()
+  jest.mocked(useLocalSearchParams).mockReturnValue({})
 })
 
 test("a suggestion starts a chat, and its plan's buttons ask the next question in it", async () => {
@@ -158,6 +151,8 @@ test("a failed question is asked again with the same turn, so it's answered once
   await fireEvent.press(screen.getByLabelText("Send to the coach"))
   await act(async () => {})
   expect(screen.getByText("Something went wrong on our end. Try again.")).toBeTruthy()
+  // The failed question stays on screen, so the user can see what Try again asks.
+  expect(screen.getByText("A tip?")).toBeTruthy()
 
   await fireEvent.press(screen.getByRole("button", { name: "Try again" }))
   await act(async () => {})
@@ -218,13 +213,13 @@ test("an old chat opens with its suggestions as the user left them, and deleting
       },
     ],
   })
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {})
   const screen = await show()
   // The list loads after the first render; wait for it rather than for one tick.
   const row = await screen.findByRole("button", { name: /^Open chat: Dinner ideas, / })
 
   await fireEvent(row, "longPress")
-  expect(alert).toHaveBeenCalledWith("Delete this chat?", expect.any(String), expect.any(Array))
+  expect(screen.getByText("Delete this chat?")).toBeTruthy()
+  await fireEvent.press(screen.getByText("Cancel"))
   expect(deleteCoachChat).not.toHaveBeenCalled()
 
   await fireEvent.press(screen.getByRole("button", { name: /^Open chat: Dinner ideas, / }))
@@ -244,8 +239,17 @@ test("a full chat offers a new one instead of a retry", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Am I on track this week?" }))
   await act(async () => {})
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
-  await fireEvent.press(screen.getByRole("button", { name: "Start a new chat" }))
-  expect(screen.getByRole("button", { name: "Am I on track this week?" })).toBeTruthy()
+  ask.mockResolvedValueOnce(reply("Yes, mostly.", { conversationId: "chat-2" }))
+  await fireEvent.press(screen.getByRole("button", { name: "Ask in a new chat" }))
+  await act(async () => {})
+  // The same question goes to a new chat, under a new turn.
+  expect(ask.mock.calls[1]![0]).toMatchObject({
+    conversationId: undefined,
+    message: "Am I on track this week?",
+  })
+  expect(ask.mock.calls[1]![0].turnId).not.toBe(ask.mock.calls[0]![0].turnId)
+  expect(screen.getAllByText("Am I on track this week?")).toHaveLength(1)
+  expect(screen.getByText("Yes, mostly.")).toBeTruthy()
 })
 
 test("an hour's limit says why in the server's words, with no Try again", async () => {
@@ -307,4 +311,82 @@ test("a chart changed with its chips is the one the next question talks about", 
   await fireEvent.press(screen.getByLabelText("Send to the coach"))
   await act(async () => {})
   expect(ask.mock.calls[1]![0]).toMatchObject({ charts: [{ metric: "weight", days: 30 }] })
+})
+
+test("deleting a chat from its row removes it once confirmed", async () => {
+  jest.mocked(listCoachChats).mockResolvedValueOnce({
+    conversations: [{ id: "chat-9", title: "Dinner ideas", updatedAt: "2026-12-07T10:00:00Z" }],
+  })
+  jest.mocked(deleteCoachChat).mockResolvedValueOnce({ success: true })
+  const screen = await show()
+  const row = await screen.findByRole("button", { name: /^Open chat: Dinner ideas, / })
+  await fireEvent(row, "accessibilityAction", { nativeEvent: { actionName: "delete" } })
+  await fireEvent.press(screen.getByText("Delete"))
+  await act(async () => {})
+  expect(deleteCoachChat).toHaveBeenCalledWith("chat-9")
+  expect(screen.queryByRole("button", { name: /^Open chat: Dinner ideas, / })).toBeNull()
+})
+
+test("a question tapped on Home is asked once on arrival", async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ ask: "What should I train today?" })
+  ask.mockResolvedValueOnce(reply("Upper body."))
+  const screen = await show()
+  await act(async () => {})
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(ask.mock.calls[0]![0]).toMatchObject({ message: "What should I train today?" })
+  expect(screen.getByText("Upper body.")).toBeTruthy()
+})
+
+test("Stop gives the question back to the composer and keeps the chat usable", async () => {
+  ask.mockImplementationOnce(
+    (_body, signal) =>
+      new Promise((_resolve, reject) =>
+        signal?.addEventListener("abort", () => reject(new Error("aborted"))),
+      ),
+  )
+  const screen = await show()
+  await fireEvent.changeText(screen.getByLabelText("Ask the coach"), "Dinner ideas?")
+  await fireEvent.press(screen.getByLabelText("Send to the coach"))
+  expect(screen.getByText("Dinner ideas?")).toBeTruthy()
+
+  await fireEvent.press(screen.getByLabelText("Stop the answer"))
+  await act(async () => {})
+  expect(screen.getByLabelText("Ask the coach").props.value).toBe("Dinner ideas?")
+  expect(screen.queryByText("Try again")).toBeNull()
+  expect(screen.getByLabelText("Send to the coach")).toBeTruthy()
+})
+
+test("an answer can be rated, and follow-ups ask the next question", async () => {
+  ask.mockResolvedValueOnce(reply("Eat more protein.")).mockResolvedValueOnce(reply("Sure."))
+  const screen = await show()
+  await fireEvent.press(screen.getByRole("button", { name: "Am I on track this week?" }))
+  await act(async () => {})
+
+  await fireEvent.press(screen.getByRole("button", { name: "Good answer" }))
+  expect(posthog?.capture).toHaveBeenCalledWith("coach_feedback", {
+    rating: "up",
+    conversationId: "chat-1",
+    // The question's own ID, as the server logs it.
+    turnId: ask.mock.calls[0]![0].turnId,
+  })
+  expect(screen.getByText("Thanks for the feedback")).toBeTruthy()
+
+  // The question already asked is not offered again.
+  expect(screen.queryByRole("button", { name: "Am I on track this week?" })).toBeNull()
+  await fireEvent.press(screen.getByRole("button", { name: "What should I eat tonight?" }))
+  await act(async () => {})
+  expect(ask.mock.calls[1]![0]).toMatchObject({
+    conversationId: "chat-1",
+    message: "What should I eat tonight?",
+  })
+})
+
+test("follow-ups tweak a pending suggestion, and refusals get none", () => {
+  const meal = { id: "a", role: "assistant" as const, text: "", proposals: [lunch] }
+  expect(followUps(meal, [])).toEqual(["Make it higher in protein", "Something quicker to make"])
+  expect(followUps({ ...meal, outcome: "off_topic" }, [])).toEqual([])
+  expect(followUps({ ...meal, proposals: [] }, ["What should I eat tonight?"])).toEqual([
+    "Plan tomorrow's meals from what I usually eat",
+    "How much protein do I still need today?",
+  ])
 })

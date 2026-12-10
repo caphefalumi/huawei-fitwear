@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import * as Crypto from "expo-crypto"
-import { router } from "expo-router"
+import { router, useLocalSearchParams } from "expo-router"
+import { SymbolView, type SymbolViewProps } from "expo-symbols"
 import { useEffect, useRef, useState } from "react"
 import {
   ActivityIndicator,
-  Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,14 +13,18 @@ import {
   View,
   type ScrollViewInstance,
 } from "react-native"
-import { KeyboardAvoidingView } from "react-native-keyboard-controller"
+import ReanimatedSwipeable, {
+  type SwipeableMethods,
+} from "react-native-gesture-handler/ReanimatedSwipeable"
+import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller"
 import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { BackHeader, Button, PageHeading } from "@/components/ui"
+import { BackHeader, Button } from "@/components/ui"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pressable } from "@/components/ui/pressable"
+import { SWIPE_COMMIT, SwipeAction, swipeGlyphs } from "@/components/ui/swipe-action"
 import { localDate } from "@/features/meals"
-import { useDeveloperMode } from "@/features/profile/store/developer-mode.store"
 import { posthog } from "@/lib/analytics/posthog"
 import { ApiError, apiErrorMessage } from "@/lib/api/client"
 import { Palette as C } from "@/theme"
@@ -37,6 +42,7 @@ import {
   type ChartMetric,
   type CoachAnswer,
   type CoachChat,
+  type CoachOutcome,
   type Proposal,
 } from "../api/coach-api"
 import { ChartCard } from "../components/chart-card"
@@ -50,15 +56,25 @@ type Turn = {
   surface?: CreateSurfaceMessage
   proposals?: Proposal[]
   charts?: Chart[]
+  outcome?: CoachOutcome
+  /** The user's thumbs up or down on this answer. */
+  rating?: "up" | "down"
   /** Added by the chat just now, so it slides in; turns loaded from history appear at once. */
   fresh?: boolean
 }
 
-/** A message that arrives while the chat is open: it rises a few points and fades in. */
-const arrive = FadeInDown.duration(Motion.duration.base)
-  .easing(EASE_OUT)
-  .withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })
-  .reduceMotion(ReduceMotion.System)
+/**
+ * A message that arrives while the chat is open: it rises a few points and fades in. Not on web,
+ * where Reanimated 4.7 pins a custom entering animation to an absolute position when it ends, so
+ * the bubble overlaps what comes after it.
+ */
+const arrive =
+  Platform.OS === "web"
+    ? undefined
+    : FadeInDown.duration(Motion.duration.base)
+        .easing(EASE_OUT)
+        .withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })
+        .reduceMotion(ReduceMotion.System)
 
 /** What people ask a fitness coach most, each one something the coach can answer from the logs. */
 export const SUGGESTIONS = [
@@ -71,6 +87,36 @@ export const SUGGESTIONS = [
 ]
 
 const chatsKey = ["coach", "chats"] as const
+
+const thumbs = {
+  up: { ios: "hand.thumbsup", android: "thumb_up", web: "thumb_up" },
+  upOn: { ios: "hand.thumbsup.fill", android: "thumb_up", web: "thumb_up" },
+  down: { ios: "hand.thumbsdown", android: "thumb_down", web: "thumb_down" },
+  downOn: {
+    ios: "hand.thumbsdown.fill",
+    android: "thumb_down",
+    web: "thumb_down",
+  },
+} satisfies Record<string, SymbolViewProps["name"]>
+
+/** How far above the newest message the chat can be before it offers a way back down. */
+const FAR_FROM_END = 240
+
+/**
+ * Two follow-up questions for the newest answer, as assistant apps offer them: tweaks to what the
+ * coach just suggested, or else the starter questions not asked yet in this chat.
+ */
+export function followUps(turn: Turn, asked: string[]): string[] {
+  if (turn.outcome && turn.outcome !== "answered") return []
+  const pending = turn.proposals?.filter((proposal) => proposal.status === "pending") ?? []
+  const options = pending.some((proposal) => proposal.kind === "use_workout")
+    ? ["Make it shorter", "Only bodyweight exercises"]
+    : pending.length
+      ? ["Make it higher in protein", "Something quicker to make"]
+      : SUGGESTIONS
+  const seen = new Set(asked.map((text) => text.toLowerCase()))
+  return options.filter((option) => !seen.has(option.toLowerCase())).slice(0, 2)
+}
 
 /**
  * The chat bubble for a tapped button: its label, plus the words in its context the label leaves
@@ -96,6 +142,7 @@ const answerTurn = (id: string, answer: CoachAnswer, fresh = false): Turn => ({
   surface: answer.messages.find((message) => message.createSurface),
   proposals: answer.proposals ?? [],
   charts: answer.charts ?? [],
+  outcome: answer.outcome,
 })
 
 function chatTurns(chat: CoachChat): Turn[] {
@@ -115,16 +162,83 @@ export function chatWhen(
   all: { title: string }[],
 ) {
   const at = new Date(chat.updatedAt)
-  const day = at.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  const day = at.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  })
   const twin = all.filter((other) => other.title === chat.title).length > 1
   return twin
     ? `${day}, ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
     : day
 }
 
+/**
+ * A recent chat. Swipe left to delete, as in Mail and Messages; long press and the screen reader's
+ * action do the same. Each one asks first, so the row springs back.
+ */
+function ChatRow({
+  title,
+  when,
+  disabled,
+  onOpen,
+  onDelete,
+}: {
+  title: string
+  when: string
+  disabled: boolean
+  onOpen: () => void
+  onDelete: () => void
+}) {
+  const swipeable = useRef<SwipeableMethods>(null)
+  return (
+    <View style={styles.chatRowWrap}>
+      <ReanimatedSwipeable
+        ref={swipeable}
+        overshootRight={false}
+        rightThreshold={SWIPE_COMMIT}
+        // Gesture Handler takes the right-hand offset as a negative distance.
+        dragOffsetFromRight={-12}
+        onSwipeableOpen={() => {
+          swipeable.current?.close()
+          onDelete()
+        }}
+        renderRightActions={(_progress, translation) => (
+          <SwipeAction
+            translation={translation}
+            side="right"
+            color={C.accent}
+            icon={swipeGlyphs.trash}
+          />
+        )}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open chat: ${title}, ${when}`}
+          accessibilityHint="Swipe left to delete"
+          accessibilityActions={[{ name: "delete", label: "Delete chat" }]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (nativeEvent.actionName === "delete") onDelete()
+          }}
+          disabled={disabled}
+          onPress={onOpen}
+          onLongPress={onDelete}
+          style={styles.chatRow}
+        >
+          <Text style={styles.chatTitle} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={styles.chatDate}>{when}</Text>
+        </Pressable>
+      </ReanimatedSwipeable>
+    </View>
+  )
+}
+
 export function CoachScreen() {
-  const enabled = useDeveloperMode((state) => state.enabled && state.features.coach)
+  const { ask: routeAsk } = useLocalSearchParams<{ ask?: string }>()
   const insets = useSafeAreaInsets()
+  // The home indicator's inset sits under the keyboard while it is open, so it is dropped then.
+  const keyboardOpen = useKeyboardState((state) => state.isVisible)
   const queryClient = useQueryClient()
   const [conversationId, setConversationId] = useState<string | undefined>()
   const [turns, setTurns] = useState<Turn[]>([])
@@ -133,18 +247,32 @@ export function CoachScreen() {
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<{ text: string; full?: boolean } | null>(null)
   const [retry, setRetry] = useState<(() => void) | null>(null)
+  const [deleting, setDeleting] = useState<{
+    id: string
+    title: string
+  } | null>(null)
+  const [farFromEnd, setFarFromEnd] = useState(false)
   const scroll = useRef<ScrollViewInstance>(null)
   const request = useRef<AbortController | null>(null)
+  /** The question being answered, so Stop can take it back into the composer. */
+  const inflight = useRef<{ id: string; draft?: string } | null>(null)
   /** Where the chat scrolls next: to the end while asking, to the start of a new answer after. */
   const follow = useRef<{ to: "end" } | { to: "answer"; id: string } | null>(null)
 
   const chats = useQuery({
     queryKey: chatsKey,
     queryFn: ({ signal }) => listCoachChats(signal),
-    enabled: Boolean(enabled),
   })
 
   useEffect(() => () => request.current?.abort(), [])
+  // A question tapped on Home arrives as a route param and is asked once, as if tapped here.
+  const askedFromRoute = useRef(false)
+  useEffect(() => {
+    if (askedFromRoute.current || !routeAsk?.trim()) return
+    askedFromRoute.current = true
+    submit(routeAsk)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, [routeAsk])
   /** Each chart as its chips left it, by turn and position, so the coach knows what is shown. */
   const shownCharts = useRef(new Map<string, { metric: ChartMetric; days: number }>())
 
@@ -165,21 +293,41 @@ export function CoachScreen() {
     shown: string,
     // A retry sends the same id, so a question the server already answered isn't asked twice.
     turnId = Crypto.randomUUID(),
+    /** Ask in a new chat, as when the current one is full. */
+    fresh = false,
   ) {
     if (request.current) return
-    const asked: Turn = { id: `${turnId}-q`, role: "user", text: shown, fresh: true }
-    setTurns((current) => [...current, asked])
+    const asked: Turn = {
+      id: `${turnId}-q`,
+      role: "user",
+      text: shown,
+      fresh: true,
+    }
+    // A retry sends the same turn again, so its bubble moves down rather than doubling.
+    setTurns((current) => [...current.filter((turn) => turn.id !== asked.id), asked])
+    inflight.current = {
+      id: asked.id,
+      draft: "message" in input ? input.message : undefined,
+    }
     setPending(true)
     setError(null)
     setRetry(null)
     follow.current = { to: "end" }
-    posthog?.capture("coach_asked", { kind: "action" in input ? "action" : "message" })
+    posthog?.capture("coach_asked", {
+      kind: "action" in input ? "action" : "message",
+    })
     const controller = new AbortController()
     request.current = controller
     try {
-      const charts = chartsOnScreen()
+      const charts = fresh ? undefined : chartsOnScreen()
       const answer = await askCoach(
-        { conversationId, turnId, date: localDate(), ...(charts ? { charts } : {}), ...input },
+        {
+          conversationId: fresh ? undefined : conversationId,
+          turnId,
+          date: localDate(),
+          ...(charts ? { charts } : {}),
+          ...input,
+        },
         controller.signal,
       )
       setConversationId(answer.conversationId)
@@ -189,8 +337,7 @@ export function CoachScreen() {
       void queryClient.invalidateQueries({ queryKey: chatsKey })
     } catch (cause) {
       if (controller.signal.aborted) return
-      // The question stays in the composer's place, with a way to ask it again.
-      setTurns((current) => current.filter((turn) => turn.id !== asked.id))
+      // The question stays on screen, as in chat apps, with the error and a way to ask it again.
       const full = cause instanceof ApiError && cause.status === 409
       // A full chat or an hour's limit says what to do in the server's words; asking again at
       // once would only meet the same answer, so neither offers Try again.
@@ -202,10 +349,16 @@ export function CoachScreen() {
             : apiErrorMessage(cause, "the coach's answer"),
         full,
       })
-      if (!full && !limited) setRetry(() => () => void send(input, shown, turnId))
+      if (full)
+        setRetry(() => () => {
+          newChat()
+          void send(input, shown, undefined, true)
+        })
+      else if (!limited) setRetry(() => () => void send(input, shown, turnId))
     } finally {
       if (request.current === controller) {
         request.current = null
+        inflight.current = null
         setPending(false)
       }
     }
@@ -218,9 +371,34 @@ export function CoachScreen() {
     void send({ message }, message)
   }
 
+  /** Stops waiting for an answer and gives the question back to the composer to edit. */
+  function stop() {
+    const question = inflight.current
+    request.current?.abort()
+    request.current = null
+    inflight.current = null
+    setPending(false)
+    follow.current = null
+    if (!question) return
+    setTurns((current) => current.filter((turn) => turn.id !== question.id))
+    if (question.draft) setDraft(question.draft)
+    posthog?.capture("coach_stopped")
+  }
+
+  function rate(turnId: string, rating: "up" | "down") {
+    setTurns((current) => current.map((turn) => (turn.id === turnId ? { ...turn, rating } : turn)))
+    // The IDs match the server's coach_turn log line; the text is never sent.
+    posthog?.capture("coach_feedback", {
+      rating,
+      conversationId: conversationId ?? null,
+      turnId: turnId.replace(/-a$/, ""),
+    })
+  }
+
   function newChat() {
     request.current?.abort()
     request.current = null
+    inflight.current = null
     setPending(false)
     setConversationId(undefined)
     setTurns([])
@@ -244,18 +422,19 @@ export function CoachScreen() {
     }
   }
 
-  function confirmDelete(id: string, title: string) {
-    Alert.alert("Delete this chat?", `"${title}" will be deleted. Saved meals stay in Meals.`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () =>
-          void deleteCoachChat(id)
-            .catch((cause) => setError({ text: apiErrorMessage(cause, "this chat") }))
-            .finally(() => queryClient.invalidateQueries({ queryKey: chatsKey })),
-      },
-    ])
+  function deleteChat(id: string) {
+    setDeleting(null)
+    // The row leaves at once; a failure puts it back and says so.
+    queryClient.setQueryData<{ conversations: { id: string }[] }>(chatsKey, (data) =>
+      data
+        ? {
+            conversations: data.conversations.filter((chat) => chat.id !== id),
+          }
+        : data,
+    )
+    void deleteCoachChat(id)
+      .catch((cause) => setError({ text: apiErrorMessage(cause, "this chat") }))
+      .finally(() => queryClient.invalidateQueries({ queryKey: chatsKey }))
   }
 
   function setProposal(turnId: string, proposalId: string, status: Proposal["status"]) {
@@ -273,19 +452,16 @@ export function CoachScreen() {
     )
   }
 
-  if (!enabled)
-    return (
-      <View style={[styles.screen, { paddingTop: 12 + insets.top }]}>
-        <BackHeader label="Back" onPress={() => router.back()} />
-        <PageHeading
-          title="AI coach"
-          subtitle="Turn on AI coach in Settings, Developer options to try it."
-        />
-      </View>
-    )
-
   const empty = turns.length === 0 && !pending
   const recent = chats.data?.conversations ?? []
+  const latest = turns.at(-1)
+  const nextQuestions =
+    latest?.role === "assistant" && !pending && !error
+      ? followUps(
+          latest,
+          turns.filter((turn) => turn.role === "user").map((turn) => turn.text),
+        )
+      : []
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
@@ -307,126 +483,194 @@ export function CoachScreen() {
           <View style={styles.newChat} />
         )}
       </View>
-      <ScrollView
-        ref={scroll}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => {
-          if (follow.current?.to === "end") scroll.current?.scrollToEnd({ animated: true })
-        }}
-        contentContainerStyle={styles.content}
-      >
-        {empty ? (
-          <>
-            <View style={styles.greeting}>
-              <Text style={styles.greetingTitle}>What can I help with?</Text>
-              <Text style={styles.greetingText}>
-                Plans and tips from your goal and logs. Nothing is saved until you tap Save. Not
-                medical advice.
-              </Text>
-            </View>
-            <View style={styles.suggestions}>
-              {/* No entrance animation: on Android the chips stayed at opacity 0 once recent chats
+      <View style={styles.chat}>
+        <ScrollView
+          ref={scroll}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          scrollEventThrottle={100}
+          onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+            const far =
+              contentSize.height - layoutMeasurement.height - contentOffset.y > FAR_FROM_END
+            if (far !== farFromEnd) setFarFromEnd(far)
+          }}
+          onContentSizeChange={() => {
+            if (follow.current?.to === "end") scroll.current?.scrollToEnd({ animated: true })
+          }}
+          contentContainerStyle={styles.content}
+        >
+          {empty ? (
+            <>
+              <View style={styles.greeting}>
+                <Text style={styles.greetingTitle}>What can I help with?</Text>
+                <Text style={styles.greetingText}>
+                  Plans and tips from your goal and logs. Nothing is saved until you tap Save.
+                </Text>
+              </View>
+              <View style={styles.suggestions}>
+                {/* No entrance animation: on Android the chips stayed at opacity 0 once recent chats
                   loaded, leaving a blank gap where the suggestions should be. */}
-              {SUGGESTIONS.map((suggestion) => (
-                <Pressable
-                  key={suggestion}
-                  accessibilityRole="button"
-                  pressScale={Motion.pressScale}
-                  style={styles.suggestion}
-                  onPress={() => submit(suggestion)}
-                >
-                  <Text style={styles.suggestionLabel}>{suggestion}</Text>
-                </Pressable>
-              ))}
-            </View>
-            {recent.length ? (
-              <View style={styles.recent}>
-                <Text style={styles.sectionTitle}>Recent chats</Text>
-                {recent.map((chat) => (
+                {SUGGESTIONS.map((suggestion) => (
                   <Pressable
-                    key={chat.id}
+                    key={suggestion}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open chat: ${chat.title}, ${chatWhen(chat, recent)}`}
-                    accessibilityHint="Long press to delete"
-                    disabled={opening}
-                    onPress={() => void openChat(chat.id)}
-                    onLongPress={() => confirmDelete(chat.id, chat.title)}
-                    style={styles.chatRow}
+                    pressScale={Motion.pressScale}
+                    style={styles.suggestion}
+                    onPress={() => submit(suggestion)}
                   >
-                    <Text style={styles.chatTitle} numberOfLines={1}>
-                      {chat.title}
-                    </Text>
-                    <Text style={styles.chatDate}>{chatWhen(chat, recent)}</Text>
+                    <Text style={styles.suggestionLabel}>{suggestion}</Text>
                   </Pressable>
                 ))}
               </View>
-            ) : null}
-          </>
-        ) : null}
-        {opening ? <ActivityIndicator color={C.accent} /> : null}
-        {turns.map((turn) =>
-          turn.role === "user" ? (
-            <Animated.View
-              key={turn.id}
-              entering={turn.fresh ? arrive : undefined}
-              style={styles.userBubble}
-            >
-              <Text style={styles.userText}>{turn.text}</Text>
-            </Animated.View>
-          ) : (
-            <Animated.View
-              key={turn.id}
-              entering={turn.fresh ? arrive : undefined}
-              style={styles.answer}
-              accessibilityLiveRegion="polite"
-              onLayout={(event) => {
-                const target = follow.current
-                if (target?.to !== "answer" || target.id !== turn.id) return
-                follow.current = null
-                // A long plan opens at its first line, as chat apps do, not at its last.
-                scroll.current?.scrollTo({
-                  y: Math.max(0, event.nativeEvent.layout.y - 12),
-                  animated: true,
-                })
-              }}
-            >
-              {turn.text ? <MarkdownText text={turn.text} /> : null}
-              {turn.surface ? (
-                <A2uiSurface
-                  message={turn.surface}
-                  disabled={pending}
-                  onAction={(action) => void send({ action }, actionBubble(action))}
-                />
+              {recent.length ? (
+                <View style={styles.recent}>
+                  <Text style={styles.sectionTitle}>Recent chats</Text>
+                  {recent.map((chat) => (
+                    <ChatRow
+                      key={chat.id}
+                      title={chat.title}
+                      when={chatWhen(chat, recent)}
+                      disabled={opening}
+                      onOpen={() => void openChat(chat.id)}
+                      onDelete={() => setDeleting({ id: chat.id, title: chat.title })}
+                    />
+                  ))}
+                </View>
               ) : null}
-              {turn.charts?.map((chart, index) => (
-                <ChartCard
-                  key={`${chart.metric}-${chart.days}-${index}`}
-                  chart={chart}
-                  onShow={(metric, days) =>
-                    shownCharts.current.set(`${turn.id}-${index}`, { metric, days })
-                  }
-                />
+            </>
+          ) : null}
+          {opening ? <ActivityIndicator color={C.accent} /> : null}
+          {turns.map((turn) =>
+            turn.role === "user" ? (
+              <Animated.View
+                key={turn.id}
+                entering={turn.fresh ? arrive : undefined}
+                style={styles.userBubble}
+              >
+                <Text style={styles.userText}>{turn.text}</Text>
+              </Animated.View>
+            ) : (
+              <Animated.View
+                key={turn.id}
+                entering={turn.fresh ? arrive : undefined}
+                style={styles.answer}
+                accessibilityLiveRegion="polite"
+                onLayout={(event) => {
+                  const target = follow.current
+                  if (target?.to !== "answer" || target.id !== turn.id) return
+                  follow.current = null
+                  // A long plan opens at its first line, as chat apps do, not at its last.
+                  scroll.current?.scrollTo({
+                    y: Math.max(0, event.nativeEvent.layout.y - 12),
+                    animated: true,
+                  })
+                }}
+              >
+                {turn.text ? <MarkdownText text={turn.text} /> : null}
+                {turn.surface ? (
+                  <A2uiSurface
+                    message={turn.surface}
+                    disabled={pending}
+                    onAction={(action) => void send({ action }, actionBubble(action))}
+                  />
+                ) : null}
+                {turn.charts?.map((chart, index) => (
+                  <ChartCard
+                    key={`${chart.metric}-${chart.days}-${index}`}
+                    chart={chart}
+                    onShow={(metric, days) =>
+                      shownCharts.current.set(`${turn.id}-${index}`, {
+                        metric,
+                        days,
+                      })
+                    }
+                  />
+                ))}
+                {turn.proposals?.map((proposal) => (
+                  <ProposalCard
+                    key={proposal.id}
+                    proposal={proposal}
+                    onChange={(status) => setProposal(turn.id, proposal.id, status)}
+                  />
+                ))}
+                {!turn.outcome || turn.outcome === "answered" ? (
+                  <View style={styles.feedback}>
+                    {(["up", "down"] as const).map((rating) => (
+                      <Pressable
+                        key={rating}
+                        accessibilityRole="button"
+                        accessibilityLabel={rating === "up" ? "Good answer" : "Bad answer"}
+                        accessibilityState={{
+                          selected: turn.rating === rating,
+                        }}
+                        hitSlop={8}
+                        onPress={() => rate(turn.id, rating)}
+                        style={styles.feedbackButton}
+                      >
+                        <SymbolView
+                          name={
+                            rating === "up"
+                              ? turn.rating === "up"
+                                ? thumbs.upOn
+                                : thumbs.up
+                              : turn.rating === "down"
+                                ? thumbs.downOn
+                                : thumbs.down
+                          }
+                          size={17}
+                          tintColor={turn.rating === rating ? C.accent : C.textMuted}
+                        />
+                      </Pressable>
+                    ))}
+                    {turn.rating ? (
+                      <Text style={styles.feedbackThanks} accessibilityLiveRegion="polite">
+                        Thanks for the feedback
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </Animated.View>
+            ),
+          )}
+          {nextQuestions.length ? (
+            <View style={styles.suggestions}>
+              {nextQuestions.map((question) => (
+                <Pressable
+                  key={question}
+                  accessibilityRole="button"
+                  accessibilityHint="Asks the coach"
+                  pressScale={Motion.pressScale}
+                  style={styles.suggestion}
+                  onPress={() => submit(question)}
+                >
+                  <Text style={styles.suggestionLabel}>{question}</Text>
+                </Pressable>
               ))}
-              {turn.proposals?.map((proposal) => (
-                <ProposalCard
-                  key={proposal.id}
-                  proposal={proposal}
-                  onChange={(status) => setProposal(turn.id, proposal.id, status)}
-                />
-              ))}
-            </Animated.View>
-          ),
-        )}
-        {pending ? <TypingIndicator /> : null}
-        {error ? (
-          <View style={styles.error} accessibilityLiveRegion="polite">
-            <Text style={styles.errorText}>{error.text}</Text>
-            {retry ? <Button variant="secondary" label="Try again" onPress={retry} /> : null}
-            {error.full ? <Button label="Start a new chat" onPress={newChat} /> : null}
-          </View>
+            </View>
+          ) : null}
+          {pending ? <TypingIndicator /> : null}
+          {error ? (
+            <View style={styles.error} accessibilityLiveRegion="polite">
+              <Text style={styles.errorText}>{error.text}</Text>
+              {retry && !error.full ? (
+                <Button variant="secondary" label="Try again" onPress={retry} />
+              ) : null}
+              {error.full && retry ? <Button label="Ask in a new chat" onPress={retry} /> : null}
+            </View>
+          ) : null}
+        </ScrollView>
+        {farFromEnd ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scroll to the newest message"
+            onPress={() => scroll.current?.scrollToEnd({ animated: true })}
+            style={styles.toEnd}
+          >
+            <Text style={styles.toEndArrow}>↓</Text>
+          </Pressable>
         ) : null}
-      </ScrollView>
-      <View style={[styles.composer, { paddingBottom: 10 + insets.bottom }]}>
+      </View>
+      <View style={[styles.composer, { paddingBottom: 10 + (keyboardOpen ? 0 : insets.bottom) }]}>
         <View style={styles.field}>
           <TextInput
             accessibilityLabel="Ask the coach"
@@ -434,29 +678,50 @@ export function CoachScreen() {
             placeholderTextColor={C.textMuted}
             value={draft}
             onChangeText={setDraft}
-            onSubmitEditing={() => submit()}
-            returnKeyType="send"
             maxLength={2000}
             multiline
             style={styles.input}
           />
-          <Pressable
-            accessibilityLabel="Send to the coach"
-            disabled={!draft.trim() || pending}
-            onPress={() => submit()}
-            pressScale={0.92}
-            style={[styles.send, (!draft.trim() || pending) && styles.sendOff]}
-          >
-            <Text style={styles.sendArrow}>↑</Text>
-          </Pressable>
+          {pending ? (
+            // While the coach works, the send button stops it, as in assistant apps.
+            <Pressable
+              accessibilityLabel="Stop the answer"
+              onPress={stop}
+              pressScale={0.92}
+              style={styles.send}
+            >
+              <View style={styles.stopSquare} />
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityLabel="Send to the coach"
+              disabled={!draft.trim()}
+              onPress={() => submit()}
+              pressScale={0.92}
+              style={[styles.send, !draft.trim() && styles.sendOff]}
+            >
+              <Text style={styles.sendArrow}>↑</Text>
+            </Pressable>
+          )}
         </View>
+        <Text style={styles.disclaimer}>The coach can make mistakes. Not medical advice.</Text>
       </View>
+      <ConfirmDialog
+        visible={deleting !== null}
+        title="Delete this chat?"
+        message={`"${deleting?.title ?? ""}" will be deleted. Saved meals stay in Meals.`}
+        cancelLabel="Cancel"
+        confirmLabel="Delete"
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => deleting && deleteChat(deleting.id)}
+      />
     </KeyboardAvoidingView>
   )
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.background, paddingHorizontal: 20 },
+  chat: { flex: 1 },
   content: { gap: 16, paddingTop: 8, paddingBottom: 24 },
   header: {
     flexDirection: "row",
@@ -492,14 +757,23 @@ const styles = StyleSheet.create({
   },
   suggestionLabel: { fontSize: 14, color: C.text },
   recent: { gap: 2, paddingTop: 6 },
-  sectionTitle: { fontSize: 13, fontWeight: "600", color: C.textMuted, paddingBottom: 4 },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: C.textMuted,
+    paddingBottom: 4,
+  },
+  chatRowWrap: {
+    overflow: "hidden",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.border,
+  },
   chatRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     minHeight: 48,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: C.border,
+    backgroundColor: C.background,
   },
   chatTitle: { flex: 1, fontSize: 15, color: C.text },
   chatDate: { fontSize: 13, color: C.textMuted },
@@ -514,6 +788,34 @@ const styles = StyleSheet.create({
   },
   userText: { fontSize: 15, lineHeight: 21, color: C.onAccent },
   answer: { gap: 10 },
+  feedback: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: -2,
+  },
+  feedbackButton: {
+    width: 36,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+  },
+  feedbackThanks: { fontSize: 12, color: C.textMuted, paddingLeft: 4 },
+  toEnd: {
+    position: "absolute",
+    bottom: 10,
+    alignSelf: "center",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+  },
+  toEndArrow: { fontSize: 18, fontWeight: "600", color: C.text },
   error: { gap: 10 },
   errorText: { fontSize: 14, lineHeight: 20, color: C.accent },
   composer: {
@@ -548,8 +850,26 @@ const styles = StyleSheet.create({
     minHeight: 40,
     borderRadius: 20,
     alignItems: "center",
+    justifyContent: "center",
     backgroundColor: C.accent,
   },
   sendOff: { opacity: 0.35 },
-  sendArrow: { fontSize: 20, fontWeight: "700", color: C.onAccent, lineHeight: 24 },
+  stopSquare: {
+    width: 12,
+    height: 12,
+    borderRadius: 2,
+    backgroundColor: C.onAccent,
+  },
+  disclaimer: {
+    fontSize: 11,
+    color: C.textMuted,
+    textAlign: "center",
+    paddingTop: 6,
+  },
+  sendArrow: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: C.onAccent,
+    lineHeight: 24,
+  },
 })

@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from "react-native"
 import { Card, PageHeading, Screen, SectionHeading } from "@/components/ui"
 import { Pressable } from "@/components/ui/pressable"
 import { useAuth } from "@/features/auth"
+import { CoachEntryCard } from "@/features/coach"
 import { dateKey, useHealth } from "@/features/health"
 import { dateLabel } from "@/features/health/hooks/health-hooks"
 import { useMeals } from "@/features/meals"
@@ -168,6 +169,14 @@ export function HomeScreen() {
           </Card>
         )}
       </View>
+
+      <CoachEntryCard
+        kcalLeft={
+          nutrition.status === "ready" ? (over ? -nutrition.kcalOver : nutrition.kcalLeft) : null
+        }
+        trainToday={today.exercises.length > 0 && !doneToday}
+        injured={injuries.length > 0}
+      />
 
       <View style={styles.section}>
         <SectionHeading title="Progress" />

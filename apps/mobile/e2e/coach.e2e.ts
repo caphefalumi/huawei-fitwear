@@ -3,7 +3,6 @@ import { expect } from "e2e"
 import type { Locator, Screen } from "e2e"
 
 import {
-  byId,
   byText,
   enter,
   field,
@@ -27,18 +26,10 @@ async function openCoach({ app, device, screen }: Ui) {
   await launchClean({ app, device, screen })
   await openSignIn(screen)
   await signIn({ app, device, screen })
-  await byId(screen, "tab-profile").tap()
-  await press(screen, "Settings")
-  await waitVisible(byText(screen, "Developer settings"), 20000)
-
-  // The coach is a developer feature: turn on developer mode, then the AI coach switch.
-  await screen.getByRole("switch", "Developer mode", { visible: true }).tap()
-  await press(screen, "Developer options")
-  await waitVisible(byText(screen, "AI coach"), 10000)
-  await screen.getByRole("switch", "AI coach", { visible: true }).tap()
-  await press(screen, "Back to Settings", "up")
-  await press(screen, "AI coach")
-  await waitVisible(byText(screen, "Ask about meals, workouts or habits"), 20000)
+  // The coach opens from its card on Home, which signing in lands on.
+  await waitVisible(byText(screen, "Today"), 20000)
+  await press(screen, "Ask about meals, workouts or habits")
+  await waitVisible(byText(screen, "What can I help with?"), 20000)
 }
 
 async function press(screen: Screen, text: string, direction: "up" | "down" = "down") {
