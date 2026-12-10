@@ -47,9 +47,6 @@ export function SettingsScreen() {
         {developerMode ? (
           <MenuRow label="Network and logs" onPress={() => router.push("/developer-logs")} />
         ) : null}
-        {developerMode && developerFeatures.coach ? (
-          <MenuRow label="AI coach" onPress={() => router.push("/coach")} />
-        ) : null}
         {developerMode && developerFeatures.testError ? (
           <MenuRow
             label="Send test error"

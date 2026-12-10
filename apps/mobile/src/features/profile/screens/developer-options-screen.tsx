@@ -15,12 +15,6 @@ const FEATURES: { key: DeveloperFeature; label: string; description: string }[] 
     label: "Send test error",
     description: "Captures a test event in PostHog from the Profile screen.",
   },
-  {
-    key: "coach",
-    label: "AI coach",
-    description:
-      "A chatbot that plans workouts and meals and gives tips, using Cloudflare AI. Opens from Settings.",
-  },
 ]
 
 export function DeveloperOptionsScreen() {
