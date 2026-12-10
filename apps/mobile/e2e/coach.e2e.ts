@@ -1,6 +1,6 @@
 import { test } from "@e2e-dev/mobile"
 import { expect } from "e2e"
-import type { Screen } from "e2e"
+import type { Locator, Screen } from "e2e"
 
 import {
   byId,
@@ -68,16 +68,28 @@ async function ask(ui: Ui, question: string) {
  * before calling it a failure.
  */
 async function askForWorkout(ui: Ui, question: string) {
-  const card = byText(ui.screen, "Use this workout")
-  for (const attempt of [question, `${question} Please put it in a workout card.`]) {
+  await askFor(ui, question, byText(ui.screen, "Use this workout"), "a workout card")
+}
+
+/** Sends a question and waits for the answer to finish, whatever it says. */
+async function answer(ui: Ui, question: string) {
+  await send(ui, question)
+  await maybeVisible(byText(ui.screen, "Looking at your logs…"), 10000)
+  await waitHidden(byText(ui.screen, "Looking at your logs…"), ANSWER_WAIT)
+  await expect(byText(ui.screen, "Try again")).toBeHidden()
+}
+
+/** Asks for something the server draws, asking once more in the same chat if it is missing. */
+async function askFor(ui: Ui, question: string, shown: Locator, kind: string) {
+  for (const attempt of [question, `${question} Please put it in ${kind}.`]) {
     // The indicator is only a sign the request started. A quick answer can replace it between two
     // reads, so the wait is for the answer: the card, or the indicator gone and no card.
     await send(ui, attempt)
     await maybeVisible(byText(ui.screen, "Looking at your logs…"), 10000)
     await waitHidden(byText(ui.screen, "Looking at your logs…"), ANSWER_WAIT)
-    if (await maybeVisible(card, 15000)) return
+    if (await maybeVisible(shown, 15000)) return
   }
-  await waitVisible(card, 3000)
+  await waitVisible(shown, 3000)
 }
 
 test(
@@ -151,5 +163,63 @@ test(
     await byText(screen, "Not now").tap()
     await waitVisible(byText(screen, /^Not used: /), 15000)
     await expect(byText(screen, "Use this workout")).toBeHidden()
+  },
+)
+
+test(
+  "one chat keeps going: a question, a meal, a chart, then it reopens and continues",
+  { tags: ["e2e", "coach"] },
+  async ({ app, device, screen }) => {
+    const ui = { app, device, screen }
+    await openCoach(ui)
+    // A title no other run uses, so this chat's row is the only one like it.
+    const first = `Protein check ${Date.now() % 100000}: how much protein do I still need today`
+
+    // Turn 1: an ordinary question gets an answer.
+    await answer(ui, first)
+    await expect(byText(screen, first)).toBeVisible()
+
+    // Turn 2 leans on turn 1: a meal for what is left, drawn as a card the user saves.
+    await askFor(
+      ui,
+      "Suggest one dinner I could log that covers that protein.",
+      byText(screen, /^Save .* as dinner$/),
+      "a meal card",
+    )
+
+    // Turn 3: a chart from the user's own logs.
+    await askFor(
+      ui,
+      "Show my weight over the last month as a chart.",
+      byText(screen, /, last \d+ days\./),
+      "a chart",
+    )
+    // Every question so far stays on screen in the same chat.
+    await scrollTo(screen, byText(screen, first), "up")
+    await expect(byText(screen, first)).toBeVisible()
+
+    // A new chat lists this one once; opening it shows the earlier turns.
+    await byText(screen, "New chat").tap()
+    const row = byText(screen, new RegExp(`^Open chat: ${first}`))
+    await scrollTo(screen, row, "down")
+    await row.tap()
+    await waitVisible(byText(screen, first), 20000)
+    await expect(
+      byText(screen, "Suggest one dinner I could log that covers that protein."),
+    ).toBeVisible()
+
+    // Turn 4 continues the reopened chat.
+    await answer(ui, "Thanks. Is that enough protein for building muscle?")
+    await expect(
+      byText(screen, "Thanks. Is that enough protein for building muscle?"),
+    ).toBeVisible()
+
+    // Deleting asks first, then the row is gone.
+    await byText(screen, "New chat").tap()
+    await scrollTo(screen, row, "down")
+    await row.longPress()
+    await waitVisible(byText(screen, "Delete this chat?"), 10000)
+    await byText(screen, "Delete").tap()
+    await waitHidden(row, 20000)
   },
 )

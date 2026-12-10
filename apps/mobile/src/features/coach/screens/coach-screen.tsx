@@ -105,6 +105,22 @@ function chatTurns(chat: CoachChat): Turn[] {
   )
 }
 
+/**
+ * When a chat was last used. Chats that start with the same question also show the time, so two
+ * rows never look the same.
+ */
+export function chatWhen(
+  chat: { title: string; updatedAt: string | number },
+  all: { title: string }[],
+) {
+  const at = new Date(chat.updatedAt)
+  const day = at.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  const twin = all.filter((other) => other.title === chat.title).length > 1
+  return twin
+    ? `${day}, ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
+    : day
+}
+
 export function CoachScreen() {
   const enabled = useDeveloperMode((state) => state.enabled && state.features.coach)
   const insets = useSafeAreaInsets()
@@ -305,7 +321,7 @@ export function CoachScreen() {
                   <Pressable
                     key={chat.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open chat: ${chat.title}`}
+                    accessibilityLabel={`Open chat: ${chat.title}, ${chatWhen(chat, recent)}`}
                     accessibilityHint="Long press to delete"
                     disabled={opening}
                     onPress={() => void openChat(chat.id)}
@@ -315,12 +331,7 @@ export function CoachScreen() {
                     <Text style={styles.chatTitle} numberOfLines={1}>
                       {chat.title}
                     </Text>
-                    <Text style={styles.chatDate}>
-                      {new Date(chat.updatedAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </Text>
+                    <Text style={styles.chatDate}>{chatWhen(chat, recent)}</Text>
                   </Pressable>
                 ))}
               </View>

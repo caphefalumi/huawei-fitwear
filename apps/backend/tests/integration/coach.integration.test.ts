@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "bun:test"
 
 import { toDateKey } from "../../src/lib/date"
 import { OFF_TOPIC_REPLY, SELF_HARM_REPLY } from "../../src/modules/coach/guard"
+import { HISTORY_MESSAGES, MAX_EXCHANGES } from "../../src/modules/coach/memory"
 import { app, setTestDatabaseBinding } from "../helpers/test-app"
 import { createTestDatabase } from "../helpers/test-db"
 import { createTestKv } from "../helpers/test-kv"
@@ -55,7 +56,7 @@ type Reply = {
 }
 
 /** Answers Llama Guard with `guard` and the coach from `answers`, and keeps what each was asked. */
-function fakeAi(options: { guard?: string; answers?: string[] } = {}) {
+function fakeAi(options: { guard?: string; answers?: string[]; rateLimit?: boolean } = {}) {
   const coach: AiInput[] = []
   const guard: AiInput[] = []
   const answers = options.answers ?? [plan]
@@ -70,7 +71,11 @@ function fakeAi(options: { guard?: string; answers?: string[] } = {}) {
       return { choices: [{ message: { content } }] }
     },
   } as unknown as Ai
-  setTestDatabaseBinding({ DB: d1, fitwear_kv: createTestKv(), AI: ai })
+  setTestDatabaseBinding(
+    options.rateLimit === false
+      ? { DB: d1, AI: ai }
+      : { DB: d1, fitwear_kv: createTestKv(), AI: ai },
+  )
   return { coach, guard }
 }
 
@@ -225,6 +230,57 @@ describe("Coach chat", () => {
     expect((await request(`/coach/conversations/${conversationId}`, session.token)).status).toBe(
       404,
     )
+  })
+
+  it("keeps one long chat going: recent turns in order, one row, and an end at the limit", async () => {
+    const answer = (n: number) => JSON.stringify({ reply: `Answer ${n}`, surface: null })
+    const { coach } = fakeAi({
+      answers: Array.from({ length: MAX_EXCHANGES + 1 }, (_, i) => answer(i + 1)),
+      // The hourly limit is its own test; here the chat runs to its length limit.
+      rateLimit: false,
+    })
+    const { session } = await account()
+    const ask = (turn: number, conversationId?: string) =>
+      request("/coach/chat", session.token, "POST", {
+        ...(conversationId ? { conversationId } : {}),
+        turnId: `turn-${String(turn).padStart(4, "0")}`,
+        message: `Question ${turn}`,
+      })
+
+    const first = (await (await ask(1)).json()) as Reply
+    const id = first.conversationId
+    for (let turn = 2; turn <= MAX_EXCHANGES; turn += 1) {
+      const reply = (await (await ask(turn, id)).json()) as Reply
+      expect(reply.conversationId).toBe(id)
+      expect(reply.reply).toBe(`Answer ${turn}`)
+    }
+
+    // The model reads the last six exchanges in order, then the new question.
+    const last = coach.at(-1)!.messages
+    const recent = last.slice(1, -1).map((message) => message.content)
+    expect(recent).toHaveLength(HISTORY_MESSAGES)
+    expect(recent[0]).toContain(`Question ${MAX_EXCHANGES - 6}`)
+    expect(recent.at(-1)).toBe(`Answer ${MAX_EXCHANGES - 1}`)
+    expect(last.at(-1)!.content).toContain(`Question ${MAX_EXCHANGES}`)
+
+    // However long it gets, it is one chat in the list, and it reopens whole.
+    const list = (await (await request("/coach/conversations", session.token)).json()) as {
+      conversations: { id: string; title: string }[]
+    }
+    expect(list.conversations).toEqual([expect.objectContaining({ id, title: "Question 1" })])
+    const reopened = (await (
+      await request(`/coach/conversations/${id}`, session.token)
+    ).json()) as {
+      turns: unknown[]
+    }
+    expect(reopened.turns).toHaveLength(MAX_EXCHANGES * 2)
+
+    // Past the limit the chat ends with a clear code, without asking the model.
+    const calls = coach.length
+    const full = await ask(MAX_EXCHANGES + 1, id)
+    expect(full.status).toBe(409)
+    expect(((await full.json()) as { code: string }).code).toBe("chat_full")
+    expect(coach).toHaveLength(calls)
   })
 
   it("looks up the user's own data with a tool before answering", async () => {
