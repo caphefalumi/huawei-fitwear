@@ -98,7 +98,7 @@ describe("Coach charts", () => {
     expect(charts[0]!.average).toBe(750)
   })
 
-  it("drops unknown metrics and charts with nothing logged", async () => {
+  it("drops unknown metrics, and draws an empty range as an empty chart", async () => {
     const token = await accountWithMeals()
     coachAnswers({
       reply: "Here you go.",
@@ -114,7 +114,10 @@ describe("Coach charts", () => {
       date: today,
     })
     expect(response.status).toBe(200)
-    expect(((await response.json()) as { charts: Chart[] }).charts).toEqual([])
+    const [weight, ...rest] = ((await response.json()) as { charts: Chart[] }).charts
+    expect(rest).toEqual([])
+    expect(weight).toMatchObject({ metric: "weight", days: 30, average: null })
+    expect(weight!.points.every((point) => point.value === null)).toBe(true)
   })
 
   it("builds a new chart on request, in a range the app offers", async () => {
@@ -127,7 +130,8 @@ describe("Coach charts", () => {
     expect(chart.points).toHaveLength(14)
 
     const empty = await request(`/coach/charts/weight?days=7&date=${today}`, token)
-    expect(empty.status).toBe(404)
+    expect(empty.status).toBe(200)
+    expect(((await empty.json()) as Chart).average).toBeNull()
     const unknown = await request("/coach/charts/sleep", token)
     expect(unknown.status).toBe(422)
     expect((await request("/coach/charts/calories")).status).toBe(401)

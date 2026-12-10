@@ -1,7 +1,7 @@
 import { Elysia, status, t } from "elysia"
 
 import { toDateKey } from "../../lib/date"
-import { consumeTokenBucket } from "../../lib/token-bucket"
+import { consumeTokenBucket, hasToken } from "../../lib/token-bucket"
 import { getAi, getKv } from "../../worker/bindings"
 import { authGuard } from "../auth/service"
 import { A2UI_VERSION, type CreateSurfaceMessage } from "./a2ui"
@@ -9,7 +9,7 @@ import {
   buildChart,
   buildCharts,
   CHART_METRICS,
-  CHART_RANGES,
+  nearestRange,
   pickChartRequests,
   type ChartView,
 } from "./charts"
@@ -60,7 +60,30 @@ const chatBody = t.Object({
   action: t.Optional(actionMessage),
   /** The phone's own date, so "today" matches the user's day. */
   date: t.Optional(t.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" })),
+  /**
+   * The charts on screen as the user left them. A chart's chips change it without a question, so
+   * this is how "make it 90 days" reaches the coach knowing which chart the user means.
+   */
+  charts: t.Optional(
+    t.Array(
+      t.Object({
+        metric: t.Union(CHART_METRICS.map((metric) => t.Literal(metric))),
+        days: t.Number({ minimum: 1, maximum: 365 }),
+      }),
+      { maxItems: 4 },
+    ),
+  ),
 })
+
+/** Every question, answered or not. A chat runs well past a dozen questions an hour. */
+const QUESTIONS = { capacity: 60, refillPerSecond: 60 / 3600 }
+/**
+ * Questions turned down as off topic or unsafe. Someone who keeps asking for what the coach
+ * won't do is stopped sooner than the general limit, while a user who gets an odd refusal still
+ * has plenty of room. A self-harm answer never counts.
+ */
+const REFUSALS = { capacity: 10, refillPerSecond: 10 / 3600 }
+const REFUSED: CoachOutcome[] = ["off_topic", "unsafe", "leak"]
 const conversationParams = t.Object({ id: t.String({ pattern: CONVERSATION_ID }) })
 const proposalParams = t.Object({ id: t.String({ pattern: "^prop-[A-Za-z0-9-]{8,64}$" }) })
 
@@ -123,10 +146,17 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
 
       const kv = getKv()
       if (kv) {
-        const allowance = await consumeTokenBucket(kv, `rl:coach:${user.id}`, {
-          capacity: 30,
-          refillPerSecond: 30 / 3600,
-        })
+        if (!(await hasToken(kv, `rl:coach-refused:${user.id}`, REFUSALS))) {
+          set.headers["Retry-After"] = "600"
+          logTurn({ conversationId, turnId: body.turnId, outcome: "refusal_limited" })
+          return status(429, {
+            success: false,
+            code: "refusal_limited",
+            message:
+              "Many of your recent questions were ones I can't help with. Please try again later, about your workouts, meals or habits.",
+          })
+        }
+        const allowance = await consumeTokenBucket(kv, `rl:coach:${user.id}`, QUESTIONS)
         if (!allowance.allowed) {
           set.headers["Retry-After"] = String(allowance.retryAfterSec)
           logTurn({ conversationId, turnId: body.turnId, outcome: "rate_limited" })
@@ -162,7 +192,17 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
           ai,
           userId: user.id,
           today,
-          context: await coachContext(user.id, today),
+          context: {
+            ...(await coachContext(user.id, today)),
+            ...(body.charts?.length
+              ? {
+                  chartsOnScreen: body.charts.map((chart: { metric: string; days: number }) => ({
+                    metric: chart.metric,
+                    days: nearestRange(chart.days),
+                  })),
+                }
+              : {}),
+          },
           history: turns,
           question,
           systemPrompt: coachInstructions,
@@ -176,8 +216,13 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
             pickChartRequests(answer.chartRequests),
             today,
           ).catch(() => [])
-        if (answer && !answer.reply && !answer.charts.length && answer.chartRequests.length)
-          answer.reply = "There is nothing logged in that period yet, so there is nothing to chart."
+        if (
+          answer &&
+          !answer.reply &&
+          answer.charts.length &&
+          answer.charts.every((chart) => chart.average === null)
+        )
+          answer.reply = "Nothing is logged in that period yet. Try a longer range on the chart."
         outcome = result.telemetry.outcome
         if (answer?.suggestions.length || answer?.workoutSuggestions.length) {
           offered = answer.suggestions.length + answer.workoutSuggestions.length
@@ -199,6 +244,9 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
                 : "Here is a workout you could do. Tap Use this workout to make it your next session."
         }
       }
+
+      if (kv && REFUSED.includes(outcome))
+        await consumeTokenBucket(kv, `rl:coach-refused:${user.id}`, REFUSALS)
 
       logTurn({
         conversationId,
@@ -248,10 +296,9 @@ export const coach = new Elysia({ prefix: "/coach", detail: { tags: ["Coach"] } 
   )
   .get(
     "/charts/:metric",
-    async ({ user, params, query, status }) => {
-      const days = CHART_RANGES.find((value) => value === query.days) ?? 14
-      const chart = await buildChart(user.id, params.metric as never, days, query.date)
-      return chart ?? status(404, { success: false, message: "Nothing is logged in that period." })
+    async ({ user, params, query }) => {
+      const days = nearestRange(query.days)
+      return buildChart(user.id, params.metric as never, days, query.date)
     },
     {
       auth: true,

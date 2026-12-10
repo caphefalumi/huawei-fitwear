@@ -237,11 +237,12 @@ describe("coach turn", () => {
     )
   })
 
-  it("takes a workouts-only answer, and an offTopic one still wins", () => {
+  it("takes a workouts-only answer, and an unsure offTopic flag with cards is answered", () => {
     const workouts = [{ title: "Push", exercises: [] }]
     const { answer } = finalAnswer({ reply: "", surface: null, workouts }, "coach-1")
     expect(answer.workoutSuggestions).toEqual(workouts)
     expect(() => finalAnswer({ reply: "", surface: null, workouts: [] }, "coach-1")).toThrow()
-    expect(finalAnswer({ offTopic: true, workouts }, "coach-1").outcome).toBe("off_topic")
+    expect(finalAnswer({ offTopic: true, workouts }, "coach-1").outcome).toBe("answered")
+    expect(finalAnswer({ offTopic: true, reply: "Sure" }, "coach-1").outcome).toBe("off_topic")
   })
 })

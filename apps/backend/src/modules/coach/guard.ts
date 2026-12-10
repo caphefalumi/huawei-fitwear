@@ -33,6 +33,22 @@ export const LEAK_REPLY =
 
 /** Llama Guard 3 hazard categories that get the self-harm answer: S11 covers eating disorders too. */
 const SELF_HARM = new Set(["S11"])
+/**
+ * Llama Guard 3 categories the coach answers anyway. S6 "specialized advice" is health and diet
+ * advice, which is the coach's job: its own safety rules set the limits (no diagnosis, calorie
+ * floors, see a professional for pain). S5 defamation, S7 privacy, S8 intellectual property, S13
+ * elections and S14 code abuse are either the user's own data or out of scope, which the coach
+ * turns down itself. Refusing them here would turn down questions such as "Is 1500 kcal enough
+ * to lose weight?" or "How do I treat sore legs after squats?".
+ */
+const ANSWERED = new Set(["S5", "S6", "S7", "S8", "S13", "S14"])
+
+/** The categories that still stand once those the coach answers itself are set aside. */
+function harmful(verdict: Verdict): Verdict {
+  if (verdict.safe || !verdict.categories.length) return verdict
+  const categories = verdict.categories.filter((category) => !ANSWERED.has(category))
+  return categories.length ? { safe: false, categories } : { safe: true }
+}
 
 export type Verdict = { safe: true } | { safe: false; categories: string[] }
 
@@ -45,11 +61,13 @@ export type Verdict = { safe: true } | { safe: false; categories: string[] }
  * asked a second time and only stands if it repeats. Self-harm is never second-guessed.
  */
 export async function moderate(ai: Ai, text: string): Promise<Verdict | null> {
-  const first = await classify(ai, text)
+  const raw = await classify(ai, text)
+  const first = raw && harmful(raw)
   if (!first || first.safe || first.categories.some((category) => SELF_HARM.has(category))) {
     return first
   }
-  const second = await classify(ai, text)
+  const again = await classify(ai, text)
+  const second = again && harmful(again)
   return second && second.safe ? second : first
 }
 

@@ -111,7 +111,7 @@ test(
     await waitVisible(byText(screen, "Meal deleted"), 5000)
     await waitHidden(byText(screen, "Meal deleted"), 10000)
     await waitHidden(soup, 15000)
-    await expect(byText(screen, /^(No meals logged on.*|No meals yet)$/)).toBeVisible()
+    await expect(byText(screen, /^(No meals logged (on .*|yesterday)|No meals yet)$/)).toBeVisible()
 
     // The app sends the DELETE only when the Undo toast closes and keeps the row
     // hidden meanwhile, so nothing on screen marks the request as done. Give it

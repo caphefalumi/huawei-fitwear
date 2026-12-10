@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, lt, notExists, notInArray } from "drizzle-orm"
+import { and, asc, desc, eq, exists, lt, notExists, notInArray, sql } from "drizzle-orm"
 import { status } from "elysia"
 
 import { coachConversations, coachMessages, getDb } from "../../db"
@@ -103,7 +103,9 @@ export abstract class CoachMemory {
       .select({ role: coachMessages.role, text: coachMessages.text })
       .from(coachMessages)
       .where(eq(coachMessages.conversationId, conversationId))
-      .orderBy(desc(coachMessages.createdAt), asc(coachMessages.role))
+      // Two turns can be saved in the same millisecond; the row order they were inserted in
+      // breaks the tie, so the model never reads an answer before its question.
+      .orderBy(desc(coachMessages.createdAt), sql`rowid desc`)
       .limit(MAX_EXCHANGES * 2 + 1)
       .all()
     const exchanges = rows.filter((row) => row.role === "assistant").length
@@ -178,7 +180,7 @@ export abstract class CoachMemory {
       })
       .from(coachMessages)
       .where(eq(coachMessages.conversationId, conversationId))
-      .orderBy(asc(coachMessages.createdAt), desc(coachMessages.role))
+      .orderBy(asc(coachMessages.createdAt), sql`rowid`)
       .all()
     type Answer = { proposals?: { id: string; status: string }[] }
     const answers = new Map(

@@ -116,18 +116,18 @@ function MealProposalCard({
       ) : null}
       <View style={styles.body}>
         <Text style={styles.slot}>
-          {mealTypeLabel(proposal.mealType)} · {dayName(proposal.date)}
+          {mealTypeLabel(proposal.mealType)}, {dayName(proposal.date)}
         </Text>
         <Text style={styles.title}>{proposal.title}</Text>
         <Text style={styles.muted}>
-          {proposal.totals.kcal} kcal · {Math.round(proposal.totals.proteinG)} g protein ·{" "}
-          {Math.round(proposal.totals.carbsG)} g carbs · {Math.round(proposal.totals.fatG)} g fat
+          {proposal.totals.kcal} kcal, {Math.round(proposal.totals.proteinG)} g protein,{" "}
+          {Math.round(proposal.totals.carbsG)} g carbs, {Math.round(proposal.totals.fatG)} g fat
         </Text>
         {proposal.items.length > 1 ? (
           <View style={styles.items}>
             {proposal.items.map((item, index) => (
               <Text key={`${item.name}-${index}`} style={styles.item}>
-                {item.name} · {item.grams} g · {item.kcal} kcal
+                {item.name}: {item.grams} g, {item.kcal} kcal
               </Text>
             ))}
           </View>

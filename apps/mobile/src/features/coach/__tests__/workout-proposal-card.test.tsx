@@ -58,8 +58,8 @@ describe("workout suggestion card", () => {
   it("shows every exercise and what it replaces, and changes nothing until confirmed", async () => {
     const screen = await render(<ProposalCard proposal={proposal} onChange={jest.fn()} />)
     expect(screen.getByText("Push day")).toBeTruthy()
-    expect(screen.getByText("Bench press · 4 × 8 · 2 min rest")).toBeTruthy()
-    expect(screen.getByText("Plank · 3 × 45s · 60s rest")).toBeTruthy()
+    expect(screen.getByText("Bench press: 4 × 8, 2 min rest")).toBeTruthy()
+    expect(screen.getByText("Plank: 3 × 45s, 60s rest")).toBeTruthy()
     expect(screen.getByText(/Replaces today's Full Body A routine/)).toBeTruthy()
     expect(mockApply).not.toHaveBeenCalled()
     expect(saveProposal).not.toHaveBeenCalled()

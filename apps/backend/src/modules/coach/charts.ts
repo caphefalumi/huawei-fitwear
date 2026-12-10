@@ -50,12 +50,23 @@ export function pickChartRequests(raw: unknown[]): ChartRequest[] {
     if (typeof item !== "object" || item === null) continue
     const { metric, days } = item as { metric?: unknown; days?: unknown }
     if (!CHART_METRICS.includes(metric as ChartMetric)) continue
-    const range = CHART_RANGES.find((value) => value === days) ?? 14
+    const range = nearestRange(days)
     if (picked.some((entry) => entry.metric === metric && entry.days === range)) continue
     picked.push({ metric: metric as ChartMetric, days: range })
     if (picked.length >= MAX_CHARTS) break
   }
   return picked
+}
+
+/**
+ * The offered range closest to what was asked, the longer one on a tie, so "the last two months"
+ * (60) shows 90 days and not the default. Anything that isn't a number gets the default of 14.
+ */
+export function nearestRange(days: unknown): (typeof CHART_RANGES)[number] {
+  if (typeof days !== "number" || !Number.isFinite(days)) return 14
+  return CHART_RANGES.reduce((best, value) =>
+    Math.abs(value - days) <= Math.abs(best - days) ? value : best,
+  )
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10
@@ -73,8 +84,9 @@ function byDate<T>(rows: T[], date: (row: T) => string, value: (row: T) => numbe
 }
 
 /**
- * The chart for a metric over the last `days`, or null when nothing is logged in that range (so
- * the coach never draws an empty chart).
+ * The chart for a metric over the last `days`. A range with nothing logged still gets its chart,
+ * empty, the way Apple Health shows "No data": the card says so and keeps its range and measure
+ * buttons, so a longer range is one tap away instead of the chart going missing.
  */
 export async function buildChart(
   userId: string,
@@ -82,7 +94,7 @@ export async function buildChart(
   days: number,
   today: string = toDateKey(),
   d1?: D1Database,
-): Promise<ChartView | null> {
+): Promise<ChartView> {
   const dates = dateRange(today, days)
   const from = dates[0]!
   let values = new Map<string, number>()
@@ -122,14 +134,15 @@ export async function buildChart(
     return { date, value: value === undefined ? null : round1(value) }
   })
   const logged = points.flatMap((point) => (point.value === null ? [] : [point.value]))
-  if (!logged.length) return null
   const spec = SPEC[metric]
   return {
     metric,
     ...spec,
     days,
     points,
-    average: round1(logged.reduce((sum, value) => sum + value, 0) / logged.length),
+    average: logged.length
+      ? round1(logged.reduce((sum, value) => sum + value, 0) / logged.length)
+      : null,
     goal: goal === null ? null : Math.round(goal),
   }
 }
@@ -143,5 +156,5 @@ export async function buildCharts(
   const charts = await Promise.all(
     requests.map((request) => buildChart(userId, request.metric, request.days, today, d1)),
   )
-  return charts.flatMap((chart) => (chart ? [chart] : []))
+  return charts
 }

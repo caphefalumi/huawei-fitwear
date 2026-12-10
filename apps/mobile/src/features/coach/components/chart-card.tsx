@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics"
 import { useEffect, useRef, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 import Animated, {
@@ -50,7 +51,26 @@ export function describeChart(chart: Chart) {
     .join(" ")
 }
 
-function Bar({ ratio, index, over }: { ratio: number; index: number; over: boolean }) {
+/** What one day of the chart shows, for the header while it is picked. */
+export function describeDay(chart: Chart, index: number) {
+  const point = chart.points[index]
+  if (!point) return ""
+  return point.value === null
+    ? `${shortDate(point.date)}: nothing logged`
+    : `${shortDate(point.date)}: ${format(point.value)} ${chart.unit}`
+}
+
+function Bar({
+  ratio,
+  index,
+  over,
+  dim,
+}: {
+  ratio: number
+  index: number
+  over: boolean
+  dim: boolean
+}) {
   const reduced = useReducedMotion()
   const grown = useSharedValue(reduced ? 1 : 0)
   const height = Math.max(3, ratio * PLOT_HEIGHT)
@@ -71,28 +91,81 @@ function Bar({ ratio, index, over }: { ratio: number; index: number; over: boole
   }))
   return (
     <View style={styles.barSlot}>
-      <Animated.View style={[styles.bar, { height }, over && styles.barOver, style]} />
+      <Animated.View
+        style={[styles.bar, { height }, over && styles.barOver, dim && styles.dim, style]}
+      />
     </View>
   )
 }
 
-function Plot({ chart }: { chart: Chart }) {
+/**
+ * The plot. Touching it picks the day under the finger, and dragging moves along the days, the
+ * way Apple Health and Garmin show one day's value; the header then shows that day. A vertical
+ * swipe still scrolls the chat.
+ */
+function Plot({
+  chart,
+  selected,
+  onSelect,
+}: {
+  chart: Chart
+  selected: number | null
+  onSelect: (index: number | null) => void
+}) {
   const [width, setWidth] = useState(0)
+  const count = chart.points.length
+  const step = chart.kind === "bar" ? width / count : width / Math.max(1, count - 1)
+  const at = (x: number) => {
+    const index = chart.kind === "bar" ? Math.floor(x / step) : Math.round(x / step)
+    return Math.max(0, Math.min(count - 1, index))
+  }
+  const pick = (index: number | null) => {
+    if (!width || index === selected) return
+    if (index !== null) void Haptics.selectionAsync().catch(() => undefined)
+    onSelect(index)
+  }
+  const guideX =
+    selected === null ? null : chart.kind === "bar" ? (selected + 0.5) * step : selected * step
   const values = chart.points.flatMap((point) => (point.value === null ? [] : [point.value]))
-  const top = Math.max(...values, chart.goal ?? 0)
-  const bottom = chart.kind === "line" ? Math.min(...values) : 0
+  // An empty range still lays out its days, so a day can be picked to read "nothing logged".
+  const top = values.length ? Math.max(...values, chart.goal ?? 0) : (chart.goal ?? 1)
+  const bottom = chart.kind === "line" && values.length ? Math.min(...values) : 0
   const span = top - bottom || 1
   // A line chart zooms to its own range, so a 0.4 kg change is visible; bars always start at zero.
   const pad = chart.kind === "line" ? span * 0.15 : 0
   const scale = (value: number) => (value - (bottom - pad)) / (span + pad * 2)
 
   return (
-    <View style={styles.plot} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View
+      style={styles.plot}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      // Tapping the picked day again lets it go; any other touch picks the day under the finger.
+      onResponderGrant={(event) => {
+        const index = at(event.nativeEvent.locationX)
+        pick(index === selected ? null : index)
+      }}
+      onResponderMove={(event) => pick(at(event.nativeEvent.locationX))}
+      onResponderTerminationRequest={() => true}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={`${chart.title}, one day at a time`}
+      accessibilityValue={{
+        text: selected === null ? "Swipe up or down to pick a day" : describeDay(chart, selected),
+      }}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      onAccessibilityAction={(event) => {
+        const from = selected ?? (event.nativeEvent.actionName === "increment" ? -1 : count)
+        const next = from + (event.nativeEvent.actionName === "increment" ? 1 : -1)
+        onSelect(Math.max(0, Math.min(count - 1, next)))
+      }}
+    >
       {chart.goal !== null && chart.kind === "bar" ? (
         <View style={[styles.goal, { bottom: scale(chart.goal) * PLOT_HEIGHT }]} />
       ) : null}
       {chart.kind === "bar" ? (
-        <View style={styles.bars}>
+        <View style={styles.bars} pointerEvents="none">
           {chart.points.map((point, index) =>
             point.value === null ? (
               <View key={point.date} style={styles.barSlot} />
@@ -102,12 +175,16 @@ function Plot({ chart }: { chart: Chart }) {
                 index={index}
                 ratio={scale(point.value)}
                 over={chart.goal !== null && point.value > chart.goal}
+                dim={selected !== null && selected !== index}
               />
             ),
           )}
         </View>
       ) : width ? (
-        <LineLayer chart={chart} width={width} scale={scale} />
+        <LineLayer chart={chart} width={width} scale={scale} selected={selected} />
+      ) : null}
+      {guideX !== null ? (
+        <View pointerEvents="none" style={[styles.guide, { left: guideX - 0.5 }]} />
       ) : null}
     </View>
   )
@@ -117,19 +194,28 @@ function LineLayer({
   chart,
   width,
   scale,
+  selected,
 }: {
   chart: Chart
   width: number
   scale: (value: number) => number
+  selected: number | null
 }) {
   const step = width / Math.max(1, chart.points.length - 1)
   const dots = chart.points.flatMap((point, index) =>
     point.value === null
       ? []
-      : [{ x: index * step, y: PLOT_HEIGHT - scale(point.value) * PLOT_HEIGHT, key: point.date }],
+      : [
+          {
+            x: index * step,
+            y: PLOT_HEIGHT - scale(point.value) * PLOT_HEIGHT,
+            key: point.date,
+            picked: index === selected,
+          },
+        ],
   )
   return (
-    <Animated.View style={styles.line}>
+    <Animated.View style={styles.line} pointerEvents="none">
       <Svg width={width} height={PLOT_HEIGHT}>
         <Polyline
           points={dots.map((dot) => `${dot.x},${dot.y}`).join(" ")}
@@ -140,7 +226,15 @@ function LineLayer({
           strokeLinecap="round"
         />
         {dots.map((dot) => (
-          <Circle key={dot.key} cx={dot.x} cy={dot.y} r={3.5} fill={C.accent} />
+          <Circle
+            key={dot.key}
+            cx={dot.x}
+            cy={dot.y}
+            r={dot.picked ? 6 : 3.5}
+            fill={C.accent}
+            stroke={dot.picked ? C.surface : undefined}
+            strokeWidth={dot.picked ? 2 : 0}
+          />
         ))}
       </Svg>
     </Animated.View>
@@ -151,8 +245,16 @@ function LineLayer({
  * A chart in the chat. It opens on what the coach chose and the user can reshape it: pick another
  * range or another measure and the app asks for that chart from the logs, with no new question.
  */
-export function ChartCard({ chart: first }: { chart: Chart }) {
+export function ChartCard({
+  chart: first,
+  onShow,
+}: {
+  chart: Chart
+  /** Called with the chart the chips switched to, so the chat can tell the coach. */
+  onShow?: (metric: ChartMetric, days: number) => void
+}) {
   const [chart, setChart] = useState(first)
+  const [selected, setSelected] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [empty, setEmpty] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
@@ -167,6 +269,8 @@ export function ChartCard({ chart: first }: { chart: Chart }) {
     setEmpty(null)
     try {
       setChart(await fetchChart(metric, days, localDate(), controller.signal))
+      setSelected(null)
+      onShow?.(metric, days)
     } catch (cause) {
       if (controller.signal.aborted) return
       setEmpty(
@@ -186,10 +290,18 @@ export function ChartCard({ chart: first }: { chart: Chart }) {
       <View accessible accessibilityLabel={describeChart(chart)} style={styles.head}>
         <View style={styles.headCopy}>
           <Text style={styles.title}>{chart.title}</Text>
-          <Text style={styles.subtitle}>
-            {chart.average !== null ? `Avg ${format(chart.average)} ${chart.unit}` : ""}
-            {last && chart.kind === "line" ? ` · Latest ${format(last.value!)} ${chart.unit}` : ""}
-          </Text>
+          {selected !== null ? (
+            <Text style={styles.picked} accessibilityLiveRegion="polite">
+              {describeDay(chart, selected)}
+            </Text>
+          ) : (
+            <Text style={styles.subtitle}>
+              {chart.average !== null
+                ? `Avg ${format(chart.average)} ${chart.unit}`
+                : "Nothing logged in these days yet"}
+              {last && chart.kind === "line" ? `, latest ${format(last.value!)} ${chart.unit}` : ""}
+            </Text>
+          )}
         </View>
         {chart.goal !== null ? (
           <Text style={styles.goalLabel}>
@@ -202,7 +314,12 @@ export function ChartCard({ chart: first }: { chart: Chart }) {
         {empty ? (
           <Text style={styles.empty}>{empty}</Text>
         ) : (
-          <Plot key={`${chart.metric}-${chart.days}`} chart={chart} />
+          <Plot
+            key={`${chart.metric}-${chart.days}`}
+            chart={chart}
+            selected={selected}
+            onSelect={setSelected}
+          />
         )}
         <View style={styles.axis}>
           <Text style={styles.axisLabel}>{shortDate(chart.points[0]!.date)}</Text>
@@ -263,6 +380,15 @@ const styles = StyleSheet.create({
   headCopy: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: "700", color: C.text },
   subtitle: { fontSize: 13, color: C.textMuted },
+  picked: { fontSize: 13, fontWeight: "600", color: C.text, fontVariant: ["tabular-nums"] },
+  dim: { opacity: 0.35 },
+  guide: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 1,
+    backgroundColor: C.textMuted,
+  },
   goalLabel: { fontSize: 12, color: C.textMuted },
   body: { gap: 6 },
   busy: { opacity: 0.45 },
