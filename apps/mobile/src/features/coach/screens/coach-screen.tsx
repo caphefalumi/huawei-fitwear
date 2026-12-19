@@ -245,6 +245,14 @@ function ChatRow({
   )
 }
 
+/**
+ * Where the chat scrolls when a new answer arrives: its question at the top with a little room
+ * above, or the answer's first line when the question's place is not known.
+ */
+export function answerScrollY(questionTop: number | undefined, answerTop: number) {
+  return Math.max(0, (questionTop ?? answerTop) - 12)
+}
+
 export function CoachScreen() {
   const { ask: routeAsk } = useLocalSearchParams<{ ask?: string }>()
   const insets = useSafeAreaInsets()
@@ -267,6 +275,8 @@ export function CoachScreen() {
   const [farFromEnd, setFarFromEnd] = useState(false)
   const scroll = useRef<ScrollViewInstance>(null)
   const request = useRef<AbortController | null>(null)
+  /** Where each question's bubble sits in the chat, so its answer can scroll it to the top. */
+  const questionTops = useRef(new Map<string, number>())
   /** The question being answered, so Stop can take it back into the composer. */
   const inflight = useRef<{ id: string; draft?: string } | null>(null)
   /** Where the chat scrolls next: to the end while asking, to the start of a new answer after. */
@@ -568,6 +578,7 @@ export function CoachScreen() {
                 key={turn.id}
                 entering={turn.fresh ? arrive : undefined}
                 style={styles.userBubble}
+                onLayout={(event) => questionTops.current.set(turn.id, event.nativeEvent.layout.y)}
               >
                 <Text style={styles.userText}>{turn.text}</Text>
               </Animated.View>
@@ -581,9 +592,12 @@ export function CoachScreen() {
                   const target = follow.current
                   if (target?.to !== "answer" || target.id !== turn.id) return
                   follow.current = null
-                  // A long plan opens at its first line, as chat apps do, not at its last.
+                  // As ChatGPT and Claude do, a new answer opens with its question at the top and
+                  // its first line under it, not at its last line, which a long plan or a chart
+                  // would push the question off screen to reach.
+                  const question = questionTops.current.get(turn.id.replace(/-a$/, "-q"))
                   scroll.current?.scrollTo({
-                    y: Math.max(0, event.nativeEvent.layout.y - 12),
+                    y: answerScrollY(question, event.nativeEvent.layout.y),
                     animated: true,
                   })
                 }}
