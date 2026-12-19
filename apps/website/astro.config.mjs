@@ -1,7 +1,6 @@
 import { defineConfig } from "astro/config"
 
 export default defineConfig({
-  site: "https://caphefalumi.github.io",
-  base: "/huawei-fitwear",
+  site: "https://voochealth-website.dangduytoan13l.workers.dev",
   output: "static",
 })
