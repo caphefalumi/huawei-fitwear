@@ -419,12 +419,16 @@ export function CoachScreen() {
     request.current?.abort()
     request.current = null
     inflight.current = null
+    follow.current = null
+    questionTops.current.clear()
     setPending(false)
+    setFarFromEnd(false)
     setConversationId(undefined)
     setTurns([])
     setError(null)
     setRetry(null)
     setFull(null)
+    scroll.current?.scrollTo({ y: 0, animated: false })
   }
 
   /** Starts a new chat, asking there the question the full one couldn't take. */
