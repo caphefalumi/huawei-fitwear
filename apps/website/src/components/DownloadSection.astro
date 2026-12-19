@@ -1,0 +1,144 @@
+---
+import { formatBytes, formatDate, type BuildMetadata } from "../lib/build"
+
+interface Props {
+  build: BuildMetadata
+}
+
+const { build } = Astro.props
+const fallbackWorkflowUrl = `https://github.com/${build.repository}/actions/workflows/${build.workflow}`
+const androidUrl = build.android?.githubUrl ?? fallbackWorkflowUrl
+const androidNightly =
+  build.android?.nightlyUrl ??
+  `https://nightly.link/${build.repository}/workflows/mobile-build/${build.branch}/app-release.apk.zip`
+const iosUrl = build.ios?.githubUrl ?? fallbackWorkflowUrl
+const iosNightly =
+  build.ios?.nightlyUrl ??
+  `https://nightly.link/${build.repository}/workflows/mobile-build/${build.branch}/app-release.ipa.zip`
+---
+
+<section id="download" class="section download-section">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="section-tag">04 · DOWNLOAD LATEST BUILD</span>
+      <h2>Fresh builds straight from GitHub Actions.</h2>
+      <p>
+        Every night on <code>main</code>, our CI builds release Android APKs and iOS IPAs. The
+        links below automatically resolve to the newest successful GitHub Actions artifact.
+      </p>
+    </div>
+
+    <div class="download-grid">
+      <article class="download-card download-card-featured reveal">
+        <div class="download-card-head">
+          <div>
+            <span class="platform-pill">Android · Recommended</span>
+            <h3>VoocHealth for Android</h3>
+          </div>
+          <span class="artifact-size" data-android-size>
+            {formatBytes(build.android?.sizeBytes)}
+          </span>
+        </div>
+
+        <p>
+          Release APK (<code>app-release.apk</code>) built from <code>main</code>. Supports Android
+          8.0+ (API 26+), Health Connect, camera meal analysis, and Bluetooth Huawei Watch sync.
+        </p>
+
+        <div class="download-actions">
+          <a
+            class="btn btn-primary btn-lg"
+            data-download="android-github"
+            href={androidUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="btn-icon" aria-hidden="true">↓</span>
+            <span>Download APK (GitHub Artifact)</span>
+          </a>
+          <a
+            class="btn btn-secondary"
+            data-download="android-nightly"
+            href={androidNightly}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Direct zip (no GitHub login) ↗
+          </a>
+        </div>
+
+        <p class="install-note">
+          GitHub artifact links require signing in to GitHub. Use the direct zip link if you prefer
+          downloading without a GitHub account.
+        </p>
+      </article>
+
+      <article class="download-card reveal">
+        <div class="download-card-head">
+          <div>
+            <span class="platform-pill">iOS · Sideload IPA</span>
+            <h3>VoocHealth for iOS</h3>
+          </div>
+          <span class="artifact-size" data-ios-size>{formatBytes(build.ios?.sizeBytes)}</span>
+        </div>
+
+        <p>
+          Ad-hoc signed IPA (<code>app-release.ipa</code>) with HealthKit entitlements preserved
+          for re-signing tools such as AltStore, SideStore, or Sideloadly.
+        </p>
+
+        <div class="download-actions">
+          <a
+            class="btn btn-dark btn-lg"
+            data-download="ios-github"
+            href={iosUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="btn-icon" aria-hidden="true">↓</span>
+            <span>Download IPA (GitHub Artifact)</span>
+          </a>
+          <a
+            class="btn btn-secondary"
+            data-download="ios-nightly"
+            href={iosNightly}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Direct zip (no GitHub login) ↗
+          </a>
+        </div>
+
+        <p class="install-note">
+          Unsigned archive packaged for personal sideloading on iOS devices.
+        </p>
+      </article>
+    </div>
+
+    <div class="build-ledger reveal">
+      <div>
+        <span class="ledger-label">Workflow</span>
+        <code>mobile-build.yml (main)</code>
+      </div>
+      <div>
+        <span class="ledger-label">Commit</span>
+        <code data-build-sha>{build.headSha}</code>
+      </div>
+      <div>
+        <span class="ledger-label">Built</span>
+        <span data-build-timestamp>{formatDate(build.createdAt)}</span>
+      </div>
+      <div>
+        <span class="ledger-label">Artifact Run</span>
+        <a
+          data-build-run-footer
+          href={build.runUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open in GitHub Actions ↗
+        </a>
+      </div>
+    </div>
+  </div>
+</section>

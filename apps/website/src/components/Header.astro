@@ -1,0 +1,34 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, "")
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="#top" aria-label="VoocHealth home">
+      <img src={`${base}/assets/voochealth-logo.png`} alt="" width="36" height="36" />
+      <span class="brand-copy">
+        <strong>VoocHealth</strong>
+        <small>Your health, connected</small>
+      </span>
+    </a>
+
+    <nav class="nav" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#watch">Huawei Watch</a>
+      <a href="#companion">Streak Voọc</a>
+      <a href="#download">Download</a>
+    </nav>
+
+    <div class="header-actions">
+      <a
+        class="btn btn-ghost"
+        href="https://github.com/caphefalumi/huawei-fitwear"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        GitHub
+      </a>
+      <a class="btn btn-primary" href="#download">Get the app</a>
+    </div>
+  </div>
+</header>

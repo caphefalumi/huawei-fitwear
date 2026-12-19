@@ -23,13 +23,18 @@ concurrency:
 
 jobs:
   build:
-    name: Prepare website with newest build links
+    name: Build Astro website with newest artifact links
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
 
       - name: Refresh latest-build.json from newest Mobile Build artifact
         env:
@@ -69,7 +74,15 @@ jobs:
               android: pick("app-release.apk"),
               ios: pick("app-release.ipa")
             }
-            ' > apps/website/latest-build.json
+            ' > apps/website/public/latest-build.json
+
+      - name: Install Astro dependencies
+        working-directory: apps/website
+        run: bun install
+
+      - name: Build Astro site
+        working-directory: apps/website
+        run: bun run build
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -77,7 +90,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/website
+          path: apps/website/dist
 
   deploy:
     name: Deploy to GitHub Pages
