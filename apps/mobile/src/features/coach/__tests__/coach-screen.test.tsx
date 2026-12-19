@@ -16,7 +16,7 @@ import {
   saveProposal,
   type MealProposal,
 } from "../api/coach-api"
-import { actionBubble, CoachScreen, followUps } from "../screens/coach-screen"
+import { actionBubble, answerScrollY, CoachScreen, followUps } from "../screens/coach-screen"
 
 jest.mock("../api/coach-api", () => ({
   CHART_METRICS: jest.requireActual("../api/coach-api").CHART_METRICS,
@@ -424,4 +424,11 @@ test("follow-ups tweak a pending suggestion, and refusals get none", () => {
     "Plan tomorrow's meals from what I usually eat",
     "How much protein do I still need today?",
   ])
+})
+
+test("a new answer scrolls its question to the top, not past it", () => {
+  expect(answerScrollY(300, 356)).toBe(288)
+  // A question not laid out yet falls back to the answer's first line.
+  expect(answerScrollY(undefined, 356)).toBe(344)
+  expect(answerScrollY(4, 60)).toBe(0)
 })
