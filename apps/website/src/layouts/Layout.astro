@@ -1,0 +1,37 @@
+---
+import "../styles/global.css"
+
+interface Props {
+  title?: string
+  description?: string
+}
+
+const {
+  title = "VoocHealth — Train smarter. Live healthier.",
+  description = "VoocHealth connects your phone and Huawei Watch for auto-counted workouts, photo-based meal nutrition, an AI fitness coach, and daily streak tracking.",
+} = Astro.props
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "")
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#FAF9F6" />
+    <link rel="icon" type="image/png" href={`${base}/assets/voochealth-logo.png`} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body data-base-url={base}>
+    <div class="grain" aria-hidden="true"></div>
+    <slot />
+  </body>
+</html>

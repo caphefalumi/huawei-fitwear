@@ -1,0 +1,85 @@
+---
+const metrics = [
+  { value: "200 ms", label: "Two-way Bluetooth sync between phone & watch" },
+  { value: "6.3 s", label: "Meal photo AI detection latency (p95)" },
+  { value: "0.112", label: "Mean absolute error (reps) in IMU auto-counting" },
+  { value: "3 OS", label: "Android, iOS, and HarmonyOS NEXT wearable" },
+]
+---
+
+<section class="metrics-band" aria-label="Measured performance">
+  <div class="container metrics-grid">
+    {
+      metrics.map((item) => (
+        <div class="metric reveal">
+          <strong>{item.value}</strong>
+          <span>{item.label}</span>
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<section id="features" class="section">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="section-tag">01 · THE ECOSYSTEM</span>
+      <h2>Everything your training needs, without the spreadsheet friction.</h2>
+      <p>
+        Built to remove the tedious parts of staying consistent—searching every ingredient, tapping
+        every rep, or guessing what to lift next.
+      </p>
+    </div>
+
+    <div class="bento-grid">
+      <article class="bento-card bento-wide reveal">
+        <div class="bento-badge">AI Coach</div>
+        <h3>Advice grounded in your actual logs—never generic templates.</h3>
+        <p>
+          Ask what to eat tonight, how your volume is trending, or what to train around a sore
+          knee. The coach builds interactive workout routines, meal proposals, and 7/14/30/90-day
+          charts, and never saves anything until you tap Save.
+        </p>
+        <div class="pill-row">
+          <span>Interactive charts</span>
+          <span>One-tap workout cards</span>
+          <span>Meal proposals</span>
+          <span>Strict safety guardrails</span>
+        </div>
+      </article>
+
+      <article class="bento-card reveal">
+        <div class="bento-badge">Photo &amp; Barcode</div>
+        <h3>Snap a meal, review macros in seconds.</h3>
+        <p>
+          Point your camera at a plate or scan a packaged barcode. Review estimated calories,
+          protein, carbs, and fat—and tweak any portion before logging.
+        </p>
+      </article>
+
+      <article class="bento-card reveal">
+        <div class="bento-badge">Smart Workouts</div>
+        <h3>Load suggestions, warm-ups, and injury-aware planning.</h3>
+        <p>
+          Automated routines adapt to your weekly frequency, preferred exercises, and active
+          injuries. Track supersets, rest timers, and history effortlessly.
+        </p>
+      </article>
+
+      <article class="bento-card bento-wide reveal">
+        <div class="bento-badge">Device Health</div>
+        <h3>Native Apple Health &amp; Health Connect integration.</h3>
+        <p>
+          Pull your latest weight, heart rate, and daily steps on demand, or push completed workouts
+          and logged meals back to your platform’s health store—always under explicit user control.
+        </p>
+        <div class="pill-row">
+          <span>Apple HealthKit</span>
+          <span>Android Health Connect</span>
+          <span>Offline SQLite cache</span>
+          <span>Export workout history</span>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
