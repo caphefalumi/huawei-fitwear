@@ -194,7 +194,15 @@ test("4 adds an injury", tags, async ({ app, device, screen }) => {
   await waitVisible(byText(screen, "Exclude until when?"), 10000)
   const until = new Date()
   until.setDate(until.getDate() + 13)
-  await tapAcrossModal(byId(screen, `calendar-day-${isoDay(until)}`))
+  const day = byId(screen, `calendar-day-${isoDay(until)}`)
+  if (!(await maybeVisible(day, 2000))) {
+    await tapAcrossModal(byText(screen, "Next month"))
+    if (!(await maybeVisible(day, 2000))) {
+      await tapAcrossModal(byText(screen, "Previous month"))
+      await tapAcrossModal(byText(screen, "Previous month"))
+    }
+  }
+  await tapAcrossModal(day)
   await shot(ui, "4c-exclude-calendar")
   await tapAcrossModal(byText(screen, /^OK$/))
   await shot(ui, "4d-recovery-timeline")

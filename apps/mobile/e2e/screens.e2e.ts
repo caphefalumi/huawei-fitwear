@@ -50,6 +50,7 @@ test("opens the Today screens", { tags: ["e2e", "screens"] }, async ({ app, devi
 
   await visit(screen, /^Watch - /, "Huawei Watch", "Back")
   await visit(screen, "Latest weight", "Training time", "Back to Today")
+  await scrollTo(screen, byText(screen, "Today"), "up")
   await expect(byText(screen, "Today")).toBeVisible()
 })
 
