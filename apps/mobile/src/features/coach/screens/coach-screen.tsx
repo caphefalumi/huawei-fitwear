@@ -17,7 +17,12 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable"
 import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller"
-import Animated, { FadeIn, FadeInDown, ReduceMotion } from "react-native-reanimated"
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BackHeader, Button } from "@/components/ui"
@@ -256,6 +261,7 @@ export function answerScrollY(questionTop: number | undefined, answerTop: number
 export function CoachScreen() {
   const { ask: routeAsk } = useLocalSearchParams<{ ask?: string }>()
   const insets = useSafeAreaInsets()
+  const reducedMotion = useReducedMotion()
   // The home indicator's inset sits under the keyboard while it is open, so it is dropped then.
   const keyboardOpen = useKeyboardState((state) => state.isVisible)
   const queryClient = useQueryClient()
@@ -419,12 +425,16 @@ export function CoachScreen() {
     request.current?.abort()
     request.current = null
     inflight.current = null
+    follow.current = null
+    questionTops.current.clear()
     setPending(false)
+    setFarFromEnd(false)
     setConversationId(undefined)
     setTurns([])
     setError(null)
     setRetry(null)
     setFull(null)
+    scroll.current?.scrollTo({ y: 0, animated: false })
   }
 
   /** Starts a new chat, asking there the question the full one couldn't take. */
@@ -576,7 +586,7 @@ export function CoachScreen() {
             turn.role === "user" ? (
               <Animated.View
                 key={turn.id}
-                entering={turn.fresh ? arrive : undefined}
+                entering={turn.fresh && !reducedMotion ? arrive : undefined}
                 style={styles.userBubble}
                 onLayout={(event) => questionTops.current.set(turn.id, event.nativeEvent.layout.y)}
               >
@@ -585,7 +595,7 @@ export function CoachScreen() {
             ) : (
               <Animated.View
                 key={turn.id}
-                entering={turn.fresh ? arrive : undefined}
+                entering={turn.fresh && !reducedMotion ? arrive : undefined}
                 style={styles.answer}
                 accessibilityLiveRegion="polite"
                 onLayout={(event) => {
@@ -707,7 +717,11 @@ export function CoachScreen() {
         {full ? (
           // As Claude and ChatGPT do at a chat's limit, a notice takes the composer's place, so
           // there is no box to type into that could only fail.
-          <Animated.View entering={noticeIn} style={styles.notice} accessibilityLiveRegion="polite">
+          <Animated.View
+            entering={reducedMotion ? undefined : noticeIn}
+            style={styles.notice}
+            accessibilityLiveRegion="polite"
+          >
             <Text style={styles.noticeTitle} accessibilityRole="header">
               This chat is full
             </Text>

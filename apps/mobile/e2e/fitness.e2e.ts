@@ -40,7 +40,7 @@ test(
 
     // Use a real barcode image and the staging lookup; do not save to the diary.
     // CI pushes the photo fixture to the emulator before the run.
-    await byText(screen, "Choose from library").tap()
+    await tapAcrossModal(byText(screen, "Choose from library"))
     const photo = byText(screen, /^Photo taken on/)
     await waitVisible(photo, 15000)
     await tapAcrossModal(photo)
