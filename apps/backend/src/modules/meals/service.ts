@@ -67,6 +67,7 @@ export abstract class Meals {
     userId: string,
     body: MealCreateBody,
     d1?: D1Database,
+    extraStatements: BatchItem<"sqlite">[] = [],
   ): Promise<MealWithItems> {
     const db = getDb(d1)
     if (body.id) {
@@ -113,8 +114,17 @@ export abstract class Meals {
       await db.batch([
         db.insert(mealLogsTable).values(mealLog),
         db.insert(mealItemsTable).values(itemRows),
+        ...extraStatements,
       ])
     } catch (error) {
+      if (body.id) {
+        const raced = await db
+          .select({ userId: mealLogsTable.userId })
+          .from(mealLogsTable)
+          .where(eq(mealLogsTable.id, body.id))
+          .get()
+        if (raced) return Meals.byId(userId, body.id, d1)
+      }
       if (body.image || body.photoId || body.copyPhotoFrom) {
         try {
           await deleteMealImage(userId, mealLog.id)

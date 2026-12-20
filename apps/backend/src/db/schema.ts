@@ -104,7 +104,6 @@ export const dailyTargets = sqliteTable(
   },
   (table) => [
     uniqueIndex("daily_targets_userId_targetDate_unique").on(table.userId, table.targetDate),
-    index("daily_targets_userId_targetDate_idx").on(table.userId, table.targetDate),
   ],
 )
 
@@ -133,7 +132,10 @@ export const mealLogs = sqliteTable(
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (table) => [index("meal_logs_userId_targetDate_idx").on(table.userId, table.targetDate)],
+  (table) => [
+    index("meal_logs_userId_targetDate_idx").on(table.userId, table.targetDate),
+    index("meal_logs_userId_loggedAt_idx").on(table.userId, table.loggedAt),
+  ],
 )
 
 export const mealItems = sqliteTable(
@@ -198,7 +200,10 @@ export const foodServings = sqliteTable(
     region: text("region").notNull(),
     servingSize: real("servingSize").notNull(),
   },
-  (table) => [primaryKey({ columns: [table.foodId, table.region] })],
+  (table) => [
+    primaryKey({ columns: [table.foodId, table.region] }),
+    index("food_servings_region_idx").on(table.region),
+  ],
 )
 
 export const weightLogs = sqliteTable(
@@ -218,7 +223,6 @@ export const weightLogs = sqliteTable(
   },
   (table) => [
     uniqueIndex("weight_logs_userId_loggedDate_unique").on(table.userId, table.loggedDate),
-    index("weight_logs_userId_loggedDate_idx").on(table.userId, table.loggedDate),
   ],
 )
 
@@ -307,7 +311,7 @@ export const workoutSets = sqliteTable(
   },
   (table) => [
     uniqueIndex("workout_sets_session_setIndex_unique").on(table.workoutSessionId, table.setIndex),
-    index("workout_sets_workoutSessionId_idx").on(table.workoutSessionId),
+    index("workout_sets_exerciseId_idx").on(table.exerciseId),
   ],
 )
 
@@ -385,6 +389,7 @@ export const coachProposals = sqliteTable(
   (table) => [
     index("coach_proposals_userId_idx").on(table.userId),
     index("coach_proposals_conversationId_idx").on(table.conversationId),
+    index("coach_proposals_expiresAt_idx").on(table.expiresAt),
   ],
 )
 
