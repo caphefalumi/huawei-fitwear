@@ -5,14 +5,7 @@ import { isRecord, keepForAccount } from "@/lib/storage/account-file"
 import { planNow, usePlanNow } from "@/lib/time/demo-clock"
 
 export type Joint =
-  | "cervical spine"
-  | "shoulder"
-  | "elbow"
-  | "wrist"
-  | "lumbar spine"
-  | "hip"
-  | "knee"
-  | "ankle"
+  "cervical spine" | "shoulder" | "elbow" | "wrist" | "lumbar spine" | "hip" | "knee" | "ankle"
 
 export const PERIOD_AREA = "In period"
 export const UNWELL_AREA = "Feeling unwell"

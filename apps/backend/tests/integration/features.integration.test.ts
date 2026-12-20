@@ -931,9 +931,11 @@ describe("Persistent feature APIs", () => {
     const batch = d1.batch.bind(d1)
     const spy = spyOn(d1, "batch").mockImplementationOnce(async (statements) => {
       await d1
-        .prepare(`INSERT INTO workout_sessions
+        .prepare(
+          `INSERT INTO workout_sessions
         (id, "userId", "sessionTitle", "workoutSplit", "startedAt", "completedAt", "createdAt")
-        VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
         .bind("raced", own.user.id, "Winner", "Push", 1767261600, 1767265200, 1767265200)
         .run()
       return batch(statements)

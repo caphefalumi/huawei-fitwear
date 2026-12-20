@@ -4,10 +4,7 @@ import { consumeTokenBucket, type TokenBucketOptions } from "../../lib/token-buc
 import { getEmailConfig, getEmailQueue, getKv } from "../../worker/bindings"
 
 export type AuthRateLimitAction =
-  | "sign-in"
-  | "sign-up"
-  | "password-reset"
-  | "password-reset-confirm"
+  "sign-in" | "sign-up" | "password-reset" | "password-reset-confirm"
 
 const AUTH_RATE_LIMITS: Record<AuthRateLimitAction, TokenBucketOptions> = {
   "sign-in": { capacity: 20, refillPerSecond: 20 / 60 },

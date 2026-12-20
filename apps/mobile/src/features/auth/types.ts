@@ -10,12 +10,7 @@ export type AuthUser = {
   currentWeightKg: number | null
   targetWeightKg: number | null
   activityLevel:
-    | "sedentary"
-    | "lightly_active"
-    | "moderately_active"
-    | "very_active"
-    | "extra_active"
-    | null
+    "sedentary" | "lightly_active" | "moderately_active" | "very_active" | "extra_active" | null
   fitnessGoal: "weight_loss" | "maintenance" | "muscle_gain" | null
   weeklySessions: number
   createdAt: string

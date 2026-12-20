@@ -6,7 +6,15 @@ import { CATALOG } from "@/features/workout/utils/catalog"
 jest.mock("@/components/ui/sheet", () => {
   const { View: RNView, Text: RNText } = jest.requireActual("react-native")
   return {
-    Sheet: ({ visible, title, children }: { visible: boolean; title: string; children: unknown }) =>
+    Sheet: ({
+      visible,
+      title,
+      children,
+    }: {
+      visible: boolean
+      title: string
+      children: unknown
+    }) =>
       visible ? (
         <RNView>
           <RNText>{title}</RNText>

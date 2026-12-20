@@ -12,14 +12,7 @@ export const MAX_FREEZES = 2
 export const MILESTONES = [7, 30, 100] as const
 
 export type PetMood =
-  | "ready"
-  | "happy"
-  | "veryHappy"
-  | "waiting"
-  | "annoyed"
-  | "fuming"
-  | "lonely"
-  | "crying"
+  "ready" | "happy" | "veryHappy" | "waiting" | "annoyed" | "fuming" | "lonely" | "crying"
 
 export type PetStage = "baby" | "young" | "grown" | "legend"
 
