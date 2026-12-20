@@ -7,11 +7,9 @@ interface Props {
 }
 
 const {
-  title = "VoocHealth — Train smarter. Live healthier.",
-  description = "VoocHealth connects your phone and Huawei Watch for auto-counted workouts, photo-based meal nutrition, an AI fitness coach, and daily streak tracking.",
+  title = "vooc — VoocHealth",
+  description = "Dual-device fitness companion for iOS, Android, and HarmonyOS Watch. Auto-count reps, snap meals for macros, and train with an AI coach.",
 } = Astro.props
-
-const base = import.meta.env.BASE_URL.replace(/\/$/, "")
 ---
 
 <!doctype html>
@@ -21,17 +19,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "")
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#FAF9F6" />
-    <link rel="icon" type="image/png" href={`${base}/assets/voochealth-logo.png`} />
+    <meta name="theme-color" content="#FFFFFF" />
+    <link rel="icon" type="image/png" href="/assets/voochealth-logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,500;1,500&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body data-base-url={base}>
-    <div class="grain" aria-hidden="true"></div>
+  <body>
     <slot />
   </body>
 </html>
