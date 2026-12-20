@@ -37,7 +37,7 @@ test(
     await closeCaptureSheet(ui)
 
     // Pick the meal photo from the library; the photo uploads as soon as it is chosen.
-    await byText(screen, "Choose from library").tap()
+    await tapAcrossModal(byText(screen, "Choose from library"))
     const photos = screen.getByText(/^Photo taken on/, { visible: true })
     await waitVisible(photos.first(), 15000)
     await tapAcrossModal(photos.nth(1))

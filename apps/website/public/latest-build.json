@@ -1,0 +1,23 @@
+{
+  "repository": "caphefalumi/huawei-fitwear",
+  "workflow": "mobile-build.yml",
+  "branch": "main",
+  "runId": 50393763730,
+  "runUrl": "https://github.com/caphefalumi/huawei-fitwear/actions/runs/50393763730",
+  "createdAt": "2026-12-18T21:38:42Z",
+  "headSha": "45de21e",
+  "android": {
+    "artifactId": 17272141233,
+    "name": "app-release.apk",
+    "sizeBytes": 148613037,
+    "githubUrl": "https://github.com/caphefalumi/huawei-fitwear/actions/runs/50393763730/artifacts/17272141233",
+    "nightlyUrl": "https://nightly.link/caphefalumi/huawei-fitwear/workflows/mobile-build/main/app-release.apk.zip"
+  },
+  "ios": {
+    "artifactId": 17269983286,
+    "name": "app-release.ipa",
+    "sizeBytes": 21811317,
+    "githubUrl": "https://github.com/caphefalumi/huawei-fitwear/actions/runs/50393763730/artifacts/17269983286",
+    "nightlyUrl": "https://nightly.link/caphefalumi/huawei-fitwear/workflows/mobile-build/main/app-release.ipa.zip"
+  }
+}

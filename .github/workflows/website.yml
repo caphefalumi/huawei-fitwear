@@ -1,0 +1,99 @@
+name: Deploy Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/website/**"
+      - ".github/workflows/website.yml"
+  workflow_run:
+    workflows: ["Mobile Build"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-cloudflare
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build Astro website and deploy to Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://voochealth-website.dangduytoan13l.workers.dev
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Refresh latest-build.json from newest Mobile Build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          run_json="$(gh api "repos/$REPO/actions/workflows/mobile-build.yml/runs?branch=main&status=success&per_page=1")"
+          run_id="$(echo "$run_json" | jq -r '.workflow_runs[0].id // empty')"
+          if [[ -z "$run_id" ]]; then
+            echo "::warning::No successful Mobile Build run found; keeping existing latest-build.json"
+            exit 0
+          fi
+
+          artifacts_json="$(gh api "repos/$REPO/actions/runs/$run_id/artifacts")"
+          jq -n \
+            --arg repo "$REPO" \
+            --argjson run "$(echo "$run_json" | jq '.workflow_runs[0]')" \
+            --argjson artifacts "$(echo "$artifacts_json" | jq '[.artifacts[] | select(.expired == false)]')" \
+            '
+            def pick($name):
+              ($artifacts | map(select(.name == $name)) | first) as $a
+              | if $a then {
+                  artifactId: $a.id,
+                  name: $a.name,
+                  sizeBytes: $a.size_in_bytes,
+                  githubUrl: ("https://github.com/" + $repo + "/actions/runs/" + ($run.id | tostring) + "/artifacts/" + ($a.id | tostring)),
+                  nightlyUrl: ("https://nightly.link/" + $repo + "/workflows/mobile-build/main/" + $name + ".zip")
+                } else null end;
+            {
+              repository: $repo,
+              workflow: "mobile-build.yml",
+              branch: "main",
+              runId: $run.id,
+              runUrl: $run.html_url,
+              createdAt: $run.created_at,
+              headSha: ($run.head_sha[0:7]),
+              android: pick("app-release.apk"),
+              ios: pick("app-release.ipa")
+            }
+            ' > apps/website/public/latest-build.json
+
+      - name: Install Astro dependencies
+        working-directory: apps/website
+        run: bun install --frozen-lockfile
+
+      - name: Build Astro site
+        working-directory: apps/website
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: bun run build
+
+      - name: Deploy to Cloudflare Workers
+        working-directory: apps/website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler deploy
+
+      - name: Smoke test live site
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors --output /dev/null https://voochealth-website.dangduytoan13l.workers.dev/

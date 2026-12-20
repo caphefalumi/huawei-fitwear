@@ -1,0 +1,269 @@
+---
+import DownloadSection from "../components/DownloadSection.astro"
+import Features from "../components/Features.astro"
+import Footer from "../components/Footer.astro"
+import Header from "../components/Header.astro"
+import Hero from "../components/Hero.astro"
+import WatchAndCompanion from "../components/WatchAndCompanion.astro"
+import Layout from "../layouts/Layout.astro"
+import { LATEST_BUILD } from "../lib/build"
+---
+
+<Layout>
+  <Header />
+  <main id="top">
+    <Hero build={LATEST_BUILD} />
+    <Features />
+    <WatchAndCompanion />
+    <DownloadSection build={LATEST_BUILD} />
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  const REPO = "caphefalumi/huawei-fitwear"
+  const WORKFLOW = "mobile-build.yml"
+  const BRANCH = "main"
+  const BASE = document.body.dataset.baseUrl ?? ""
+
+  const PET_STAGES: Record<string, { img: string; name: string; desc: string }> = {
+    baby: {
+      img: `${BASE}/assets/pet-baby.png`,
+      name: "Baby Voọc",
+      desc: "Day 1–6 · Just starting out and cheering every logged meal and set",
+    },
+    young: {
+      img: `${BASE}/assets/pet-young.png`,
+      name: "Young Voọc",
+      desc: "Day 7–13 · One full week of momentum unlocked",
+    },
+    grown: {
+      img: `${BASE}/assets/pet-grown.png`,
+      name: "Grown Voọc",
+      desc: "Day 14–29 · Steady routine and consistent recovery habits",
+    },
+    legend: {
+      img: `${BASE}/assets/pet-legend.png`,
+      name: "Legend Voọc",
+      desc: "30+ day streak · Crowned champion on your home widget",
+    },
+  }
+
+  function formatBytes(bytes?: number) {
+    if (!bytes || Number.isNaN(bytes)) return "Latest"
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
+
+  function formatDate(iso?: string) {
+    if (!iso) return "Latest build"
+    const date = new Date(iso)
+    if (Number.isNaN(date.getTime())) return "Latest build"
+    return new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date)
+  }
+
+  function setHref(selector: string, url?: string) {
+    if (!url) return
+    document.querySelectorAll(selector).forEach((el) => el.setAttribute("href", url))
+  }
+
+  function setText(selector: string, text?: string) {
+    if (!text) return
+    document.querySelectorAll(selector).forEach((el) => {
+      el.textContent = text
+    })
+  }
+
+  interface LiveArtifact {
+    artifactId: number
+    name: string
+    sizeBytes: number
+    githubUrl: string
+    nightlyUrl: string
+  }
+
+  interface LiveBuild {
+    runId: number
+    runUrl: string
+    createdAt: string
+    headSha: string
+    android: LiveArtifact | null
+    ios: LiveArtifact | null
+  }
+
+  function applyBuild(meta: LiveBuild) {
+    if (meta.android?.githubUrl) {
+      setHref('[data-download="android-primary"]', meta.android.githubUrl)
+      setHref('[data-download="android-github"]', meta.android.githubUrl)
+    }
+    if (meta.android?.nightlyUrl) {
+      setHref('[data-download="android-nightly"]', meta.android.nightlyUrl)
+    }
+    if (meta.android?.sizeBytes) {
+      setText("[data-android-size]", formatBytes(meta.android.sizeBytes))
+    }
+
+    if (meta.ios?.githubUrl) {
+      setHref('[data-download="ios-primary"]', meta.ios.githubUrl)
+      setHref('[data-download="ios-github"]', meta.ios.githubUrl)
+    }
+    if (meta.ios?.nightlyUrl) {
+      setHref('[data-download="ios-nightly"]', meta.ios.nightlyUrl)
+    }
+    if (meta.ios?.sizeBytes) {
+      setText("[data-ios-size]", formatBytes(meta.ios.sizeBytes))
+    }
+
+    if (meta.runUrl) {
+      setHref("[data-build-run]", meta.runUrl)
+      setHref("[data-build-run-footer]", meta.runUrl)
+    }
+    if (meta.headSha) {
+      setText("[data-build-sha]", meta.headSha.slice(0, 7))
+    }
+    if (meta.createdAt) {
+      const formatted = formatDate(meta.createdAt)
+      setText("[data-build-date]", `Built ${formatted}`)
+      setText("[data-build-timestamp]", formatted)
+    }
+    if (meta.runId) {
+      setText("[data-build-status]", `Run #${meta.runId}`)
+    }
+  }
+
+  async function fetchLiveBuild(): Promise<LiveBuild | null> {
+    const runsUrl = `https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/runs?branch=${BRANCH}&status=success&per_page=1`
+    const runsRes = await fetch(runsUrl, {
+      headers: { Accept: "application/vnd.github+json" },
+    })
+    if (!runsRes.ok) return null
+    const runsData = await runsRes.json()
+    const run = runsData.workflow_runs?.[0]
+    if (!run) return null
+
+    const artifactsRes = await fetch(run.artifacts_url, {
+      headers: { Accept: "application/vnd.github+json" },
+    })
+    if (!artifactsRes.ok) return null
+    const artifactsData = await artifactsRes.json()
+    const artifacts = (artifactsData.artifacts ?? []).filter(
+      (item: { expired?: boolean }) => !item.expired,
+    )
+
+    const pick = (name: string): LiveArtifact | null => {
+      const found = artifacts.find((item: { name: string }) => item.name === name)
+      if (!found) return null
+      return {
+        artifactId: found.id,
+        name: found.name,
+        sizeBytes: found.size_in_bytes,
+        githubUrl: `https://github.com/${REPO}/actions/runs/${run.id}/artifacts/${found.id}`,
+        nightlyUrl: `https://nightly.link/${REPO}/workflows/mobile-build/${BRANCH}/${name}.zip`,
+      }
+    }
+
+    return {
+      runId: run.id,
+      runUrl: run.html_url,
+      createdAt: run.created_at,
+      headSha: run.head_sha,
+      android: pick("app-release.apk"),
+      ios: pick("app-release.ipa"),
+    }
+  }
+
+  function initWatchDemo() {
+    const button = document.querySelector("[data-add-rep]")
+    const watchReps = document.querySelector("[data-watch-reps]")
+    const phoneReps = document.querySelector("[data-phone-reps]")
+    const progress = document.querySelector<HTMLElement>("[data-phone-progress]")
+    const badge = document.querySelector("[data-sync-badge]")
+    const hr = document.querySelector("[data-hr-value]")
+    if (!button || !watchReps || !phoneReps || !progress || !badge || !hr) return
+
+    let reps = 10
+    const target = 12
+    let pulseTimer: number | undefined
+
+    button.addEventListener("click", () => {
+      reps = reps >= target ? 1 : reps + 1
+      watchReps.textContent = String(reps)
+      phoneReps.textContent = `${reps} / ${target} reps`
+      progress.style.width = `${Math.round((reps / target) * 100)}%`
+      hr.textContent = String(134 + (reps % 9))
+
+      const latency = 178 + ((reps * 13) % 34)
+      badge.textContent = `BLE · ${latency} ms`
+      badge.classList.add("is-pulsing")
+      if (pulseTimer) window.clearTimeout(pulseTimer)
+      pulseTimer = window.setTimeout(() => badge.classList.remove("is-pulsing"), 280)
+    })
+  }
+
+  function initPetSwitcher() {
+    const tabs = document.querySelectorAll<HTMLButtonElement>("[data-pet-stage]")
+    const img = document.querySelector<HTMLImageElement>("[data-pet-img]")
+    const name = document.querySelector("[data-pet-name]")
+    const desc = document.querySelector("[data-pet-desc]")
+    if (!tabs.length || !img || !name || !desc) return
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const stage = tab.dataset.petStage ?? ""
+        const data = PET_STAGES[stage]
+        if (!data) return
+
+        tabs.forEach((btn) => {
+          const active = btn === tab
+          btn.classList.toggle("is-active", active)
+          btn.setAttribute("aria-selected", String(active))
+        })
+
+        img.classList.add("is-switching")
+        window.setTimeout(() => {
+          img.setAttribute("src", data.img)
+          img.setAttribute("alt", data.name)
+          name.textContent = data.name
+          desc.textContent = data.desc
+          img.classList.remove("is-switching")
+        }, 120)
+      })
+    })
+  }
+
+  function initReveal() {
+    const nodes = document.querySelectorAll(".reveal")
+    if (!("IntersectionObserver" in window)) {
+      nodes.forEach((el) => el.classList.add("is-visible"))
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible")
+            observer.unobserve(entry.target)
+          }
+        })
+      },
+      { threshold: 0.12 },
+    )
+
+    nodes.forEach((el) => observer.observe(el))
+  }
+
+  initWatchDemo()
+  initPetSwitcher()
+  initReveal()
+  fetchLiveBuild()
+    .then((live) => {
+      if (live) applyBuild(live)
+    })
+    .catch(() => {})
+</script>
