@@ -39,8 +39,7 @@ export interface WatchBleListener {
 }
 
 export type WatchBleSendResult =
-  | { ok: true; text: string; byteLength: number }
-  | { ok: false; error: string }
+  { ok: true; text: string; byteLength: number } | { ok: false; error: string }
 
 /**
  * ble-plx expects one native manager for the whole app process. Creating one per

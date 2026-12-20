@@ -1,2 +1,45 @@
 [install]
 linker = "hoisted"
+
+[fmt]
+printWidth = 100
+semi = false
+ignorePatterns = [
+  "apps/backend/migrations/meta/**",
+  "apps/mobile/android/**",
+  "apps/mobile/ios/**",
+  "apps/watch/**",
+  "**/docs/**",
+  "apps/mobile/src/features/watch/sync-proto.*",
+]
+
+[lint]
+ignorePatterns = [
+  "apps/mobile/src/features/watch/sync-proto.*",
+  "apps/mobile/src/features/watch/__tests__/.watch-ets/**",
+  "apps/website/dist/**",
+  "apps/website/.astro/**",
+]
+
+[lint.rules]
+"import/no-cycle" = "error"
+"react/exhaustive-deps" = "error"
+"react/immutability" = "off"
+"react/purity" = "off"
+"react/refs" = "off"
+"react/rules-of-hooks" = "error"
+"react/set-state-in-effect" = "off"
+
+[[lint.overrides]]
+files = ["apps/mobile/src/features/**/*.{ts,tsx}"]
+# Warn on pre-existing deep cross-feature imports (bun lint matches nested segments that oxlint skipped).
+rules = { "no-restricted-imports" = [
+  "warn",
+  { patterns = [
+    { group = ["@/features/*/*"], message = "Import other features through their barrel: @/features/<name>. Use relative paths inside a feature." },
+  ] },
+] }
+
+[[lint.overrides]]
+files = ["apps/mobile/src/features/**/__tests__/**/*.{ts,tsx}"]
+rules = { "no-restricted-imports" = "off" }

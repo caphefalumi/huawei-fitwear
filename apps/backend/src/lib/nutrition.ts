@@ -1,9 +1,5 @@
 export type ActivityLevel =
-  | "sedentary"
-  | "lightly_active"
-  | "moderately_active"
-  | "very_active"
-  | "extra_active"
+  "sedentary" | "lightly_active" | "moderately_active" | "very_active" | "extra_active"
 
 export type FitnessGoal = "weight_loss" | "maintenance" | "muscle_gain"
 
@@ -97,12 +93,7 @@ export function activityMultiplier(activityLevel: string | null): number | null 
 }
 
 export type ProfileField =
-  | "gender"
-  | "birthDate"
-  | "heightCm"
-  | "currentWeightKg"
-  | "activityLevel"
-  | "fitnessGoal"
+  "gender" | "birthDate" | "heightCm" | "currentWeightKg" | "activityLevel" | "fitnessGoal"
 
 const isGender = (value: string | null): value is Gender =>
   value === "male" || value === "female" || value === "other"

@@ -33,7 +33,7 @@ jobs:
         with:
           node: "true"
 
-      # oxfmt for TypeScript, JSON and Markdown, then oxk for the watch's ArkTS.
+      # bun fmt for TypeScript, JSON and Markdown, then oxk for the watch's ArkTS.
       # oxk exits non-zero on a file it cannot parse, which fails this step.
       - name: Format repository
         run: bun run fmt

@@ -107,8 +107,7 @@ export async function syncReminders(plan: Reminder[]) {
 /** The screen a tapped reminder should open, or null for anything that isn't ours. */
 export function reminderUrl(response: Notifications.NotificationResponse | null) {
   const data = response?.notification.request.content.data as
-    | { source?: unknown; url?: unknown }
-    | undefined
+    { source?: unknown; url?: unknown } | undefined
   if (data?.source !== SOURCE) return null
   return data.url === "/capture" || data.url === "/streak" ? data.url : null
 }

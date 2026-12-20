@@ -86,12 +86,7 @@ export type MealLog = {
   macros: Macros
 }
 export type ProfileField =
-  | "gender"
-  | "birthDate"
-  | "heightCm"
-  | "currentWeightKg"
-  | "activityLevel"
-  | "fitnessGoal"
+  "gender" | "birthDate" | "heightCm" | "currentWeightKg" | "activityLevel" | "fitnessGoal"
 /** `targets` and `remaining` are null until the profile has everything a target needs. */
 export type NutritionSummary = {
   targetDate: string

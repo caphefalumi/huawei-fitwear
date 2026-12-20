@@ -56,7 +56,7 @@ jobs:
               - 'apps/**'
               - 'package.json'
               - 'bun.lock'
-              - '.oxlintrc*'
+              - 'bunfig.toml'
               - '.github/arkts-lint.json'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
@@ -69,7 +69,7 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
 
-  # One lint job for every app: oxlint for mobile and backend, oxk for the
+  # One lint job for every app: bun lint for mobile and backend, oxk for the
   # watch's ArkTS. Formatting is not checked here; format.yml formats main after merge.
   lint:
     name: Lint

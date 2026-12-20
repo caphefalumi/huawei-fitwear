@@ -148,10 +148,12 @@ export abstract class Workouts {
     // a concurrent retry that lost the session insert must not insert its sets.
     await client.batch([
       client
-        .prepare(`INSERT INTO workout_sessions
+        .prepare(
+          `INSERT INTO workout_sessions
           (id, "userId", "sessionTitle", "workoutSplit", "startedAt", "completedAt",
            "avgHeartRateBpm", "maxHeartRateBpm", "createdAt")
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+        )
         .bind(
           body.id,
           userId,
@@ -164,7 +166,8 @@ export abstract class Workouts {
           createdAt,
         ),
       client
-        .prepare(`INSERT INTO workout_sets
+        .prepare(
+          `INSERT INTO workout_sets
           (id, "workoutSessionId", "exerciseId", "setIndex", "weightKg", "targetReps",
            "detectedReps", "userConfirmedReps", "restDurationSeconds", "avgHrBpm", "isWarmup", "createdAt")
           SELECT json_extract(value, '$.id'), ?, json_extract(value, '$.exerciseId'),
@@ -172,7 +175,8 @@ export abstract class Workouts {
             coalesce(json_extract(value, '$.targetReps'), 10), json_extract(value, '$.detectedReps'),
             json_extract(value, '$.userConfirmedReps'), json_extract(value, '$.restDurationSeconds'),
             json_extract(value, '$.avgHrBpm'), coalesce(json_extract(value, '$.isWarmup'), 0), ?
-          FROM json_each(?) WHERE changes() > 0`)
+          FROM json_each(?) WHERE changes() > 0`,
+        )
         .bind(body.id, createdAt, JSON.stringify(sets)),
     ])
     return Workouts.byId(userId, body.id, d1)
