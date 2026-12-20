@@ -12,6 +12,7 @@ async function open() {
   const db = await openDatabaseAsync("voochealth.db")
   try {
     await db.execAsync(`
+      PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS session_drafts (
         user_id TEXT PRIMARY KEY NOT NULL,
         payload TEXT NOT NULL
@@ -23,6 +24,7 @@ async function open() {
         updated_at INTEGER NOT NULL,
         PRIMARY KEY (user_id, key)
       );
+      CREATE INDEX IF NOT EXISTS idx_query_cache_updated_at ON query_cache(updated_at);
       CREATE TABLE IF NOT EXISTS outbox (
         id TEXT NOT NULL,
         user_id TEXT NOT NULL,
@@ -30,6 +32,7 @@ async function open() {
         created_at INTEGER NOT NULL,
         PRIMARY KEY (user_id, id)
       );
+      CREATE INDEX IF NOT EXISTS idx_outbox_user_created ON outbox(user_id, created_at);
     `)
     return db
   } catch (error) {

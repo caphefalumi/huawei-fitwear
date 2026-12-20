@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, lt, notExists, notInArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, exists, lt, notExists, or, sql } from "drizzle-orm"
 import { status } from "elysia"
 
 import { coachConversations, coachMessages, getDb } from "../../db"
@@ -222,29 +222,23 @@ export abstract class CoachMemory {
   /** Deletes the user's chats past the retention window and past the newest few. */
   static async prune(userId: string, now = new Date()) {
     const db = getDb()
-    const keep = await db
-      .select({ id: coachConversations.id })
-      .from(coachConversations)
-      .where(eq(coachConversations.userId, userId))
-      .orderBy(desc(coachConversations.updatedAt))
-      .limit(MAX_CONVERSATIONS)
-      .all()
     const cutoff = new Date(now.getTime() - RETENTION_DAYS * 86_400_000)
-    await db.batch([
-      db.delete(coachConversations).where(
+    await db
+      .delete(coachConversations)
+      .where(
         and(
           eq(coachConversations.userId, userId),
-          notInArray(
-            coachConversations.id,
-            keep.map((row) => row.id),
+          or(
+            lt(coachConversations.updatedAt, cutoff),
+            sql`${coachConversations.id} NOT IN (
+              SELECT id FROM coach_conversations
+              WHERE userId = ${userId}
+              ORDER BY updatedAt DESC
+              LIMIT ${MAX_CONVERSATIONS}
+            )`,
           ),
         ),
-      ),
-      db
-        .delete(coachConversations)
-        .where(
-          and(eq(coachConversations.userId, userId), lt(coachConversations.updatedAt, cutoff)),
-        ),
-    ])
+      )
+      .run()
   }
 }

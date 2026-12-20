@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import { status, t } from "elysia"
 
 import { coachProposals, exercises as exercisesTable, foods as foodsTable, getDb } from "../../db"
-import { shiftDateKey } from "../../lib/date"
+import { shiftDateKey, toDateKey } from "../../lib/date"
 import { generateId } from "../../lib/id"
 import { scalePer100 } from "../../lib/nutrition"
 import type { MealCreateBody } from "../meals"
@@ -375,60 +375,114 @@ async function ownProposal(userId: string, id: string) {
   return row
 }
 
+const proposalDismissed = () =>
+  status(409, {
+    success: false,
+    code: "proposal_dismissed",
+    message: "You dismissed this suggestion. Ask the coach again to get it back.",
+  })
+
+const proposalExpired = () =>
+  status(410, {
+    success: false,
+    code: "proposal_expired",
+    message: "This suggestion is out of date. Ask the coach for a new one.",
+  })
+
+const proposalSaved = (kind: "log_meal" | "use_workout") =>
+  status(409, {
+    success: false,
+    code: "proposal_saved",
+    message:
+      kind === "use_workout"
+        ? "You already chose this workout. Change it from the routine screen instead."
+        : "This meal is already saved. Delete it from the Meals tab instead.",
+  })
+
 /**
  * Saves a proposal the user confirmed. It writes what was checked when it was proposed, through
  * the same path as a meal the user logs by hand, and a second tap writes nothing new.
  */
 export async function saveProposal(userId: string, id: string, now = new Date()) {
   const row = await ownProposal(userId, id)
-  if (row.status === "dismissed")
-    throw status(409, {
-      success: false,
-      code: "proposal_dismissed",
-      message: "You dismissed this suggestion. Ask the coach again to get it back.",
-    })
-  if (row.status === "pending" && row.expiresAt.getTime() < now.getTime())
-    throw status(410, {
-      success: false,
-      code: "proposal_expired",
-      message: "This suggestion is out of date. Ask the coach for a new one.",
-    })
+  if (row.status === "dismissed") throw proposalDismissed()
+  if (row.status === "pending" && row.expiresAt.getTime() < now.getTime()) throw proposalExpired()
+
+  const db = getDb()
   if (row.kind === "use_workout") {
     // The routine lives on the phone, so there is nothing to write here: the answer hands back the
     // checked workout for the app to keep, as often as it asks, until the user decides.
-    await getDb()
-      .update(coachProposals)
-      .set({ status: "saved", decidedAt: now })
-      .where(and(eq(coachProposals.id, id), eq(coachProposals.status, "pending")))
-      .run()
+    if (row.status === "pending") {
+      const updated = await db
+        .update(coachProposals)
+        .set({ status: "saved", decidedAt: now })
+        .where(
+          and(
+            eq(coachProposals.id, id),
+            eq(coachProposals.userId, userId),
+            eq(coachProposals.status, "pending"),
+          ),
+        )
+        .returning({ id: coachProposals.id })
+        .all()
+      if (!updated.length) {
+        const latest = await ownProposal(userId, id)
+        if (latest.status === "dismissed") throw proposalDismissed()
+      }
+    }
     return { id, status: "saved" as const, workout: JSON.parse(row.payload) as WorkoutPlan }
   }
+
   const meal = JSON.parse(row.payload) as StoredPayload["meal"]
-  // The meal's id was fixed at proposal time, so a repeated save returns the same meal.
-  const saved = await Meals.create(userId, { ...meal, id: row.targetId })
-  await getDb()
+  if (row.status === "saved") {
+    return {
+      id,
+      status: "saved" as const,
+      mealId: row.targetId,
+      date: meal.targetDate ?? toDateKey(now),
+    }
+  }
+
+  // Write the meal and mark the proposal saved in one atomic D1 batch.
+  const claim = db
     .update(coachProposals)
     .set({ status: "saved", decidedAt: now })
-    .where(and(eq(coachProposals.id, id), eq(coachProposals.status, "pending")))
-    .run()
+    .where(
+      and(
+        eq(coachProposals.id, id),
+        eq(coachProposals.userId, userId),
+        eq(coachProposals.status, "pending"),
+      ),
+    )
+  const saved = await Meals.create(userId, { ...meal, id: row.targetId }, undefined, [claim])
+  const latest = await ownProposal(userId, id)
+  if (latest.status === "dismissed") {
+    await Meals.remove(userId, saved.id).catch(() => undefined)
+    throw proposalDismissed()
+  }
   return { id, status: "saved" as const, mealId: saved.id, date: saved.targetDate }
 }
 
 export async function dismissProposal(userId: string, id: string, now = new Date()) {
   const row = await ownProposal(userId, id)
-  if (row.status === "saved")
-    throw status(409, {
-      success: false,
-      code: "proposal_saved",
-      message:
-        row.kind === "use_workout"
-          ? "You already chose this workout. Change it from the routine screen instead."
-          : "This meal is already saved. Delete it from the Meals tab instead.",
-    })
-  await getDb()
-    .update(coachProposals)
-    .set({ status: "dismissed", decidedAt: now })
-    .where(and(eq(coachProposals.id, id), eq(coachProposals.status, "pending")))
-    .run()
+  if (row.status === "saved") throw proposalSaved(row.kind)
+  if (row.status === "pending") {
+    const updated = await getDb()
+      .update(coachProposals)
+      .set({ status: "dismissed", decidedAt: now })
+      .where(
+        and(
+          eq(coachProposals.id, id),
+          eq(coachProposals.userId, userId),
+          eq(coachProposals.status, "pending"),
+        ),
+      )
+      .returning({ id: coachProposals.id })
+      .all()
+    if (!updated.length) {
+      const latest = await ownProposal(userId, id)
+      if (latest.status === "saved") throw proposalSaved(latest.kind)
+    }
+  }
   return { id, status: "dismissed" as const }
 }
