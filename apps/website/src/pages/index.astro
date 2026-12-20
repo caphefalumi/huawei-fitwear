@@ -1,269 +1,596 @@
 ---
-import DownloadSection from "../components/DownloadSection.astro"
-import Features from "../components/Features.astro"
-import Footer from "../components/Footer.astro"
-import Header from "../components/Header.astro"
-import Hero from "../components/Hero.astro"
-import WatchAndCompanion from "../components/WatchAndCompanion.astro"
 import Layout from "../layouts/Layout.astro"
 import { LATEST_BUILD } from "../lib/build"
+
+const fallbackWorkflowUrl = `https://github.com/${LATEST_BUILD.repository}/actions/workflows/${LATEST_BUILD.workflow}`
+const androidUrl = LATEST_BUILD.android?.githubUrl ?? fallbackWorkflowUrl
+const androidNightly =
+  LATEST_BUILD.android?.nightlyUrl ??
+  `https://nightly.link/${LATEST_BUILD.repository}/workflows/mobile-build/${LATEST_BUILD.branch}/app-release.apk.zip`
+const iosUrl = LATEST_BUILD.ios?.githubUrl ?? fallbackWorkflowUrl
 ---
 
 <Layout>
-  <Header />
-  <main id="top">
-    <Hero build={LATEST_BUILD} />
-    <Features />
-    <WatchAndCompanion />
-    <DownloadSection build={LATEST_BUILD} />
-  </main>
-  <Footer />
+  <div id="scroll-spacer">
+    <!-- Custom Cursor (Desktop Only) -->
+    <div id="custom-cursor" aria-hidden="true">
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="24" cy="24" r="22.75" stroke="white" stroke-width="2.5"></circle>
+        <path
+          d="M15 17.5L24 33L33 17.5H28.8L24 26.2L19.2 17.5H15Z"
+          fill="white"
+        ></path>
+      </svg>
+    </div>
+
+    <!-- Logo (Top Left) -->
+    <div id="logo" aria-label="VoocHealth">
+      <svg
+        width="100%"
+        height="auto"
+        viewBox="0 0 355 110"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <text
+          x="0"
+          y="88"
+          fill="white"
+          font-family="Inter Tight, sans-serif"
+          font-weight="500"
+          font-style="italic"
+          font-size="112"
+          letter-spacing="-6"
+        >
+          vooc
+        </text>
+        <g transform="translate(274, 8)">
+          <circle cx="32" cy="32" r="28" stroke="white" stroke-width="7"></circle>
+          <text
+            x="32"
+            y="43"
+            text-anchor="middle"
+            fill="white"
+            font-family="Inter Tight, sans-serif"
+            font-weight="500"
+            font-size="34"
+          >
+            R
+          </text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Caption (Below Logo, Left Side) -->
+    <p id="caption">
+      Dual-device fitness companion for iOS, Android, and HarmonyOS Watch. Move across the frame to
+      scrub wrist IMU rep telemetry and phone coaching; scroll through the live screen archive to
+      download the newest GitHub Actions build.
+    </p>
+
+    <!-- Header Navigation (Top Right) -->
+    <div id="header-nav">
+      <a
+        class="nav-text about-link"
+        href="https://github.com/caphefalumi/huawei-fitwear"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        GITHUB
+      </a>
+      <div class="nav-right">
+        <button type="button" class="nav-menu-btn" id="jump-download" aria-label="Scroll to download">
+          <svg width="30" height="30" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0 14H40M0 26H40" stroke="white" stroke-width="2.5"></path>
+          </svg>
+        </button>
+        <a
+          class="nav-text"
+          data-download="android-github"
+          href={androidUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          [ APK ]
+        </a>
+      </div>
+    </div>
+
+    <!-- Product Info (Bottom Right) -->
+    <div id="outro-info" data-outro-offset="166">
+      <div class="info-top">
+        <div class="circle-icon">
+          <svg width="30" height="30" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="18.75" stroke="white" stroke-width="2.5"></circle>
+          </svg>
+          <span id="circle-symbol">8</span>
+        </div>
+        <span class="collection-label">
+          VOOC HEALTH<br />"<span data-build-sha>{LATEST_BUILD.headSha}</span>"
+        </span>
+      </div>
+      <span class="price">v1.0</span>
+    </div>
+
+    <!-- Pill Download CTA Button (Bottom Right, Scales 0 -> 1 in Outro) -->
+    <a
+      id="outro-buy"
+      data-download="android-github"
+      href={androidUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Download latest Android APK from GitHub Actions"
+    >
+      <span>get</span>
+    </a>
+
+    <!-- Dual-Stage Hero Canvas -->
+    <div id="main-canvas">
+      <div id="stage-left" class="hero-stage-layer stage-watch" style="display: none;">
+        <div class="watch-dial">
+          <svg class="watch-ring" viewBox="0 0 200 200">
+            <circle class="watch-ring-track" cx="100" cy="100" r="90"></circle>
+            <circle
+              id="watch-ring-fill"
+              class="watch-ring-fill"
+              cx="100"
+              cy="100"
+              r="90"
+              stroke-dasharray="565.48"
+              stroke-dashoffset="565.48"
+            ></circle>
+          </svg>
+          <span class="watch-label">HUAWEI WATCH · IMU</span>
+          <strong class="watch-count" id="watch-rep-count">00</strong>
+          <span class="watch-meta" id="watch-telemetry">200 MS BLE · 118 BPM</span>
+        </div>
+      </div>
+
+      <div id="stage-right" class="hero-stage-layer stage-phone" style="display: flex;">
+        <div class="phone-showcase" id="phone-showcase">
+          <div class="phone-shell">
+            <img
+              id="hero-phone-screen"
+              src="/assets/screens/01-workout-plan.png"
+              alt="VoocHealth workout plan screen"
+              draggable="false"
+            />
+          </div>
+          <div class="pet-orb">
+            <img
+              id="hero-pet-img"
+              src="/assets/pet-legend.png"
+              alt="Voọc streak companion"
+              draggable="false"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- White Overlay -->
+    <div id="outro-overlay"></div>
+
+    <!-- Footer -->
+    <div id="outro-footer">
+      <span>VOOCHEALTH&reg; 2026</span>
+      <a
+        data-download="ios-github"
+        href={iosUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        IOS IPA ↗
+      </a>
+      <a
+        data-download="android-nightly"
+        href={androidNightly}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        DIRECT ZIP ↗
+      </a>
+      <a
+        data-build-run
+        href={LATEST_BUILD.runUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        RUN #{LATEST_BUILD.runId} ↗
+      </a>
+    </div>
+
+    <!-- Black Panel (Scattered Product Gallery) -->
+    <div id="black-panel">
+      <div class="wrap" id="panel-wrap"></div>
+    </div>
+  </div>
 </Layout>
 
 <script>
   const REPO = "caphefalumi/huawei-fitwear"
   const WORKFLOW = "mobile-build.yml"
   const BRANCH = "main"
-  const BASE = document.body.dataset.baseUrl ?? ""
 
-  const PET_STAGES: Record<string, { img: string; name: string; desc: string }> = {
-    baby: {
-      img: `${BASE}/assets/pet-baby.png`,
-      name: "Baby Voọc",
-      desc: "Day 1–6 · Just starting out and cheering every logged meal and set",
-    },
-    young: {
-      img: `${BASE}/assets/pet-young.png`,
-      name: "Young Voọc",
-      desc: "Day 7–13 · One full week of momentum unlocked",
-    },
-    grown: {
-      img: `${BASE}/assets/pet-grown.png`,
-      name: "Grown Voọc",
-      desc: "Day 14–29 · Steady routine and consistent recovery habits",
-    },
-    legend: {
-      img: `${BASE}/assets/pet-legend.png`,
-      name: "Legend Voọc",
-      desc: "30+ day streak · Crowned champion on your home widget",
-    },
+  const CARDS = [
+    "/assets/screens/01-workout-plan.png",
+    "/assets/screens/02-chest-exercises.png",
+    "/assets/screens/03-exercise-guide.png",
+    "/assets/screens/04-routine.png",
+    "/assets/screens/05-active-set.png",
+    "/assets/screens/06-rest-timer.png",
+    "/assets/screens/07-summary.png",
+    "/assets/screens/08-progress-weight.png",
+    "/assets/screens/09-progress-training.png",
+    "/assets/screens/10-adjusted-plan.png",
+  ]
+
+  const HERO_PHONE_FRAMES = [
+    "/assets/screens/01-workout-plan.png",
+    "/assets/screens/04-routine.png",
+    "/assets/screens/05-active-set.png",
+    "/assets/screens/08-progress-weight.png",
+    "/assets/screens/09-progress-training.png",
+  ]
+
+  const PET_FRAMES = [
+    "/assets/pet-baby.png",
+    "/assets/pet-young.png",
+    "/assets/pet-grown.png",
+    "/assets/pet-legend.png",
+  ]
+
+  function isMobile() {
+    return window.innerWidth < 640
+  }
+  function isTablet() {
+    return window.innerWidth >= 640 && window.innerWidth < 1024
+  }
+  function isTouch() {
+    return isMobile() || isTablet()
+  }
+  function getCols() {
+    if (window.innerWidth < 640) return 2
+    if (window.innerWidth < 1024) return 3
+    return 4
   }
 
-  function formatBytes(bytes?: number) {
-    if (!bytes || Number.isNaN(bytes)) return "Latest"
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  function buildLayout(count: number, cols: number): number[][] {
+    const rows: number[][] = []
+    let i = 0
+    let r = 0
+    while (i < count) {
+      const row = new Array<number>(cols).fill(-1)
+      const a = (r * 2 + (r % 2)) % cols
+      row[a] = i++
+      if (r % 3 === 0 && i < count) {
+        let b = (a + 2) % cols
+        if (b === a) b = (a + 1) % cols
+        row[b] = i++
+      }
+      rows.push(row)
+      r++
+    }
+    return rows
   }
 
-  function formatDate(iso?: string) {
-    if (!iso) return "Latest build"
-    const date = new Date(iso)
-    if (Number.isNaN(date.getTime())) return "Latest build"
-    return new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(date)
-  }
+  const wrap = document.getElementById("panel-wrap")!
+  const panel = document.getElementById("black-panel")!
+  const outroOverlay = document.getElementById("outro-overlay")!
+  const outroInfo = document.getElementById("outro-info")!
+  const outroBuy = document.getElementById("outro-buy")!
+  const outroFooter = document.getElementById("outro-footer")!
+  const spacer = document.getElementById("scroll-spacer")!
+  const mainCanvas = document.getElementById("main-canvas")!
+  const cursorEl = document.getElementById("custom-cursor")
+  const stageLeft = document.getElementById("stage-left")!
+  const stageRight = document.getElementById("stage-right")!
+  const watchRingFill = document.getElementById("watch-ring-fill")
+  const watchRepCount = document.getElementById("watch-rep-count")
+  const watchTelemetry = document.getElementById("watch-telemetry")
+  const heroPhoneScreen = document.getElementById("hero-phone-screen") as HTMLImageElement | null
+  const heroPetImg = document.getElementById("hero-pet-img") as HTMLImageElement | null
+  const phoneShowcase = document.getElementById("phone-showcase")
 
-  function setHref(selector: string, url?: string) {
-    if (!url) return
-    document.querySelectorAll(selector).forEach((el) => el.setAttribute("href", url))
-  }
-
-  function setText(selector: string, text?: string) {
-    if (!text) return
-    document.querySelectorAll(selector).forEach((el) => {
-      el.textContent = text
+  function renderGrid() {
+    const cols = getCols()
+    const layout = buildLayout(CARDS.length, cols)
+    wrap.innerHTML = ""
+    layout.forEach((row) => {
+      const rowDiv = document.createElement("div")
+      rowDiv.className = "grid-row"
+      row.forEach((idx, ci) => {
+        const cell = document.createElement("div")
+        cell.className = "grid-cell"
+        if (idx !== -1) {
+          const card = document.createElement("div")
+          card.className = "bp-card"
+          card.dataset.col = String(ci)
+          const img = document.createElement("img")
+          img.src = CARDS[idx]
+          img.alt = "VoocHealth app screen"
+          img.draggable = false
+          card.appendChild(img)
+          cell.appendChild(card)
+        }
+        rowDiv.appendChild(cell)
+      })
+      wrap.appendChild(rowDiv)
     })
   }
 
-  interface LiveArtifact {
-    artifactId: number
-    name: string
-    sizeBytes: number
-    githubUrl: string
-    nightlyUrl: string
+  renderGrid()
+  mainCanvas.style.opacity = "1"
+
+  // Jump button in header nav scrolls smoothly to the outro download CTA
+  document.getElementById("jump-download")?.addEventListener("click", () => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })
+  })
+
+  // Circle symbol randomizer on scroll (throttled 80ms)
+  const symbols = ["8", "♡", "↑", "%", "/"]
+  let lastSymbolTime = 0
+  window.addEventListener(
+    "scroll",
+    () => {
+      const now = Date.now()
+      if (now - lastSymbolTime < 80) return
+      lastSymbolTime = now
+      const el = document.getElementById("circle-symbol")
+      if (el) el.textContent = symbols[Math.floor(Math.random() * symbols.length)]
+    },
+    { passive: true },
+  )
+
+  // Cursor tracking
+  let targetX = window.innerWidth / 2
+  let activeSide: "left" | "right" = "right"
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+  window.addEventListener("mousemove", (e) => {
+    targetX = e.clientX
+    if (cursorEl) {
+      cursorEl.style.left = `${e.clientX}px`
+      cursorEl.style.top = `${e.clientY}px`
+    }
+  })
+
+  // Mobile/Tablet auto-alternate between watch & phone stages
+  let touchStart = performance.now()
+  function updateHeroStage(progress: number, side: "left" | "right") {
+    const p = Math.max(0, Math.min(1, progress))
+    if (side === "left") {
+      stageLeft.style.display = "flex"
+      stageRight.style.display = "none"
+      const reps = Math.round(p * 12)
+      const bpm = 114 + Math.round(p * 38)
+      const circumference = 565.48
+      if (watchRingFill) {
+        watchRingFill.setAttribute("stroke-dashoffset", String(circumference * (1 - p)))
+      }
+      if (watchRepCount) watchRepCount.textContent = String(reps).padStart(2, "0")
+      if (watchTelemetry) watchTelemetry.textContent = `200 MS BLE · ${bpm} BPM`
+    } else {
+      stageRight.style.display = "flex"
+      stageLeft.style.display = "none"
+      const screenIdx = Math.min(
+        HERO_PHONE_FRAMES.length - 1,
+        Math.floor(p * HERO_PHONE_FRAMES.length),
+      )
+      const petIdx = Math.min(PET_FRAMES.length - 1, Math.floor(p * PET_FRAMES.length))
+      if (heroPhoneScreen && !heroPhoneScreen.src.endsWith(HERO_PHONE_FRAMES[screenIdx])) {
+        heroPhoneScreen.src = HERO_PHONE_FRAMES[screenIdx]
+      }
+      if (heroPetImg && !heroPetImg.src.endsWith(PET_FRAMES[petIdx])) {
+        heroPetImg.src = PET_FRAMES[petIdx]
+      }
+      if (phoneShowcase) {
+        const tilt = (p - 0.5) * 6
+        phoneShowcase.style.transform = `translate3d(0, ${Math.round((0.5 - p) * 14)}px, 0) rotate(${tilt.toFixed(2)}deg)`
+      }
+    }
   }
 
-  interface LiveBuild {
-    runId: number
-    runUrl: string
-    createdAt: string
-    headSha: string
-    android: LiveArtifact | null
-    ios: LiveArtifact | null
+  // Measurement & RAF scroll loop
+  let vh = window.innerHeight
+  let maxScroll = 0
+  let naturalTops: number[] = []
+  let naturalHeights: number[] = []
+  let items: HTMLElement[] = []
+  let cols = getCols()
+  let initialized = false
+
+  function measure() {
+    vh = window.innerHeight
+    cols = getCols()
+    outroInfo.dataset.outroOffset = isMobile() ? "132" : "166"
+
+    items = Array.from(panel.querySelectorAll<HTMLElement>(".bp-card"))
+    naturalTops = items.map((el) => {
+      let top = 0
+      let node: HTMLElement | null = el
+      while (node && node !== wrap) {
+        top += node.offsetTop
+        node = node.offsetParent as HTMLElement | null
+      }
+      return top
+    })
+    naturalHeights = items.map((el) => el.offsetHeight)
+
+    maxScroll = Math.max(0, wrap.scrollHeight - vh)
+    spacer.style.height = `${vh + maxScroll + 2 * vh}px`
+
+    items.forEach((el) => {
+      const ci = Number(el.dataset.col || 0)
+      el.style.transformOrigin = ci < cols / 2 ? "right bottom" : "left bottom"
+    })
+
+    initialized = true
+    lastSy = -1
   }
 
-  function applyBuild(meta: LiveBuild) {
-    if (meta.android?.githubUrl) {
-      setHref('[data-download="android-primary"]', meta.android.githubUrl)
-      setHref('[data-download="android-github"]', meta.android.githubUrl)
-    }
-    if (meta.android?.nightlyUrl) {
-      setHref('[data-download="android-nightly"]', meta.android.nightlyUrl)
-    }
-    if (meta.android?.sizeBytes) {
-      setText("[data-android-size]", formatBytes(meta.android.sizeBytes))
-    }
+  window.setTimeout(measure, 100)
+  window.addEventListener("resize", () => {
+    renderGrid()
+    window.setTimeout(measure, 50)
+  })
 
-    if (meta.ios?.githubUrl) {
-      setHref('[data-download="ios-primary"]', meta.ios.githubUrl)
-      setHref('[data-download="ios-github"]', meta.ios.githubUrl)
-    }
-    if (meta.ios?.nightlyUrl) {
-      setHref('[data-download="ios-nightly"]', meta.ios.nightlyUrl)
-    }
-    if (meta.ios?.sizeBytes) {
-      setText("[data-ios-size]", formatBytes(meta.ios.sizeBytes))
-    }
-
-    if (meta.runUrl) {
-      setHref("[data-build-run]", meta.runUrl)
-      setHref("[data-build-run-footer]", meta.runUrl)
-    }
-    if (meta.headSha) {
-      setText("[data-build-sha]", meta.headSha.slice(0, 7))
-    }
-    if (meta.createdAt) {
-      const formatted = formatDate(meta.createdAt)
-      setText("[data-build-date]", `Built ${formatted}`)
-      setText("[data-build-timestamp]", formatted)
-    }
-    if (meta.runId) {
-      setText("[data-build-status]", `Run #${meta.runId}`)
-    }
+  function scaleCards(panelOffset: number, phase2: number) {
+    items.forEach((el, i) => {
+      const top = naturalTops[i] - phase2 + panelOffset
+      const bottom = top + naturalHeights[i]
+      if (bottom <= 0 || top >= vh) {
+        el.style.transform = "scale(0)"
+        return
+      }
+      const enter = Math.min(1, Math.max(0, (vh - top) / (vh * 0.6)))
+      const exit = Math.min(1, Math.max(0, bottom / (vh * 0.4)))
+      el.style.transform = `scale(${Math.min(enter, exit)})`
+    })
   }
 
-  async function fetchLiveBuild(): Promise<LiveBuild | null> {
+  let lastSy = -1
+  let inPhase2 = false
+
+  function tick(now: number) {
+    if (!initialized) {
+      requestAnimationFrame(tick)
+      return
+    }
+
+    const sy = window.scrollY
+
+    // Hero kinetic scrub
+    if (sy < vh) {
+      if (isTouch()) {
+        if (!reducedMotion) {
+          const cycle = ((now - touchStart) % 7000) / 7000
+          if (cycle < 0.5) {
+            updateHeroStage(cycle * 2, "left")
+          } else {
+            updateHeroStage((cycle - 0.5) * 2, "right")
+          }
+        }
+      } else {
+        const width = window.innerWidth || 1000
+        const centerX = width / 2
+        const currentX = Math.max(0, Math.min(width, targetX))
+        const deadZonePx = Math.max(30, width * 0.05)
+        const dist = currentX - centerX
+        const absDist = Math.abs(dist)
+
+        if (absDist > deadZonePx) {
+          activeSide = dist < 0 ? "left" : "right"
+        }
+
+        if (activeSide === "left") {
+          const progress =
+            absDist <= deadZonePx
+              ? 0
+              : (centerX - deadZonePx - currentX) / Math.max(1, centerX - deadZonePx)
+          updateHeroStage(progress, "left")
+        } else {
+          const progress =
+            absDist <= deadZonePx
+              ? 0
+              : (currentX - (centerX + deadZonePx)) / Math.max(1, width - centerX - deadZonePx)
+          updateHeroStage(progress, "right")
+        }
+      }
+    }
+
+    if (sy === lastSy) {
+      requestAnimationFrame(tick)
+      return
+    }
+    lastSy = sy
+
+    mainCanvas.style.visibility = sy >= vh ? "hidden" : "visible"
+
+    // Phase 1: panel slides up
+    if (sy < vh) {
+      const panelY = vh - sy
+      panel.style.transform = `translateY(${panelY}px)`
+
+      if (inPhase2) {
+        inPhase2 = false
+        wrap.style.transform = "translateY(0px)"
+        outroOverlay.style.opacity = "0"
+        outroInfo.style.transform = "translateY(0px)"
+        outroBuy.style.transform = "scale(0)"
+        outroBuy.style.pointerEvents = "none"
+        outroFooter.style.opacity = "0"
+        outroFooter.style.pointerEvents = "none"
+      }
+      scaleCards(panelY, 0)
+      requestAnimationFrame(tick)
+      return
+    }
+
+    // Phase 2: panel fixed, content scrolls
+    panel.style.transform = "translateY(0px)"
+    inPhase2 = true
+    const phase2 = Math.min(sy - vh, maxScroll)
+    wrap.style.transform = `translateY(${-phase2}px)`
+
+    // Outro
+    const outroProgress = Math.min(1, Math.max(0, (sy - vh - maxScroll) / Math.max(1, vh - 100)))
+    outroOverlay.style.opacity = String(outroProgress)
+    const outroOffset = Number(outroInfo.dataset.outroOffset || 166)
+    outroInfo.style.transform = `translateY(${-outroProgress * outroOffset}px)`
+    outroBuy.style.transform = `scale(${outroProgress})`
+    outroBuy.style.pointerEvents = outroProgress > 0.35 ? "auto" : "none"
+    outroFooter.style.opacity = String(outroProgress)
+    outroFooter.style.pointerEvents = outroProgress > 0.35 ? "auto" : "none"
+
+    scaleCards(0, phase2)
+    requestAnimationFrame(tick)
+  }
+
+  requestAnimationFrame(tick)
+
+  // Refresh download links live from newest successful GitHub Actions Mobile Build run
+  async function refreshLatestBuild() {
     const runsUrl = `https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/runs?branch=${BRANCH}&status=success&per_page=1`
-    const runsRes = await fetch(runsUrl, {
-      headers: { Accept: "application/vnd.github+json" },
-    })
-    if (!runsRes.ok) return null
-    const runsData = await runsRes.json()
-    const run = runsData.workflow_runs?.[0]
-    if (!run) return null
+    const runsRes = await fetch(runsUrl, { headers: { Accept: "application/vnd.github+json" } })
+    if (!runsRes.ok) return
+    const run = (await runsRes.json()).workflow_runs?.[0]
+    if (!run) return
 
     const artifactsRes = await fetch(run.artifacts_url, {
       headers: { Accept: "application/vnd.github+json" },
     })
-    if (!artifactsRes.ok) return null
-    const artifactsData = await artifactsRes.json()
-    const artifacts = (artifactsData.artifacts ?? []).filter(
-      (item: { expired?: boolean }) => !item.expired,
+    if (!artifactsRes.ok) return
+    const artifacts = ((await artifactsRes.json()).artifacts ?? []).filter(
+      (a: { expired?: boolean }) => !a.expired,
     )
+    const android = artifacts.find((a: { name: string }) => a.name === "app-release.apk")
+    const ios = artifacts.find((a: { name: string }) => a.name === "app-release.ipa")
 
-    const pick = (name: string): LiveArtifact | null => {
-      const found = artifacts.find((item: { name: string }) => item.name === name)
-      if (!found) return null
-      return {
-        artifactId: found.id,
-        name: found.name,
-        sizeBytes: found.size_in_bytes,
-        githubUrl: `https://github.com/${REPO}/actions/runs/${run.id}/artifacts/${found.id}`,
-        nightlyUrl: `https://nightly.link/${REPO}/workflows/mobile-build/${BRANCH}/${name}.zip`,
-      }
+    if (android) {
+      const url = `https://github.com/${REPO}/actions/runs/${run.id}/artifacts/${android.id}`
+      document
+        .querySelectorAll('[data-download="android-github"]')
+        .forEach((el) => el.setAttribute("href", url))
     }
-
-    return {
-      runId: run.id,
-      runUrl: run.html_url,
-      createdAt: run.created_at,
-      headSha: run.head_sha,
-      android: pick("app-release.apk"),
-      ios: pick("app-release.ipa"),
+    if (ios) {
+      const url = `https://github.com/${REPO}/actions/runs/${run.id}/artifacts/${ios.id}`
+      document
+        .querySelectorAll('[data-download="ios-github"]')
+        .forEach((el) => el.setAttribute("href", url))
     }
-  }
-
-  function initWatchDemo() {
-    const button = document.querySelector("[data-add-rep]")
-    const watchReps = document.querySelector("[data-watch-reps]")
-    const phoneReps = document.querySelector("[data-phone-reps]")
-    const progress = document.querySelector<HTMLElement>("[data-phone-progress]")
-    const badge = document.querySelector("[data-sync-badge]")
-    const hr = document.querySelector("[data-hr-value]")
-    if (!button || !watchReps || !phoneReps || !progress || !badge || !hr) return
-
-    let reps = 10
-    const target = 12
-    let pulseTimer: number | undefined
-
-    button.addEventListener("click", () => {
-      reps = reps >= target ? 1 : reps + 1
-      watchReps.textContent = String(reps)
-      phoneReps.textContent = `${reps} / ${target} reps`
-      progress.style.width = `${Math.round((reps / target) * 100)}%`
-      hr.textContent = String(134 + (reps % 9))
-
-      const latency = 178 + ((reps * 13) % 34)
-      badge.textContent = `BLE · ${latency} ms`
-      badge.classList.add("is-pulsing")
-      if (pulseTimer) window.clearTimeout(pulseTimer)
-      pulseTimer = window.setTimeout(() => badge.classList.remove("is-pulsing"), 280)
-    })
-  }
-
-  function initPetSwitcher() {
-    const tabs = document.querySelectorAll<HTMLButtonElement>("[data-pet-stage]")
-    const img = document.querySelector<HTMLImageElement>("[data-pet-img]")
-    const name = document.querySelector("[data-pet-name]")
-    const desc = document.querySelector("[data-pet-desc]")
-    if (!tabs.length || !img || !name || !desc) return
-
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => {
-        const stage = tab.dataset.petStage ?? ""
-        const data = PET_STAGES[stage]
-        if (!data) return
-
-        tabs.forEach((btn) => {
-          const active = btn === tab
-          btn.classList.toggle("is-active", active)
-          btn.setAttribute("aria-selected", String(active))
-        })
-
-        img.classList.add("is-switching")
-        window.setTimeout(() => {
-          img.setAttribute("src", data.img)
-          img.setAttribute("alt", data.name)
-          name.textContent = data.name
-          desc.textContent = data.desc
-          img.classList.remove("is-switching")
-        }, 120)
+    if (run.head_sha) {
+      document
+        .querySelectorAll("[data-build-sha]")
+        .forEach((el) => (el.textContent = run.head_sha.slice(0, 7)))
+    }
+    if (run.html_url) {
+      document.querySelectorAll("[data-build-run]").forEach((el) => {
+        el.setAttribute("href", run.html_url)
+        el.textContent = `RUN #${run.id} ↗`
       })
-    })
-  }
-
-  function initReveal() {
-    const nodes = document.querySelectorAll(".reveal")
-    if (!("IntersectionObserver" in window)) {
-      nodes.forEach((el) => el.classList.add("is-visible"))
-      return
     }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible")
-            observer.unobserve(entry.target)
-          }
-        })
-      },
-      { threshold: 0.12 },
-    )
-
-    nodes.forEach((el) => observer.observe(el))
   }
 
-  initWatchDemo()
-  initPetSwitcher()
-  initReveal()
-  fetchLiveBuild()
-    .then((live) => {
-      if (live) applyBuild(live)
-    })
-    .catch(() => {})
+  refreshLatestBuild().catch(() => {})
 </script>
