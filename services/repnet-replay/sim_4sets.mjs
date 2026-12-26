@@ -102,7 +102,9 @@ async function runCounter(rows, profile = { minAcc: 0.4, minGyr: 0.1 }) {
   }
 }
 
-console.log("=== PART A: Physics-Synthesized Single-Arm Curl (Exact 6-DOF Kinematics, Base Profile) ===")
+console.log(
+  "=== PART A: Physics-Synthesized Single-Arm Curl (Exact 6-DOF Kinematics, Base Profile) ===",
+)
 console.log("Set               | True | Model (ref / real) | Screen | MaxGate")
 console.log("------------------|------|--------------------|--------|--------")
 for (const [label, reps, periodSec] of [
@@ -120,7 +122,9 @@ for (const [label, reps, periodSec] of [
   )
 }
 
-console.log("\n=== PART B: Real Human MM-Fit Sets (w00/w05, Held-Out) Sliced to 10 vs 7 Reps, Gravity-Preserved to ~5 s/rep ===")
+console.log(
+  "\n=== PART B: Real Human MM-Fit Sets (w00/w05, Held-Out) Sliced to 10 vs 7 Reps, Gravity-Preserved to ~5 s/rep ===",
+)
 const segDir = "data/segments"
 const w00 = JSON.parse(fs.readFileSync(`${segDir}/w00.json`))
 
@@ -133,7 +137,9 @@ async function runRealExercise(exName, targetProfile) {
   const basePeriod = setDurSec / g.reps
   const fSlow = 5.0 / basePeriod // exact factor to reach 5.0 s/rep
 
-  console.log(`\nExercise: ${exName} (source: ${g.file}, natural pace ${basePeriod.toFixed(2)} s/rep, fSlow=${fSlow.toFixed(2)}x)`)
+  console.log(
+    `\nExercise: ${exName} (source: ${g.file}, natural pace ${basePeriod.toFixed(2)} s/rep, fSlow=${fSlow.toFixed(2)}x)`,
+  )
   console.log("Set               | True | Model (ref / real) | Screen | MaxGate")
   console.log("------------------|------|--------------------|--------|--------")
   for (const [label, fracReps, f] of [

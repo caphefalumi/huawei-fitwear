@@ -56,7 +56,10 @@ export function estimateGravity(rows) {
   gz /= initN
   const initNorm = Math.hypot(gx, gy, gz)
   const gMag = initNorm > 8.0 && initNorm < 11.5 ? initNorm : 9.81
-  let g = initNorm > 1e-6 ? [(gx / initNorm) * gMag, (gy / initNorm) * gMag, (gz / initNorm) * gMag] : [0, 0, gMag]
+  let g =
+    initNorm > 1e-6
+      ? [(gx / initNorm) * gMag, (gy / initNorm) * gMag, (gz / initNorm) * gMag]
+      : [0, 0, gMag]
 
   const gravity = new Array(rows.length)
   gravity[0] = g
