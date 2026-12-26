@@ -1,7 +1,7 @@
 # Watch rep counting
 
 During a set of reps, the watch counts them with IMU-RepNet, a model trained on wrist
-IMU data (checkpoint `repnet-seed43` of the `imu-repnet-v1` bundle). Timed sets, rest,
+IMU data (checkpoint `repnet-seed43` of the [`imu-repnet-v1` bundle](https://github.com/caphefalumi/imu-repnet), which contains the PyTorch training code, 3-seed TSM and synthetic-data ablations, 13-method streaming benchmarks, and ONNX export). Timed sets, rest,
 pauses, the form screen and exercises whose reps the wrist cannot see do not count. Code:
 `apps/watch/entry/src/main/ets/features/reps/`.
 
@@ -210,6 +210,28 @@ and resuming within 10 s fix most of both. Test and unseen workouts:
   0.5 brought that back to 6.7% at no cost to sets.
 - One or two arm movements, through the real model, still count 0: the evidence stays
   under 2.5 reps.
+
+### Gravity-preserving slow-tempo replay and constant baseline (2026-12-26)
+
+The earlier `slow()` helper subtracted a single set-wide mean accelerometer vector before scaling the remainder by `1/f^2`, which shrunk rotating gravity during forearm curls, raises, and rows. `services/repnet-replay/slow.mjs` replaces it with a 6-DOF complementary filter (Rodrigues gyro integration plus gentle accelerometer drift correction, verified by `slow.test.mjs`) that keeps rotating gravity at constant magnitude while scaling only linear acceleration by `1/f^2` and gyro by `1/f`.
+
+Re-running the shipped `RepCounter.ets` and `imu_repnet.onnx` across all 8 held-out `test+unseen` MM-Fit workouts (`w00, w05, w09, w10, w11, w12, w13, w20`, `n = 458` set segments, both wrists) via `replay.mjs` and `report.py`:
+
+| Measure (`test+unseen`, `n = 458`) | MAE (shown) | Exact | Within ±1 | Raw `refMAE` |
+|---|---:|---:|---:|---:|
+| Baseline: always guess 10 | 0.544 | 82.5% | 90.4% | n/a |
+| Baseline: always guess 10 (5 for halved curls) | 0.094 | 90.8% | 99.6% | n/a |
+| `pace` (1.0x) | 0.199 | 80.6% | 99.6% | 0.563 |
+| `slow` (1.5x, gravity-preserved) | 0.500 | 70.3% | 93.0% | 0.721 |
+| `slow2x` (2.0x, gravity-preserved) | 1.825 | 48.0% | 68.3% | 1.288 |
+
+Because MM-Fit sets cluster tightly around 10 reps, constant-10 final counts are weakly discriminative; non-10 set accuracy, mid-set running counts, and unsegmented session benchmarks are documented in [`imu-repnet`](https://github.com/caphefalumi/imu-repnet/blob/main/reproduce/results/stream-v1/report.md) (`followup.md`: MAE 0.139 vs. 1.000 on non-10 sets; 0.187 vs. 4.976 at 50% mid-set).
+
+With gravity preserved at 2x slow tempo (`slow2x`), per-exercise error splits cleanly by biomechanics:
+- **High wrist rotation (gravity-dominated):** `tricep_extensions` (0.02 MAE, 98% exact), `lateral_shoulder_raises` (0.14 MAE, 90% exact), `jumping_jacks` (0.26 MAE, 74% exact) survive 2x slow tempo cleanly.
+- **Translational / low rotation:** `lunges` (7.46 MAE, 0% exact), `dumbbell_shoulder_press` (4.07 MAE, 0% exact), `squats` (1.77 MAE, 42% exact), and `bicep_curls` (2.11 MAE, 23% exact) still degrade because linear dynamic acceleration shrinks genuinely as `1/f^2` toward the motion floor while slow rep periods stretch toward the model's window limit.
+
+`sim_4sets.mjs` additionally simulates 10-rep and 7-rep normal vs. 5.0 s/rep sets offline, confirming that pure rotational curls count 10/10 and 7/7 accurately at 5 s/rep, while `tricep_extensions` and `squats` at 5 s/rep show `referenceCount` reaching 10 while the 2 s `RepProfiles` motion floor trims displayed `finalCount` to 8, and `dumbbell_shoulder_press` drops in both layers (model 5, screen 1). Live physical watch recordings are still needed to validate these replay predictions on hardware.
 
 ### Logs from a real watch
 

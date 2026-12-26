@@ -1,6 +1,6 @@
-// Replays MM-Fit sets through the shipped counter, at its pace, 1.5x slower and with the gate
-// signal scaled to 70%. Each set is followed by its rest (up to 30 s after the set's start).
-// Done is tapped 2 s after the labelled end, as in docs/watch/rep-counting.md.
+// Replays MM-Fit sets through the shipped counter, at its pace, 1.5x slower, 2x slower, and with
+// the gate signal scaled to 70%. Each set is followed by its rest (up to 30 s after the set's
+// start). Done is tapped 2 s after the labelled end, as in docs/watch/rep-counting.md.
 //
 // usage: IMU_REPNET_ONNX=<imu_repnet.onnx> bun replay.mjs <segments_dir> <workout numbers...>
 // e.g.   bun replay.mjs data/segments 0 1 2
@@ -10,6 +10,7 @@ import fs from "fs"
 import ort from "onnxruntime-node"
 
 import { loadCounter, loadModel } from "./counter.mjs"
+import { slow } from "./slow.mjs"
 
 const [dir, ...workouts] = process.argv.slice(2)
 const RepCounter = await loadCounter()
@@ -17,24 +18,9 @@ const model = await loadModel(ort)
 const SCENARIOS = [
   ["pace", 1, 1],
   ["slow", 1.5, 1],
+  ["slow2x", 2, 1],
   ["weak", 1, 0.7],
 ]
-
-/** Resamples rows by factor f (rows get longer), scaling the mean-removed acc by 1/f². */
-function slow(rows, f) {
-  const n = Math.floor((rows.length - 1) * f)
-  const mean = [0, 0, 0]
-  for (const r of rows) for (let k = 0; k < 3; k++) mean[k] += r[k] / rows.length
-  return Array.from({ length: n }, (_, i) => {
-    const x = i / f
-    const j = Math.floor(x)
-    const a = x - j
-    return rows[j].map((v, k) => {
-      const y = v + (rows[j + 1][k] - v) * a
-      return k < 3 ? mean[k] + (y - mean[k]) / (f * f) : y / f
-    })
-  })
-}
 
 for (const w of workouts) {
   const name = "w" + String(w).padStart(2, "0")
@@ -62,6 +48,8 @@ for (const w of workouts) {
       }
       const counter = new RepCounter(scaled, { minAcc: g.p[0], minGyr: g.p[1] })
       let done = null
+      let refDone = null
+      let refReal = null
       let jumps = 0
       let last = 0
       for (let i = 0; i + 50 <= rows.length; i += 50) {
@@ -73,6 +61,8 @@ for (const w of workouts) {
         }
         if (done === null && (i + 50 >= doneAt || i + 100 > rows.length)) {
           done = counter.finalCount()
+          refDone = counter.referenceCount
+          refReal = Number(counter.realCount().toFixed(3))
         }
       }
       out.push({
@@ -80,6 +70,8 @@ for (const w of workouts) {
         ex: g.ex,
         reps: g.reps,
         done,
+        refDone,
+        refReal,
         jumps,
         extra: counter.finalCount() - done,
       })
