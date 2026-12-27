@@ -103,8 +103,9 @@ The phone's workout screen shows that count for the same session and set:
 
 - A set starts at 0 on the watch. Unless the watch counts from the wrist, the phone keeps
   the target it filled in until the watch's count changes.
-- Once a count is changed on the phone, the watch no longer overwrites it. The phone
-  offers **Use watch count** instead.
+- A count changed on the phone corrects the watch's, and the reps the wrist counts after it
+  add to the corrected number on both. The phone offers the wrist's own count as **Use wrist
+  count** when it differs.
 - **Done set** on the phone records the count it shows. Done set on the watch records
   `finalCount()`, as above.
 - The count is dropped when the link drops, so a stale count never stays on screen.

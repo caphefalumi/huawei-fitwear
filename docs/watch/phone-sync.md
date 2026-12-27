@@ -159,11 +159,13 @@ The watch counts reps from the wrist with IMU-RepNet, which can miscount, so a t
 more than the model:
 
 - Until the count is edited by hand, it follows what the wrist counts.
-- A hand edit on either device (−/+ on the watch or the phone) is the count
-  Done set records, on both devices. The wrist's count no longer moves it, and both apps show
-  the wrist's count beside it: the watch as `auto 9` under the count, the phone as
-  "Use wrist count - 9". Tapping that on the phone goes back to the wrist's count, which then
-  follows each counted rep again.
+- A hand edit on either device (−/+ on the watch or the phone) corrects the count, and the
+  reps the wrist counts after it add to the corrected number. Done set records that number on
+  both devices. When it differs from the wrist's own count, the phone offers that count as
+  "Use wrist count - 9"; tapping it goes back to the wrist's count.
+- This needs the link. An edit made on the phone while the link is down reaches the watch only
+  with the finished set, which does not say which reps the edit covers, so the reps after it
+  are not added (see [Merging a workout](#merging-a-workout) and test 20).
 - The latest edit wins, wherever it was made. Each edit raises `edits` above every edit its app
   has seen, and an app takes the other's count only when it carries more edits. The watch wins
   a tie, and the phone takes whatever the watch sends once it has seen the phone's edits, so
@@ -303,7 +305,7 @@ got the MTU event.
 | 2  | Start one on the watch, with the phone app open.                   | The phone opens the session screen within 1 s.                      |
 | 3  | Finish sets on each device in turn.                                | Both show the same sets and position; no set is lost.               |
 | 4  | Count reps on the watch during a set.                              | The phone's count follows within about 1 s.                         |
-| 5  | During a set, change the count on the phone, keep moving, then tap Done set on the watch. Then change it on the watch and tap Done set on the phone. | Each edit shows on the other device within 1 s and the wrist does not move it; the wrist's count shows beside it; the set is logged with the edited count. |
+| 5  | During a set, change the count on the phone, keep moving, then tap Done set on the watch. Then change it on the watch and tap Done set on the phone. | Each edit shows on the other device within 1 s, and reps counted after it add to it on both; the set is logged with that number. |
 | 6  | Add, edit and delete a meal on the phone.                          | The watch's calories and macro bars match within 2 s (a delete waits for its 5 s undo). |
 | 7  | Log a meal from **Log meal** on the watch, then wait 10 s.         | It appears on the phone once, and the watch's total counts it once. |
 | 8  | Walk out of range for more than 2 minutes, then come back.         | It reconnects by itself within about 10 s, and changes made meanwhile sync. |

@@ -649,7 +649,7 @@ function ActiveSession({
   const watchCount = liveHere && countedSet === setKey ? liveHere : null
   /** The count here comes from the watch: no hand edit made here is waiting for it. */
   const followingWatch = watchCount !== null && (watchCount.edits >= own.edits || !own.manual)
-  /** Edited by hand here, so the watch's count no longer moves the one shown. */
+  /** The latest hand edit was made here, not on the watch. */
   const editedHere = own.manual && !own.watch
   const offeredCount =
     watchCount && own.manual && watchCount.counted !== draft ? watchCount.counted : null
