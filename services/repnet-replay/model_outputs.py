@@ -61,9 +61,9 @@ def replay(job):
     f = 1.0 if pace is None else pace / own
     if f < 1:
         return None
-    end = round((s["end"] - s["start"]) * f)
+    begin, end = (round((s[k] - s["start"]) * f) for k in ("begin", "end"))
     rows = slow(raw[s["start"] : min(s["end"] + 700, s["rest"], len(raw))], f)[: end + 550]
-    return dict(entry, kind="set", reps=s["reps"], end=end), *outputs(rows)
+    return dict(entry, kind="set", reps=s["reps"], begin=begin, end=end), *outputs(rows)
 
 
 def rests(segments):
