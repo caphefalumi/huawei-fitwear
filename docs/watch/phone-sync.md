@@ -268,6 +268,22 @@ Before the other device moves the workout past the set under way, the watch logs
 counted there, and the phone logs a count edited by hand there. A phone edit of a set the watch
 has already finished corrects the watch's log, unless that set was set by hand on the watch.
 
+Both devices always end on the same count, but it is not always the right one. If the wearer
+corrects the count on the phone while the link is down and then goes on, the correction wins and
+the reps after it are lost, because a finished set does not say which reps an edit covers.
+`bun scripts/merge-cases.ts` tries every case of one set of 10 reps in which the wearer types the
+true count after any rep and the watch misses up to two reps:
+
+| The watch missed | Cases | Right with the app's rule | Right if the latest entry won | Right if an edit covered only the reps before it |
+| ---------------- | ----- | ------------------------- | ----------------------------- | ------------------------------------------------ |
+| None             | 10    | 1                         | 10                            | 10                                               |
+| One rep          | 100   | 10                        | 0                             | 55                                               |
+| Two reps         | 450   | 45                        | 0                             | 165                                              |
+
+The app's rule is right only when the edit comes after the last rep, one position in ten. Each case
+counts once here, so the table does not say how often this happens. It has not been seen on real
+devices.
+
 While the link is down during a workout, the phone's set screen asks the wearer to check the count
 before Done set.
 
