@@ -340,6 +340,33 @@ What it costs:
 These are slowed recordings. People who really move slowly may also change the movement,
 pause or tremble, so this still has to be tried on a watch.
 
+### When to trust a count: a second counter (2026-12-27)
+
+None of the rules above notices when the model itself counts wrong: at 6 s a rep, the gate opened
+in all 57 recordings that `repnet-slow` gets wrong. `services/repnet-replay/two_counters.py`
+compares the model with a simple counter that finds how often the signal repeats itself
+(autocorrelation). It is told where the set begins and ends. This is a study and not part of the
+app.
+
+| 414 recordings, no curls | Own pace | 3 s | 4 s | 5 s | 6 s |
+|---|---|---|---|---|---|
+| Simple counter, off by more than one | 8.2% | 6.0% | 8.0% | 8.0% | 9.2% |
+| `repnet-seed43`, off by more than one | 0.7% | 1.3% | 9.7% | 24.6% | 59.7% |
+| Both within one rep of each other | 92.0% | 92.1% | 83.3% | 74.9% | 42.8% |
+| Of those, off by more than one | 0.0% | 0.0% | 0.3% | 5.2% | 9.6% |
+| As many sets by the model's own confidence | 0.5% | 0.6% | 5.5% | 6.8% | 66.1% |
+| `repnet-slow`, off by more than one | 0.7% | 1.6% | 4.1% | 8.7% | 13.8% |
+| Both within one rep of each other | 92.0% | 92.1% | 87.9% | 85.0% | 84.1% |
+| Of those, off by more than one | 0.0% | 0.0% | 0.3% | 0.6% | 3.4% |
+| As many sets by the model's own confidence | 0.5% | 1.4% | 3.6% | 4.8% | 5.7% |
+
+- Showing a count only when both agree catches most wrong counts, and it needs no knowledge of
+  the exercise. The model's own confidence is a poorer guide, above all for a model that has
+  never seen slow reps.
+- The simple counter cannot replace the model. At normal pace it is wrong more often, mostly in
+  lunges, where it takes two steps for one rep.
+- Both read the same wrist. If the wrist does not move, as on a leg press, neither can tell.
+
 ### Logs from a real watch
 
 Debug builds log what is needed to replay a set offline
@@ -366,7 +393,8 @@ bundle's.
   model/imu_repnet.onnx <out> <workouts...>` saves the model's outputs for sets at five paces
   and for rests, about 10 minutes for the eight test and unseen workouts on a laptop. Then
   `bun replay_rules.mjs <out> --exercises` replays `RepCounter.ets` on them in seconds, so a
-  rule can be changed and tried again at once; `--gate 0` keeps the gate shut. Choose on
+  rule can be changed and tried again at once; `--gate 0` keeps the gate shut.
+  `python two_counters.py <out>` compares the model with the simple counter. Choose on
   workouts 1–4, 6–8 and 14–19, and report on 0, 5, 9–13 and 20.
 - **A set from the watch:** `hdc shell "hilog -x -T RepTrace" > hilog.txt`, then
   `bun replay_trace.mjs hilog.txt`. It prints the shown count over time, and the
