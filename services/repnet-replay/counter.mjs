@@ -19,10 +19,9 @@ export async function loadCounter() {
   return (await import(pathToFileURL(path.join(build, "RepCounter.ts")).href)).RepCounter
 }
 
-/** The shipped model, on ONNX Runtime. Set IMU_REPNET_ONNX to the bundle's imu_repnet.onnx. */
+/** The shipped model, on ONNX Runtime. IMU_REPNET_ONNX replaces it with another ONNX file. */
 export async function loadModel(ort) {
-  const file = process.env.IMU_REPNET_ONNX
-  if (!file) throw new Error("set IMU_REPNET_ONNX to imu_repnet.onnx")
+  const file = process.env.IMU_REPNET_ONNX ?? path.join(here, "model/imu_repnet.onnx")
   const session = await ort.InferenceSession.create(file, {
     intraOpNumThreads: 1,
     interOpNumThreads: 1,
