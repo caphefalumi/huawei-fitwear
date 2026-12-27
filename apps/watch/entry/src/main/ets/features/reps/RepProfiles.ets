@@ -5,8 +5,9 @@
  */
 
 /**
- * The least wrist motion a rep makes: the pooled std, over 2 s, of the accelerometer's or the
- * gyroscope's three axes. A 0.1 s step adds reps only if either reaches its threshold.
+ * The least wrist motion a rep of up to 2 s makes: the pooled std, over 2 s, of the
+ * accelerometer's or the gyroscope's three axes. A 0.1 s step adds reps only if either reaches
+ * its threshold, which RepCounter lowers for slower reps.
  */
 export interface RepProfile {
   minAcc: number;

@@ -1,0 +1,94 @@
+{
+  "model": {
+    "file": "imu_repnet.onnx",
+    "sha256": "62580b7cf6da1d4e7cfb193ae90725d4e16eb0b8654e1686c386230ea05d469d",
+    "opset": 17,
+    "checkpoint": "repnet-slow.pt",
+    "variant": "repnet",
+    "seed": 43,
+    "n_params": 585994,
+    "ops": [
+      "Add",
+      "Clip",
+      "Conv",
+      "Div",
+      "Gather",
+      "Gemm",
+      "InstanceNormalization",
+      "LayerNormalization",
+      "MatMul",
+      "Mul",
+      "Neg",
+      "ReduceSum",
+      "Relu",
+      "Reshape",
+      "Sigmoid",
+      "Softmax",
+      "Squeeze",
+      "Sub",
+      "Transpose",
+      "Unsqueeze"
+    ],
+    "n_nodes": 169
+  },
+  "input": {
+    "name": "imu_window",
+    "shape": [1, 6, 256],
+    "dtype": "float32",
+    "channel_order": ["acc_x", "acc_y", "acc_z", "gyr_x", "gyr_y", "gyr_z"],
+    "units": {
+      "acc": "m/s^2 (gravity included)",
+      "gyr": "rad/s"
+    }
+  },
+  "outputs": {
+    "periodicity": {
+      "shape": [1, 128],
+      "meaning": "P(token is inside a set), 0..1"
+    },
+    "rate": {
+      "shape": [1, 128],
+      "meaning": "expected reps per second E[1/T] of each token"
+    },
+    "period_probs": {
+      "shape": [1, 128, 32],
+      "meaning": "softmax over period_bins_s for each token"
+    }
+  },
+  "preprocessing": {
+    "raw_fs_hz": 100.0,
+    "input_fs_hz": 20.0,
+    "block_average": 5,
+    "window_samples": 256,
+    "samples_per_token": 2,
+    "token_seconds": 0.1,
+    "scale_floor": {
+      "acc": 0.2,
+      "gyr": 0.05
+    }
+  },
+  "postprocessing": {
+    "theta": 0.0,
+    "offset": 0.7,
+    "hop_seconds": 0.5,
+    "period_bins_s": [
+      0.4, 0.440584, 0.485286, 0.534523, 0.588755, 0.64849, 0.714286, 0.786758, 0.866582, 0.954505,
+      1.051349, 1.158019, 1.275512, 1.404925, 1.547469, 1.704475, 1.877411, 2.067893, 2.277701,
+      2.508797, 2.763339, 3.043707, 3.352522, 3.692668, 4.067326, 4.479997, 4.934537, 5.435195,
+      5.98665, 6.594055, 7.263088, 8.0
+    ],
+    "gate": {
+      "tokens": 20,
+      "on_thresh": 0.9,
+      "backfill_s": 4.0,
+      "tail_s": 1.0,
+      "off_margin": 0.2,
+      "merge_gap_s": 2.0,
+      "min_duration_s": 5.0
+    }
+  },
+  "check": {
+    "windows": 4,
+    "max_abs_diff_vs_torch": 1.430511474609375e-6
+  }
+}

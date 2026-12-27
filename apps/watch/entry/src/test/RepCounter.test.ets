@@ -27,6 +27,18 @@ function rows(from: number, to: number): number[][] {
   return result;
 }
 
+/** Samples from..to of slow reps: the forearm tilts by 0.5 rad and back every 5 s. */
+function slowTilts(from: number, to: number): number[][] {
+  const result: number[][] = [];
+  for (let i = from; i < to; i++) {
+    const phase = (2 * Math.PI * i) / 500;
+    const angle = 0.25 * (1 - Math.cos(phase));
+    const turn = 0.1 * Math.PI * Math.sin(phase);
+    result.push([9.81 * Math.sin(angle), 0, 9.81 * Math.cos(angle), 0, turn, 0]);
+  }
+  return result;
+}
+
 function rampModel(windows: Float32Array[]): RepModel {
   const periodicity = new Float32Array(128);
   for (let k = 0; k < 128; k++) {
@@ -57,6 +69,18 @@ class ScriptedModel {
       },
     };
   }
+}
+
+/** Counts 30 s of slowTilts(), 6 reps, with a lateral raise's profile and a model sure of the set. */
+async function countTilts(rate: number): Promise<number> {
+  const model = new ScriptedModel();
+  model.rate = rate;
+  const counter = new RepCounter(model.model(), repProfile('lateral-raise') as RepProfile);
+  for (let hop = 0; hop < 60; hop++) {
+    counter.push(slowTilts(hop * 50, hop * 50 + 50));
+    await counter.update();
+  }
+  return counter.finalCount();
 }
 
 function expectNear(actual: number, expected: number, tolerance: number): void {
@@ -317,7 +341,7 @@ export default function repCounterTest() {
 
     it('counts a set the gate misses once the model has found 2.5 reps', 0, async () => {
       const model = new ScriptedModel();
-      // Periodicity 0.7 never opens the 0.8 gate, as on a watch that scores it lower.
+      // Periodicity 0.7 never opens the 0.9 gate, as on a watch that scores it lower.
       model.periodicity = 0.7;
       const counter = new RepCounter(model.model(), ANY_MOTION);
       const shown: number[] = [];
@@ -330,6 +354,64 @@ export default function repCounterTest() {
       expect(JSON.stringify(shown)).assertEqual(JSON.stringify([0, 0, 0, 0, 0, 0, 0, 2, 3, 3]));
       expect(JSON.stringify(recorded)).assertEqual(JSON.stringify([0, 0, 0, 0, 0, 0, 0, 3, 3, 3]));
       expect(counter.referenceCount).assertEqual(4);
+    });
+
+    it('finds a slow set the gate misses once it fills the last 12.8 s', 0, async () => {
+      const model = new ScriptedModel();
+      // At 6 s a rep, 12.8 s hold 2.1 reps, so 2.5 reps never come.
+      model.periodicity = 0.85;
+      model.rate = 1 / 6;
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      for (let hop = 1; hop <= 35; hop++) {
+        counter.push(rows((hop - 1) * 50, hop * 50));
+        // Periodicity 0.85 over 12.5 of the 12.8 s is 0.83 of it, past the 0.8 needed.
+        const expected = hop < 25 ? 0 : hop < 35 ? 2 : 3;
+        expect(await counter.update()).assertEqual(expected);
+      }
+      expect(counter.referenceCount).assertEqual(3);
+    });
+
+    it('waits for one rep before a slow set counts', 0, async () => {
+      const model = new ScriptedModel();
+      // 5 s a rep: the gate opens on the first window and has stayed open 5 s at hop 11.
+      model.rate = 0.2;
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      for (let hop = 1; hop <= 11; hop++) {
+        counter.push(rows((hop - 1) * 50, hop * 50));
+        expect(await counter.update()).assertEqual(hop < 11 ? 0 : 1);
+      }
+    });
+
+    it('counts nothing for one slow arm movement', 0, async () => {
+      const model = new ScriptedModel();
+      model.rate = 0.2;
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      let reference = 0;
+      for (let hop = 0; hop < 14; hop++) {
+        // The gate stays open for 4.5 s, less than one 5 s rep.
+        model.periodicity = hop < 9 ? 1 : 0.1;
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        await counter.update();
+        reference = Math.max(reference, counter.referenceCount);
+        expect(counter.finalCount()).assertEqual(0);
+      }
+      expect(reference).assertEqual(1);
+    });
+
+    it('keeps the first rep of a slow set the model was unsure of', 0, async () => {
+      const model = new ScriptedModel();
+      model.rate = 0.25;
+      const counter = new RepCounter(model.model(), ANY_MOTION);
+      // For 7 s the model is unsure, then it is sure of the whole window. The gate opens at hop
+      // 15 and the set starts 4 s before; as newer windows score the steps before that again,
+      // its start moves back to 0.
+      for (let hop = 0; hop < 24; hop++) {
+        model.periodicity = hop < 14 ? 0.3 : 1;
+        counter.push(rows(hop * 50, hop * 50 + 50));
+        await counter.update();
+      }
+      expect(counter.finalCount()).assertEqual(3);
+      expect(counter.referenceCount).assertEqual(3);
     });
 
     it('goes on at once when the set is found again within 10 s', 0, async () => {
@@ -360,9 +442,10 @@ export default function repCounterTest() {
         counter.push(rows(hop * 50, hop * 50 + 50));
         shown.push(await counter.update());
       }
-      // 12 s of rest: the next set shows 2.5 s after its gate opens at hop 33.
+      // 12 s of rest: the next set shows 2.5 s after its gate opens at hop 33. This model scores
+      // the whole window alike, so the set also reaches back into the rest.
       expect(shown[36]).assertEqual(3);
-      expect(JSON.stringify(shown.slice(37))).assertEqual(JSON.stringify([4, 5, 6]));
+      expect(JSON.stringify(shown.slice(37))).assertEqual(JSON.stringify([5, 6, 7]));
     });
 
     it('drops a burst of rhythm that ends before 2.5 s', 0, async () => {
@@ -409,6 +492,16 @@ export default function repCounterTest() {
       expect(counter.referenceCount).assertEqual(4);
       expect(counter.count).assertEqual(0);
       expect(counter.finalCount()).assertEqual(0);
+    });
+  });
+
+  describe('RepCounter motion', () => {
+    it('counts slow reps, which move the wrist little in 2 s', 0, async () => {
+      expect(await countTilts(0.2)).assertEqual(6);
+    });
+
+    it('ignores the same movement when the model takes it for fast reps', 0, async () => {
+      expect(await countTilts(1)).assertEqual(0);
     });
   });
 

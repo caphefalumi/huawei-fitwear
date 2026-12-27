@@ -1,7 +1,7 @@
 // Replays a set logged on the watch (debug build, RepTrace lines) through the shipped counter, and
 // prints each change of the shown count, in seconds from the set's start.
 //
-// usage: IMU_REPNET_ONNX=<imu_repnet.onnx> bun replay_trace.mjs <hilog.txt>
+// usage: bun replay_trace.mjs <hilog.txt>
 // Get the log with: hdc shell "hilog -x -T RepTrace" > hilog.txt
 // The `RepTrace: done ...` lines are printed as logged, to compare with your own count.
 import fs from "fs"

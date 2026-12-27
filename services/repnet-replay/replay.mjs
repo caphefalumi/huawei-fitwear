@@ -2,7 +2,7 @@
 // the gate signal scaled to 70%. Each set is followed by its rest (up to 30 s after the set's
 // start). Done is tapped 2 s after the labelled end, as in docs/watch/rep-counting.md.
 //
-// usage: IMU_REPNET_ONNX=<imu_repnet.onnx> bun replay.mjs <segments_dir> <workout numbers...>
+// usage: bun replay.mjs <segments_dir> <workout numbers...>
 // e.g.   bun replay.mjs data/segments 0 1 2
 // Writes <segments_dir>/res_wXX.json: one entry per set and scenario.
 import fs from "fs"

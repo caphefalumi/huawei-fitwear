@@ -1,6 +1,7 @@
 /**
- * IMU-RepNet (checkpoint repnet-seed43) on MindSpore Lite. The model file is the bundle's
- * imu_repnet.onnx converted to .ms; docs/watch/rep-counting.md says how.
+ * IMU-RepNet (checkpoint repnet-slow) on MindSpore Lite. The model file is
+ * services/repnet-replay/model/imu_repnet.onnx converted to .ms; docs/watch/rep-counting.md says
+ * how.
  */
 import { resourceManager } from '@kit.LocalizationKit';
 import { mindSporeLite } from '@kit.MindSporeLiteKit';

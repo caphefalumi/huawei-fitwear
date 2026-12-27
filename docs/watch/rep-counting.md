@@ -1,8 +1,12 @@
 # Watch rep counting
 
 During a set of reps, the watch counts them with IMU-RepNet, a model trained on wrist
-IMU data (checkpoint `repnet-seed43` of the [`imu-repnet-v1` bundle](https://github.com/caphefalumi/imu-repnet), which contains the PyTorch training code, 3-seed TSM and synthetic-data ablations, 13-method streaming benchmarks, and ONNX export). Timed sets, rest,
-pauses, the form screen and exercises whose reps the wrist cannot see do not count. Code:
+IMU data. The shipped checkpoint, `repnet-slow`, is `repnet-seed43` of the
+[`imu-repnet-v1` bundle](https://github.com/caphefalumi/imu-repnet) fine-tuned on slow reps
+([below](#slow-reps-a-fine-tuned-model-2026-12-27)). The bundle has the PyTorch training code,
+3-seed TSM and synthetic-data ablations, 13-method streaming benchmarks, and ONNX export. Timed
+sets, rest, pauses, the form screen and exercises whose reps the wrist cannot see do not count.
+Code:
 `apps/watch/entry/src/main/ets/features/reps/`.
 
 ## Pipeline
@@ -27,22 +31,26 @@ The screen shows `count`, not `referenceCount`. The reference count scores any r
 as reps: one small arm movement reaches a rep, and on MM-Fit it recorded false reps in
 97% of the rests between sets. It also goes up and down after the wrist stops, because
 every newer window re-scores the last seconds. `count` counts only inside sets the model
-has found, so one or two arm movements never count. A set is found in one of two ways:
+has found, so one arm movement never counts. A set is found in one of two ways:
 
 - **The bundle's set gate.** The gate opens when the mean periodicity of a window's
-  newest 2 s reaches 0.8, as in the bundle's continuous-session evaluation. Its reps
-  show once it has stayed open 2.5 s; a gate that closes sooner adds nothing.
+  newest 2 s reaches 0.9 (0.8 for the bundle's own checkpoint). Its reps show once it has
+  stayed open 2.5 s, or about one rep if that is longer; a gate that closes sooner adds
+  nothing.
 - **Its reps.** With the gate shut, a set is found once the model has counted 2.5 reps in
   the last 12.8 s, in 0.1 s steps whose averaged periodicity is at least 0.5 and where the
-  wrist moved. Its reps show at once. The gate reads only the newest 2 s of a window, less
-  than one slow rep, and a watch other than MM-Fit's can score it lower; on one real watch
-  the gate never opened during a whole set (see below).
+  wrist moved. 2.5 reps of 6 s do not fit in 12.8 s, so a set is also found once such steps
+  fill 80% of that time, each weighted by its periodicity. Its reps show at once. The gate
+  reads only the newest 2 s of a window, less than one slow rep, and a watch other than
+  MM-Fit's can score it lower; on one real watch the gate never opened during a whole set
+  (see below).
 
 Then:
 
 - **Where a set starts.** It counts from where the averaged periodicity first reaches 0.5:
-  for the gate at least 4 s before it opened, and at most one window (12.8 s). A slow
-  set that the gate finds late keeps its first reps.
+  for the gate at least 4 s before it opened, and at most one window (12.8 s). While the
+  set is open, its start moves back when newer windows raise earlier steps to 0.5: the
+  model is often unsure of a slow first rep until the second.
 - **Where a set ends.** A gate set ends when the newest 2 s fall below 0.5; a set found
   by its reps also stays while 0.8 reps fall in the last 6 s. It ends 1 s before the
   last window that found it going on (a set found by its reps, at its last step of
@@ -52,8 +60,9 @@ Then:
   keeps them from being dropped or delayed.
 - It leaves out the newest 1 s, which is still being re-scored.
 - It never goes down.
-- A 0.1 s step adds nothing unless the wrist moved like the exercise's reps in the 2 s
-  ending with it. See the next section.
+- A 0.1 s step adds nothing unless the wrist moved like the exercise's reps over about one
+  rep ending with it: 2 s, or the model's rep time there if that is longer, up to 6.4 s.
+  See the next section.
 
 ## Which exercises count, and how much a rep moves the wrist
 
@@ -72,6 +81,9 @@ counts if either reaches its threshold.
 - Each threshold is half the 1st percentile of the motion measured during the matching
   MM-Fit exercise (triceps extensions, lateral shoulder raises, dumbbell rows, squats)
   on its tuning workouts.
+- The thresholds are for reps of up to 2 s. Done f times slower, a rep turns the wrist f
+  times slower and accelerates it f² less, so `RepCounter` lowers them the same way, down
+  to 0.2 m/s² and 0.03 rad/s for the slowest reps.
 - Base is the stillness floor: a still wrist measures under 0.15 m/s² and 0.02 rad/s.
   Presses, push-ups and lunges move the wrist too little for a higher floor. MM-Fit's
   curls alternate arms, so the watch arm rests half the set, and any floor above Base
@@ -114,8 +126,10 @@ Code: `publishReps` in `HomePage.ets`, and `followWatch` in the phone's
 
 ## How the rules were chosen
 
-The shipped ONNX model was replayed on MM-Fit's smartwatch data (21 workouts, both
-wrists) through a Python copy of `RepCounter`. With the previous rules, that copy gives
+The next three sections are about `repnet-seed43`, the model shipped until 2026-12-27; the
+one after them is about `repnet-slow`, the model shipped now. Each ONNX model was replayed on
+MM-Fit's smartwatch data (21 workouts, both wrists), at first through a Python copy of
+`RepCounter`. With the previous rules, that copy gives
 the device test's expected counts hop for hop. Two kinds of scenario:
 
 - **Sets:** the counter starts 1 s or 5 s before the labelled start, so it also sees
@@ -229,9 +243,101 @@ Because MM-Fit sets cluster tightly around 10 reps, constant-10 final counts are
 
 With gravity preserved at 2x slow tempo (`slow2x`), per-exercise error splits cleanly by biomechanics:
 - **High wrist rotation (gravity-dominated):** `tricep_extensions` (0.02 MAE, 98% exact), `lateral_shoulder_raises` (0.14 MAE, 90% exact), `jumping_jacks` (0.26 MAE, 74% exact) survive 2x slow tempo cleanly.
-- **Translational / low rotation:** `lunges` (7.46 MAE, 0% exact), `dumbbell_shoulder_press` (4.07 MAE, 0% exact), `squats` (1.77 MAE, 42% exact), and `bicep_curls` (2.11 MAE, 23% exact) still degrade because linear dynamic acceleration shrinks genuinely as `1/f^2` toward the motion floor while slow rep periods stretch toward the model's window limit.
+- **Translational / low rotation:** `lunges` (7.46 MAE, 0% exact), `dumbbell_shoulder_press` (4.07 MAE, 0% exact) and `squats` (1.77 MAE, 42% exact) still degrade because linear dynamic acceleration shrinks genuinely as `1/f^2` toward the motion floor while slow rep periods stretch toward the model's window limit.
+- **Alternating arms:** `bicep_curls` (2.11 MAE, 23% exact) rotate the wrist a lot, but the watch arm does every other rep. One of its reps already takes about 4 s at MM-Fit's pace, so 2x slower it takes 8 s, past the model's slowest period class (6.4 s).
 
 `sim_4sets.mjs` additionally simulates 10-rep and 7-rep normal vs. 5.0 s/rep sets offline, confirming that pure rotational curls count 10/10 and 7/7 accurately at 5 s/rep, while `tricep_extensions` and `squats` at 5 s/rep show `referenceCount` reaching 10 while the 2 s `RepProfiles` motion floor trims displayed `finalCount` to 8, and `dumbbell_shoulder_press` drops in both layers (model 5, screen 1). Live physical watch recordings are still needed to validate these replay predictions on hardware.
+
+### Slow reps: a fine-tuned model (2026-12-27)
+
+Slow reps were lost for two reasons, and both had to be fixed:
+
+- **The model.** Its training slowed windows by at most 1.43x and left the signal as it
+  was, so it never saw what a slow rep looks like on a wrist. Its slowest period class was
+  6.4 s.
+- **The motion thresholds.** They were judged over 2 s, less than one slow rep. In its
+  quieter moments, a triceps extension at 5 s a rep moves the wrist 0.70 m/s² over 2 s,
+  against a threshold of 1.02, but 2.22 m/s² over the whole rep.
+
+What changed:
+
+- **The model.** `services/repnet-replay/finetune_slow.py` fine-tunes `repnet-seed43` on
+  windows slowed to up to 7.5 s a rep, with the physics of `slow.mjs`; its header lists the
+  details. The shipped weights are 75% the fine-tuned network and 25% the one it started
+  from. The fine-tuned network alone counted lunges at normal pace worse than before.
+- **The rules.** Motion is judged over about one rep, with lower thresholds for slower reps.
+  The gate opens at 0.9 and has to stay open for at least about one rep. A set the gate
+  misses is also found when it fills 80% of a window. An open set's start can still move
+  back.
+
+The blend and the rules were chosen on the tuning workouts. The test and unseen workouts were
+replayed twice: the lower thresholds and the moving start were added after the first replay,
+because the tuning workouts gained from them. These are the results on test and unseen: 207 sets
+of nine exercises on both wrists (414 recordings; 382 at 3 s, where sets that were already slower
+are left out), each slowed to the same seconds per rep. **Done set** is tapped 2 s after the
+labelled end.
+
+| Sets off by more than one rep | Own pace | 3 s | 4 s | 5 s | 6 s |
+|---|---|---|---|---|---|
+| Before | 0.5% | 3.1% | 24.6% | 52.7% | 63.8% |
+| New model, old rules | 1.0% | 2.1% | 18.1% | 43.2% | 55.6% |
+| Old model, new rules | 0.5% | 2.1% | 12.6% | 30.0% | 51.2% |
+| **Now** | 1.0% | 1.3% | 4.3% | 11.1% | 16.4% |
+| Now, if the gate never opens | 0.7% | 1.3% | 3.6% | 11.8% | 21.0% |
+
+| Sets counted exactly | Own pace | 3 s | 4 s | 5 s | 6 s |
+|---|---|---|---|---|---|
+| Before | 80.4% | 73.0% | 48.8% | 35.5% | 23.4% |
+| **Now** | 84.3% | 79.8% | 66.7% | 56.3% | 50.5% |
+
+| The model's own count, off by more than one | Own pace | 3 s | 4 s | 5 s | 6 s |
+|---|---|---|---|---|---|
+| `repnet-seed43` | 0.7% | 1.3% | 9.7% | 24.6% | 59.7% |
+| `repnet-slow` | 0.7% | 1.6% | 4.1% | 8.7% | 13.8% |
+
+| Rests with a false rep (440) | |
+|---|---|
+| Before (one rest more than in the earlier replay's 8.2%) | 8.4% |
+| New model, old rules | 10.7% |
+| **Now** | 6.8% |
+| Now, if the gate never opens | 5.2% |
+
+The eight workouts are by six people. MM-Fit's [own notes](https://github.com/KDMStromback/mm-fit/blob/master/EDA.ipynb)
+say who did which: workouts 00, 05, 12, 13 and 20 are by four people who are in neither the
+training nor the tuning workouts, and 09, 10 and 11 are by two who are also in training. On the
+four new people alone (252 recordings):
+
+| Sets off by more than one rep, new people | Own pace | 3 s | 4 s | 5 s | 6 s |
+|---|---|---|---|---|---|
+| Shown, before | 0.8% | 5.0% | 25.4% | 57.5% | 69.0% |
+| **Shown, now** | 1.6% | 1.7% | 6.0% | 13.5% | 20.6% |
+| The model's own count, `repnet-seed43` | 0.8% | 1.7% | 12.3% | 29.0% | 59.5% |
+| The model's own count, `repnet-slow` | 1.2% | 2.1% | 4.4% | 9.9% | 15.1% |
+
+Shown counts off by more than one at 5 s a rep, by exercise, all six people:
+
+| | Before | Now |
+|---|---|---|
+| Shoulder press | 100% | 23.8% |
+| Rows | 97.9% | 6.3% |
+| Push-ups | 89.6% | 2.1% |
+| Lunges | 83.3% | 27.1% |
+| Squats | 58.3% | 27.1% |
+| Triceps extensions | 29.2% | 0% |
+| Sit-ups | 6.3% | 0% |
+| Jumping jacks | 2.4% | 14.3% |
+| Lateral raises | 0% | 0% |
+
+What it costs:
+
+- At the sets' own pace, 4 recordings instead of 2 are off by more than one, all of them
+  push-ups.
+- Slowed jumping jacks are counted two too many more often.
+- Two slow arm movements in a row, 5 s each, now count as 2 reps, because a slow set starts
+  the same way. One still counts as none.
+
+These are slowed recordings. People who really move slowly may also change the movement,
+pause or tremble, so this still has to be tried on a watch.
 
 ### Logs from a real watch
 
@@ -247,13 +353,20 @@ Debug builds log what is needed to replay a set offline
 ## Replaying sets offline
 
 `services/repnet-replay/` runs the shipped `RepCounter.ets` (copied at run time, so it can't
-drift) on the shipped ONNX bundle model, with ONNX Runtime. Install with `bun install` there
-and set `IMU_REPNET_ONNX` to the bundle's `model/imu_repnet.onnx`.
+drift) on the shipped model (`model/imu_repnet.onnx` there), with ONNX Runtime. Install with
+`bun install` there. `IMU_REPNET_ONNX` replaces the model with another ONNX file, such as the
+bundle's.
 
 - **MM-Fit:** `python fetch_mmfit.py <dir>`, then `python prep_mmfit.py <dir> <segments>`,
   then `bun replay.mjs <segments> <workouts...>` (one workout takes about 6 minutes, so
   run workouts in parallel processes), then `python report.py <segments>`. Results match
-  the tables above for the same rules.
+  the tables above for the same model and rules.
+- **A change to the rules or the model:** `python model_outputs.py <segments>
+  model/imu_repnet.onnx <out> <workouts...>` saves the model's outputs for sets at five paces
+  and for rests, about 10 minutes for the eight test and unseen workouts on a laptop. Then
+  `bun replay_rules.mjs <out> --exercises` replays `RepCounter.ets` on them in seconds, so a
+  rule can be changed and tried again at once; `--gate 0` keeps the gate shut. Choose on
+  workouts 1–4, 6–8 and 14–19, and report on 0, 5, 9–13 and 20.
 - **A set from the watch:** `hdc shell "hilog -x -T RepTrace" > hilog.txt`, then
   `bun replay_trace.mjs hilog.txt`. It prints the shown count over time, and the
   `RepTrace: done` lines that the watch logs when a set is saved (debug builds). Match those
@@ -261,8 +374,8 @@ and set `IMU_REPNET_ONNX` to the bundle's `model/imu_repnet.onnx`.
 
 ## Model file
 
-The `.ms` file (SHA-256 `5cdb429c…83dc`) is the bundle's `imu_repnet.onnx` (SHA-256
-`fe8f1f09…f35b`) converted as the
+The `.ms` file (SHA-256 `a59620f2…8cc7`) is `services/repnet-replay/model/imu_repnet.onnx`
+(SHA-256 `62580b7c…469d`) converted as the
 [OpenHarmony conversion guide](https://gitcode.com/openharmony/docs/blob/master/en/application-dev/ai/mindspore/mindspore-lite-converter-guidelines.md)
 describes. Use the converter that matches the watch's inference engine, which is
 MindSpore Lite 2.7.0 on HarmonyOS 6.1.1. A newer converter's model still runs, but the
@@ -279,8 +392,13 @@ chmod u+w imu_repnet.ms   # written read-only; hvigor cannot replace a read-only
 cp imu_repnet.ms <repo>/apps/watch/entry/src/main/resources/rawfile/repnet/
 ```
 
-A retrained model brings new constants (`theta`, `offset`, floors, `gate`) in its
-`imu_repnet.json`. Copy them into `RepCounter.ets`, and copy its test vectors into
+The same steps turn the bundle's own ONNX file into the `.ms` file shipped before, byte for
+byte. On 30 MM-Fit windows, MindSpore Lite's `benchmark` tool puts the converted model within
+0.005% of the ONNX file.
+
+`finetune_slow.py` writes the ONNX file, its constants and the device test's vectors. A
+retrained model brings new constants (`theta`, `offset`, floors, `gate`) in its
+`imu_repnet.json`. Copy them into `RepCounter.ets`, and its test vectors into
 `apps/watch/entry/src/ohosTest/resources/rawfile/repnet/`. Its periodicity may open
 the gate differently, so replay MM-Fit again, at its pace and slowed down, before keeping
 the 2.5 s confirmation, the 2.5 reps that find a set and the profiles.
@@ -292,18 +410,20 @@ the 2.5 s confirmation, the 2.5 reps that find a set and the profiles.
   the gate, its confirmation and backfill, sets found by their reps, a weak rhythm that
   must count nothing, a set that resumes within 10 s and one that must confirm again
   after 12 s, the motion thresholds, the Done set count, which exercises have a profile,
-  and the resampler.
+  and the resampler. For slow sets, they test one that only fills the window, the wait for
+  one rep, a first rep the model was unsure of, and reps that move the wrist little in 2 s.
 - **Device test** (`apps/watch/entry/src/ohosTest/ets/test/RepNet.test.ets`): runs the
   shipped model on MindSpore Lite.
-  - It checks the bundle's 4 test windows, within 1e-4.
-  - It checks the bundle's squat set, whose reference count must match all 34 counts
-    after each 0.5 s chunk and end at 10.
+  - It checks 4 test windows, within 1e-4.
+  - It checks one squat set, whose reference count must match all 34 counts after each
+    0.5 s chunk and end at 10.
   - It then adds 10 s of slow sway. The shown and recorded counts must follow the
     replayed rules hop by hop: the first 2 reps show at chunk 8, the count holds at 10,
     and a tap right as the last rep ends records 10 while the screen shows 9.
-  - One 0.4 rad forearm tilt on a still wrist must show and record nothing, though the
-    reference count reaches 1.
-- **Emulator results** (HarmonyOS 6.1.1 wearable):
+  - One 0.4 rad forearm tilt on a still wrist, over 1.5 s or 5 s, must show and record
+    nothing, though the reference count reaches 1.
+- **Emulator results** (HarmonyOS 6.1.1 wearable), with `repnet-seed43`. `repnet-slow` has the
+  same layers and size, but the device test has not been run with it yet:
   - The largest window error is 2.5e-5.
   - A window takes about 70–150 ms. That timing is from an x86 emulator, not a watch.
   - Each model call holds the UI thread for under 6 ms, because inference runs on
@@ -316,17 +436,18 @@ the 2.5 s confirmation, the 2.5 reps that find a set and the profiles.
   - It was trained only on MM-Fit (10 exercises, mostly 10-rep sets), so accuracy on
     other exercises is unmeasured.
   - Alternating-arm exercises count only the watch arm's reps.
-- **Slow reps:** replays find the model itself undercounts reps that take 3.5 s or more
-  (see above).
+- **Slow reps:** on recordings slowed to 5 s a rep, the shown count is still off by more
+  than one in 11% of sets, most often in lunges, squats and shoulder presses (see above).
 - **From the display rules:**
-  - A set's first reps show together, once it is found: 2.5 s after the gate opens, or
-    once 2.5 reps are in. After that, each rep shows about 0.5 s after it ends, though
-    **Done set** records it sooner.
-  - A set of one or two reps counts nothing; −/+ still sets it.
+  - A set's first reps show together, once it is found: 2.5 s or one rep after the gate
+    opens, or once 2.5 reps are in. After that, each rep shows about 0.5 s after it ends,
+    though **Done set** records it sooner.
+  - A set of one rep counts nothing, and a set of two often does not; −/+ still sets it.
   - Rhythmic movement that is not a set, such as walking or several fidgets in a row,
-    can still count, most often for Base exercises. On MM-Fit, 8.2% of rests would
+    can still count, most often for Base exercises. On MM-Fit, 6.8% of rests would
     record a false rep.
-- **Untested:** the new rules on the real watch whose set counted 0 (they were chosen
-  from replays, not from its sensor data; the logs above are for that), the profiles of
+- **Untested:** `repnet-slow` and its rules on a real watch, including the one whose set
+  counted 0 (they were chosen from replays, not from its sensor data; the logs above are for
+  that), reps that people really do slowly, the profiles of
   exercises with no MM-Fit match, counting with the screen off, and battery use at
   100 Hz.

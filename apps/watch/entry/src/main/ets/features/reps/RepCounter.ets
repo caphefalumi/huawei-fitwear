@@ -5,11 +5,12 @@
  * `referenceCount` is the model bundle's deploy/reference_counter.py, ported line by line.
  * It counts any rhythm, even one small arm movement, and it can go down: every newer window
  * re-scores the last seconds. `count`, the number to show, counts only inside sets the model
- * has found, so one or two arm movements never count. A set is found two ways:
- * - the bundle's set gate opens (mean periodicity of a window's newest 2 s at least 0.8) and
- *   stays open 2.5 s; a gate that closes sooner adds nothing;
+ * has found, so one arm movement never counts. A set is found two ways:
+ * - the bundle's set gate opens (mean periodicity of a window's newest 2 s at least 0.9) and
+ *   stays open 2.5 s, or one rep if that is longer; a gate that closes sooner adds nothing;
  * - or, with the gate shut, the model has counted 2.5 reps of moving wrist in the last 12.8 s,
- *   in steps whose averaged periodicity is at least 0.5.
+ *   in steps whose averaged periodicity is at least 0.5, or such steps fill that time: 2.5 reps
+ *   of 6 s do not fit in it.
  *   The gate reads only a window's newest 2 s, which holds less than one slow rep, and a watch
  *   other than the training one can score it lower; reps still count then.
  * A set counts from where the model's averaged periodicity first reaches 0.5, at least 4 s
@@ -18,7 +19,8 @@
  * found again within 10 s, it goes on where it was: a slow rep that dips the gate loses nothing.
  * - it leaves out the newest second, which later windows still re-score;
  * - it never goes down;
- * - steps where the wrist moves less than the exercise's reps do add nothing (RepProfile).
+ * - steps where the wrist moves less than the exercise's reps do at that pace add nothing
+ *   (RepProfile).
  * docs/watch/rep-counting.md has how these values were chosen.
  */
 import { RepProfile } from './RepProfiles';
@@ -32,14 +34,19 @@ const SAMPLES_PER_TOKEN: number = 2;
 export const REPNET_TOKENS: number = WINDOW / SAMPLES_PER_TOKEN;
 const TOKEN_SECONDS: number = 0.1;
 const CHANNELS: number = 6;
-// From imu_repnet.json of checkpoint repnet-seed43; a retrained model brings its own values.
+// From imu_repnet.json of checkpoint repnet-seed43, which repnet-slow keeps; another model may
+// bring its own values.
 const FLOOR_ACC: number = 0.2;
 const FLOOR_GYR: number = 0.05;
 const THETA: number = 0.0;
 const OFFSET: number = 0.7;
-// Set gate (imu_repnet.json "gate"): mean periodicity of a window's newest 2 s.
+/**
+ * Set gate: mean periodicity of a window's newest 2 s. The bundle opens it at 0.8 for
+ * repnet-seed43. repnet-slow is surer of a set, so 0.9 finds one just as soon and lets less
+ * rest-time movement through.
+ */
 const GATE_TOKENS: number = 20;
-const GATE_ON: number = 0.8;
+const GATE_ON: number = 0.9;
 /**
  * The gate closes below this. The bundle uses 0.6; 0.5 keeps slow sets, whose reps dip the
  * gate between them, from closing mid-set.
@@ -50,17 +57,16 @@ const GATE_TAIL_TOKENS: number = 10;
 /** A set found by the gate starts at least 4 s before it opened (imu_repnet.json backfill_s). */
 const BACKFILL_TOKENS: number = 40;
 /**
- * A set's edges: averaged periodicity at least this. A set found by the gate reaches back
- * past 4 s while it holds, as far as one window, so a slow set the gate finds late keeps its
- * first reps.
+ * A set's edges: averaged periodicity at least this. An open set reaches back while it holds, as
+ * far as one window, so a slow set found late keeps its first reps.
  */
 const SET_PERIODICITY: number = 0.5;
 /** The furthest back a set reaches when it is found: one window, 12.8 s. */
 const LOOKBACK_TOKENS: number = 128;
 /**
- * A set found by the gate counts once the gate has stayed open 2.5 s. Chosen on MM-Fit's
- * tuning workouts: shorter lets rest-time movement through, longer shows a set's first reps
- * later.
+ * A set found by the gate counts once the gate has stayed open 2.5 s, or about one rep if that
+ * is longer, so that one slow arm movement does not count. Chosen on MM-Fit's tuning workouts:
+ * shorter lets rest-time movement through, longer shows a set's first reps later.
  */
 const CONFIRM_TOKENS: number = 25;
 /**
@@ -68,6 +74,11 @@ const CONFIRM_TOKENS: number = 25;
  * in steps whose averaged periodicity reaches SET_PERIODICITY.
  */
 const FOUND_REPS: number = 2.5;
+/**
+ * Slow reps are found by filling the time instead: the averaged periodicity of the steps
+ * FOUND_REPS counts in, summed over all of LOOKBACK_TOKENS, reaches this share of it.
+ */
+const FOUND_SHARE: number = 0.8;
 /** A set found by its reps stays while this many reps fall in the last KEEP_TOKENS. */
 const KEEP_REPS: number = 0.8;
 const KEEP_TOKENS: number = 60;
@@ -80,8 +91,16 @@ const DISPLAY_LAG_TOKENS: number = 10;
  * Done set tapped right after the last rep keeps it.
  */
 const FINAL_LAG_TOKENS: number = 5;
-/** A token counts only if the wrist moved enough in the 2 s ending with it. */
+/**
+ * A token counts only if the wrist moved enough over about one rep ending with it: 2 s, or the
+ * model's rep time there if that is longer, up to 6.4 s. In 2 s, a slow rep moves the wrist
+ * hardly more than resting does.
+ */
 const MOTION_SAMPLES: number = 40;
+const REP_SAMPLES_MAX: number = 128;
+/** The least motion of the slowest reps, just above a still wrist's 0.15 m/s² and 0.02 rad/s. */
+const STILL_ACC: number = 0.2;
+const STILL_GYR: number = 0.03;
 
 export interface RepNetOutput {
   periodicity: Float32Array;
@@ -254,7 +273,9 @@ export class RepCounter {
     }
     if (this.gateOpen) {
       this.lastOn = endToken;
-      if (endToken - this.openedAt >= CONFIRM_TOKENS) {
+      this.reachBack(endToken);
+      const rep = this.repSamples(endToken - 1) / SAMPLES_PER_TOKEN;
+      if (endToken - this.openedAt >= Math.max(CONFIRM_TOKENS, rep)) {
         this.confirmed = true;
       }
       if (this.confirmed) {
@@ -272,12 +293,12 @@ export class RepCounter {
     let start: number;
     if (recent >= GATE_ON) {
       start = Math.max(endToken - BACKFILL_TOKENS, 0);
-      while (start > from && this.periodicityAt(start - 1) >= SET_PERIODICITY) {
-        start--;
-      }
       this.foundByReps = false;
       this.confirmed = resumes;
-    } else if (this.repsIn(from, endToken, SET_PERIODICITY) >= FOUND_REPS) {
+    } else if (
+      this.repsIn(from, endToken, SET_PERIODICITY) >= FOUND_REPS ||
+      this.periodicShare(from, endToken) >= FOUND_SHARE
+    ) {
       start = from;
       while (start < endToken && this.periodicityAt(start) < SET_PERIODICITY) {
         start++;
@@ -293,6 +314,20 @@ export class RepCounter {
     this.gateOpen = true;
     this.openedAt = endToken;
     this.stretchStart = resumes ? this.endedStart : start;
+  }
+
+  /**
+   * Moves the open set's start back over steps whose averaged periodicity is, or has become, at
+   * least SET_PERIODICITY: the model is often unsure of a slow first rep until the second.
+   */
+  private reachBack(endToken: number): void {
+    const from = Math.max(endToken - LOOKBACK_TOKENS, this.endedAt, 0);
+    while (
+      this.stretchStart > from &&
+      this.periodicityAt(this.stretchStart - 1) >= SET_PERIODICITY
+    ) {
+      this.stretchStart--;
+    }
   }
 
   /** Ends the open set; a counted one keeps its reps up to 1 s before it was last found. */
@@ -338,6 +373,21 @@ export class RepCounter {
     return total * TOKEN_SECONDS;
   }
 
+  /**
+   * How full of a set the last LOOKBACK_TOKENS are, up to 1: the averaged periodicity of the
+   * steps in [from, to) that repsIn would count at SET_PERIODICITY.
+   */
+  private periodicShare(from: number, to: number): number {
+    let total = 0;
+    for (let token = from; token < Math.min(to, this.seen.length); token++) {
+      const p = this.periodicityAt(token);
+      if (this.moving[token] && p >= SET_PERIODICITY) {
+        total += p;
+      }
+    }
+    return total / LOOKBACK_TOKENS;
+  }
+
   private raise(reps: number): void {
     this.count = Math.max(this.count, Math.floor(reps + OFFSET));
   }
@@ -371,8 +421,8 @@ export class RepCounter {
   }
 
   /**
-   * Marks each token moving or still by the 2 s of input ending with it. Tokens in the
-   * set's first 2 s are judged on those first 2 s, again each time until all have arrived.
+   * Marks each token moving or still by the input of about one rep ending with it. Tokens in
+   * the set's first 2 s are judged on those first 2 s, again each time until all have arrived.
    */
   private judgeMotion(): void {
     let first: boolean | undefined = undefined;
@@ -389,7 +439,7 @@ export class RepCounter {
         }
         moved = first;
       } else {
-        moved = this.hasMotion(end - MOTION_SAMPLES, end);
+        moved = this.hasMotion(Math.max(end - this.repSamples(token), 0), end);
       }
       if (token < this.moving.length) {
         this.moving[token] = moved;
@@ -402,12 +452,23 @@ export class RepCounter {
     }
   }
 
-  /** The wrist moved like a rep in input samples [start, end), by pooled std of acc or of gyro. */
+  /** Input samples in about one rep at the token's averaged rate, from 2 s to 6.4 s. */
+  private repSamples(token: number): number {
+    const rate = this.sumRate[token] / Math.max(this.seen[token], 1);
+    const samples = SAMPLES_PER_TOKEN / (TOKEN_SECONDS * Math.max(rate, 0.01));
+    return Math.min(Math.max(Math.round(samples), MOTION_SAMPLES), REP_SAMPLES_MAX);
+  }
+
+  /**
+   * The wrist moved like a rep in input samples [start, end), by pooled std of acc or of gyro.
+   * The profile holds for reps of up to 2 s. Done f times slower, a rep turns the wrist f times
+   * slower and accelerates it f² less, so the thresholds come down the same way.
+   */
   private hasMotion(start: number, end: number): boolean {
-    return (
-      this.spread(start, end, 0) >= this.profile.minAcc ||
-      this.spread(start, end, 3) >= this.profile.minGyr
-    );
+    const pace = Math.min(MOTION_SAMPLES / (end - start), 1);
+    const minAcc = Math.max(this.profile.minAcc * pace * pace, STILL_ACC);
+    const minGyr = Math.max(this.profile.minGyr * pace, STILL_GYR);
+    return this.spread(start, end, 0) >= minAcc || this.spread(start, end, 3) >= minGyr;
   }
 
   private spread(start: number, end: number, first: number): number {
