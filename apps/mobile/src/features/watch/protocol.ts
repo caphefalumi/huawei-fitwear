@@ -88,8 +88,8 @@ export type SharedSession = {
  * The set on the watch's screen while it is counted, sent by the watch on every change, and by
  * the phone on each hand edit there. Never merged into the session: it is gone once the set is done.
  *
- * A hand edit on either device corrects the count, and the wrist's later reps add to the
- * corrected number. The edit with more `edits` wins, and the watch wins a tie.
+ * A hand edit on either device is the count Done set records: the wrist's count moves it only
+ * until then. The edit with more `edits` wins, and the watch wins a tie.
  */
 export type LiveReps = {
   id: string
@@ -100,7 +100,7 @@ export type LiveReps = {
   auto: boolean
   counted: number
   edits: number
-  /** `reps` was corrected by hand; the wrist's later reps add to it. */
+  /** `reps` was set by hand, so the wrist's count no longer moves it. */
   manual: boolean
 }
 
