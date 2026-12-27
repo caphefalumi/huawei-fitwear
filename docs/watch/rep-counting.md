@@ -302,7 +302,19 @@ labelled end.
 | **Now** | 6.8% |
 | Now, if the gate never opens | 5.2% |
 
-Shown counts off by more than one at 5 s a rep, by exercise:
+The eight workouts are by six people. MM-Fit's [own notes](https://github.com/KDMStromback/mm-fit/blob/master/EDA.ipynb)
+say who did which: workouts 00, 05, 12, 13 and 20 are by four people who are in neither the
+training nor the tuning workouts, and 09, 10 and 11 are by two who are also in training. On the
+four new people alone (252 recordings):
+
+| Sets off by more than one rep, new people | Own pace | 3 s | 4 s | 5 s | 6 s |
+|---|---|---|---|---|---|
+| Shown, before | 0.8% | 5.0% | 25.4% | 57.5% | 69.0% |
+| **Shown, now** | 1.6% | 1.7% | 6.0% | 13.5% | 20.6% |
+| The model's own count, `repnet-seed43` | 0.8% | 1.7% | 12.3% | 29.0% | 59.5% |
+| The model's own count, `repnet-slow` | 1.2% | 2.1% | 4.4% | 9.9% | 15.1% |
+
+Shown counts off by more than one at 5 s a rep, by exercise, all six people:
 
 | | Before | Now |
 |---|---|---|
