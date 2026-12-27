@@ -41,6 +41,36 @@ function loadNet(): Promise<RepNet> {
   return RepNet.load(resources());
 }
 
+/** Expects no reps when, 4 s into a rest, the forearm tilts 0.4 rad and back over `seconds`. */
+async function expectTiltIgnored(seconds: number): Promise<void> {
+  const net = await loadNet();
+  const counter = new RepCounter(
+    { run: (window: Float32Array): Promise<RepNetOutput> => net.run(window) },
+    PRESS,
+  );
+  let reference = 0;
+  for (let hop = 0; hop < 34; hop++) {
+    const chunk: number[][] = [];
+    for (let k = 0; k < 50; k++) {
+      const t = (hop * 50 + k) / 100;
+      let angle = 0;
+      let turn = 0;
+      if (t >= 4 && t <= 4 + seconds) {
+        const u = (t - 4) / seconds;
+        angle = 0.2 * (1 - Math.cos(2 * Math.PI * u));
+        turn = ((0.4 * Math.PI) / seconds) * Math.sin(2 * Math.PI * u);
+      }
+      chunk.push([9.81 * Math.sin(angle), 0.3, 9.81 * Math.cos(angle), 0, turn, 0]);
+    }
+    counter.push(chunk);
+    expect(await counter.update()).assertEqual(0);
+    expect(counter.finalCount()).assertEqual(0);
+    reference = Math.max(reference, counter.referenceCount);
+  }
+  // The model alone counts the movement as a rep for a while.
+  expect(reference).assertEqual(1);
+}
+
 export default function repNetTest() {
   describe('RepNet', () => {
     it('matches the exported model on the test windows', 0, async () => {
@@ -106,7 +136,7 @@ export default function repNetTest() {
       expect(counts[33]).assertEqual(10);
     });
 
-    // Expected counts come from the display rules run on the bundle's ONNX model in Python.
+    // Expected counts come from RepCounter.ets run on the ONNX model with ONNX Runtime.
     it('shows the squat set once confirmed, then holds 10 through 10 s of sway', 0, async () => {
       const net = await loadNet();
       const stream = JSON.parse(await readVectors('repnet/stream_vectors.json')) as StreamVectors;
@@ -149,13 +179,13 @@ export default function repNetTest() {
       // The set gate opens at chunk 3 and has stayed open 2.5 s at chunk 8, which shows the
       // first 2 reps at once.
       const expected = [
-        0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9,
+        0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 8, 8, 8, 8, 9,
         9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
       ];
       expect(JSON.stringify(shown)).assertEqual(JSON.stringify(expected));
       // Done set right as the last rep ends (chunk 33) records 10 while the screen shows 9.
       const expectedRecorded = [
-        0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8, 9, 9,
+        0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 8, 8, 8, 8, 9, 9,
         9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
       ];
       expect(JSON.stringify(recorded)).assertEqual(JSON.stringify(expectedRecorded));
@@ -165,33 +195,11 @@ export default function repNetTest() {
 
     // The shipped rules before the set gate showed and recorded 1 rep for this movement.
     it('counts nothing for one arm movement on a still wrist', 0, async () => {
-      const net = await loadNet();
-      const counter = new RepCounter(
-        { run: (window: Float32Array): Promise<RepNetOutput> => net.run(window) },
-        PRESS,
-      );
-      // 14 s at rest; at 4 s the forearm tilts 0.4 rad and back over 1.5 s.
-      let reference = 0;
-      for (let hop = 0; hop < 28; hop++) {
-        const chunk: number[][] = [];
-        for (let k = 0; k < 50; k++) {
-          const t = (hop * 50 + k) / 100;
-          let angle = 0;
-          let turn = 0;
-          if (t >= 4 && t <= 5.5) {
-            const u = (t - 4) / 1.5;
-            angle = 0.2 * (1 - Math.cos(2 * Math.PI * u));
-            turn = ((0.4 * Math.PI) / 1.5) * Math.sin(2 * Math.PI * u);
-          }
-          chunk.push([9.81 * Math.sin(angle), 0.3, 9.81 * Math.cos(angle), 0, turn, 0]);
-        }
-        counter.push(chunk);
-        expect(await counter.update()).assertEqual(0);
-        expect(counter.finalCount()).assertEqual(0);
-        reference = Math.max(reference, counter.referenceCount);
-      }
-      // The model alone counts the movement as a rep for a while.
-      expect(reference).assertEqual(1);
+      await expectTiltIgnored(1.5);
+    });
+
+    it('counts nothing for one slow arm movement on a still wrist', 0, async () => {
+      await expectTiltIgnored(5);
     });
   });
 }
